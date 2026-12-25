@@ -111,7 +111,9 @@ S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height);
 // black with index 0. Under a GPU renderer the scene is in the offscreen
 // target and Log holds index 0 there, the window onto it, so the shade has
 // nothing to darken and a black stroke opens a hole. FlattenScene copies the
-// target into Log and Screen wherever they hold index 0: each pixel's palette
+// target into Log wherever it holds index 0, and into Screen there and wherever
+// Screen holds 0 (indoors Screen can hold the room's plate, which has no
+// actors, and the boxes clean Log from it): each pixel's palette
 // index as the draw recorded it (the target's alpha), or the nearest colour
 // where the pixel was filtered or blended, never 0. While that copy is the
 // target's view (no clear since: bodies drawn again over the same terrain,
@@ -122,8 +124,8 @@ S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height);
 // modal has backed up the buffers it restores from, so the backup keeps the
 // window onto the target. FALSE (nothing copied) with no backend, a render
 // scale that is not a whole multiple, or a failed read; the caller keeps
-// its own fallback then. FlattenEnd puts index 0 back where the copy is
-// still untouched in Log and Screen and stops the composing; call it before
+// its own fallback then. FlattenEnd puts back index 0 in Log, and what
+// Screen held, where the copy is still untouched, and stops the composing; call it before
 // the modal restores the scene. Both take Log's size. They nest: a modal
 // opened inside another (an item's description in the inventory) shares the
 // copy, and only the outermost FlattenEnd ends it. Every FlattenScene call
@@ -132,6 +134,14 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height);
 void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height);
 // TRUE while such a copy is held and still the target's view.
 S32 GpuRenderer_IsFlattened(void);
+
+// The scene's objects drawn again over the copy (the speaker's frames). What
+// draws them expects index 0 in Log for the window onto the target, and punches
+// 0 where it drew into it (a door, the speech bubble), which under the copy is
+// opaque black. begin TRUE turns the copy into 0 inside the rect, begin FALSE
+// turns 0 back into the copy. Inclusive bounds, clamped; keep the UI's own
+// black out of the rect. Nothing while no copy is held.
+void GpuRenderer_FlattenObjects(void *log, S32 x0, S32 y0, S32 x1, S32 y1, S32 begin);
 
 // The engine's 3D pass. AffScene opens it around each exterior body draw
 // (ObjectDisplay, and the dart body draw) so non-Z-buffered body polys batch

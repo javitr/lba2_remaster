@@ -6336,6 +6336,8 @@ startaffscene:
            GpuScene batches its bodies into the target the same way. */
         if (GpuSceneHoldsBodies())
             GpuRenderer_RestoreTerrain();
+        if (FlagAnimWhoSpeak)
+            GpuRenderer_FlattenObjects(Log, ClipWindowXMin, ClipWindowYMin, ClipWindowXMax, ClipWindowYMax, TRUE);
         if (!FlagAnimWhoSpeak) {
             RestoreCinemaMode(); // Scrolle les bandes noires
             if (CubeMode == CUBE_EXTERIEUR)
@@ -7109,6 +7111,8 @@ startaffscene:
 
     /*------------------------------------------------------------------------*/
     //DrawZonesDec()	;
+    if (FlagAnimWhoSpeak)
+        GpuRenderer_FlattenObjects(Log, ClipWindowXMin, ClipWindowYMin, ClipWindowXMax, ClipWindowYMax, FALSE);
 
     //	if ( FlagNoFlip )	return	;//	Cf DoFoundObj()
 

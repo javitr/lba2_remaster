@@ -2901,6 +2901,7 @@ S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height) {
 //──────────────────────────────────────────────────────────────────────────
 static U8 *s_flat = NULL;       /* the scene as palette indices, 0 only in the bars */
 static U8 *s_flatFilled = NULL; /* bit 0: Log took s_flat here, bit 1: Screen did */
+static U8 *s_flatScreen = NULL; /* what Screen held where it took s_flat */
 static U32 s_flatW = 0;
 static U32 s_flatH = 0;
 static U32 s_flatGeneration = 0;
@@ -2974,12 +2975,15 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
     if ((size_t)s_flatW * s_flatH != pixels) {
         free(s_flat);
         free(s_flatFilled);
+        free(s_flatScreen);
         s_flat = (U8 *)malloc(pixels);
         s_flatFilled = (U8 *)malloc(pixels);
-        if (s_flat == NULL || s_flatFilled == NULL) {
+        s_flatScreen = (U8 *)malloc(pixels);
+        if (s_flat == NULL || s_flatFilled == NULL || s_flatScreen == NULL) {
             free(s_flat);
             free(s_flatFilled);
-            s_flat = s_flatFilled = NULL;
+            free(s_flatScreen);
+            s_flat = s_flatFilled = s_flatScreen = NULL;
             s_flatW = s_flatH = 0;
             return FALSE;
         }
@@ -3028,13 +3032,18 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
             const size_t i = (size_t)y * width + x;
             U8 filled = 0;
             s_flat[i] = (U8)idx;
+            /* Screen is what the boxes clean Log from. Where Log is the
+               window it takes the copy too, whatever it holds: indoors that
+               can be the room's plate, which has no actors, and cleaning
+               from it wiped the speaker, the hero and the doors away. */
+            if (sc != NULL && (lg[i] == 0 || sc[i] == 0)) {
+                s_flatScreen[i] = sc[i];
+                sc[i] = (U8)idx;
+                filled |= 2;
+            }
             if (lg[i] == 0) {
                 lg[i] = (U8)idx;
                 filled |= 1;
-            }
-            if (sc != NULL && sc[i] == 0) {
-                sc[i] = (U8)idx;
-                filled |= 2;
             }
             s_flatFilled[i] = filled;
         }
@@ -3082,8 +3091,8 @@ static void Common_FlattenRestore(void *log, void *screen, U32 width, U32 height
     if (width != s_flatW || height != s_flatH) {
         return;
     }
-    /* Where the scene was copied in and nothing drew over it, Log and Screen
-       go back to the window onto the target. */
+    /* Where the scene was copied in and nothing drew over it, Log goes back
+       to the window onto the target, and Screen to what it held. */
     U8 *lg = (U8 *)log;
     U8 *sc = (U8 *)screen;
     const size_t pixels = (size_t)width * height;
@@ -3092,7 +3101,7 @@ static void Common_FlattenRestore(void *log, void *screen, U32 width, U32 height
             lg[i] = 0;
         }
         if (sc != NULL && (s_flatFilled[i] & 2) && sc[i] == s_flat[i]) {
-            sc[i] = 0;
+            sc[i] = s_flatScreen[i];
         }
     }
     /* And Phys takes the window back whole, as it took the copy. */
@@ -3101,6 +3110,32 @@ static void Common_FlattenRestore(void *log, void *screen, U32 width, U32 height
 
 S32 GpuRenderer_IsFlattened(void) {
     return s_flatActive && s_flatGeneration == s_targetGeneration;
+}
+
+void GpuRenderer_FlattenObjects(void *log, S32 x0, S32 y0, S32 x1, S32 y1, S32 begin) {
+    if (log == NULL || !GpuRenderer_IsFlattened()) {
+        return;
+    }
+    if (x0 < 0)
+        x0 = 0;
+    if (y0 < 0)
+        y0 = 0;
+    if (x1 >= (S32)s_flatW)
+        x1 = (S32)s_flatW - 1;
+    if (y1 >= (S32)s_flatH)
+        y1 = (S32)s_flatH - 1;
+    for (S32 y = y0; y <= y1; y++) {
+        U8 *lg = (U8 *)log + (size_t)y * s_flatW;
+        const U8 *flat = s_flat + (size_t)y * s_flatW;
+        for (S32 x = x0; x <= x1; x++) {
+            if (begin) {
+                if (lg[x] == flat[x])
+                    lg[x] = 0;
+            } else if (lg[x] == 0) {
+                lg[x] = flat[x];
+            }
+        }
+    }
 }
 
 /* The present seam's question (SetGpuFlattenHook): while a copy of this very
@@ -3477,6 +3512,14 @@ void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height) {
     (void)height;
 }
 S32 GpuRenderer_IsFlattened(void) { return FALSE; }
+void GpuRenderer_FlattenObjects(void *log, S32 x0, S32 y0, S32 x1, S32 y1, S32 begin) {
+    (void)log;
+    (void)x0;
+    (void)y0;
+    (void)x1;
+    (void)y1;
+    (void)begin;
+}
 void GpuRenderer_SetPresentLetterbox(S32 top, S32 bottom) {
     (void)top;
     (void)bottom;

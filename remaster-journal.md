@@ -277,3 +277,15 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 
 - Started. Scope: menus, inventory, dialogue, found objects, fades and flashes over an HD room and body. By Astra (high) in its own copy; Claude reviews, tests in the game and integrates.
 - **Partial.** Astra's five-hour quota ran out at 18:01 with 17 files changed and its nine host tests passing. Nothing is integrated and nothing was tried in the game. The work is in `remaster-work/astra/covers`, with a copy in `covers-partial.patch`. The same session resumes by itself at 22:20, if the computer is on and this session is open.
+
+## 2026-12-25 · H5, dialogue: characters vanish while Zoé speaks
+
+- Started. Scope: reported by the user with a picture. During the introduction's dialogue Twinsen, Zoé and the door vanish, with 1997 rectangles in their place. By Claude, as Astra's quota is spent until 22:18.
+- **Done; the rest of H5 stays open.**
+- Cause. Older than today's work, and not from the HD art: the program before today's changes and the 1997 picture with `GpuScene 1` fail alike. (1) A dialogue copies the scene into Log and Screen only where they hold index 0. Indoors Screen held the room's plate, which has no actors, so cleaning a moving actor's box pasted bare 1997 room over it. (2) Doors and the speech bubble are drawn in the GPU target and leave index 0 in Log, which is opaque black while the copy is held: a black doorway, a black bubble. (3) On closing, the plate was copied whole into Log and the 1997 room flashed for one frame.
+- Changes. Screen takes the copy wherever Log is the window, and gets back what it held (`GpuRenderer_FlattenScene`). New `GpuRenderer_FlattenObjects`, called round the object pass while someone speaks and after the bubble. `Dial` opens Log onto the room when it closes. The idea for the object pass comes from Astra's unfinished H5 work.
+- Checks. The introduction's dialogue typing, waiting, closing and after: HD at 1x, 4x and 1144x480, 1997 with `GpuScene 1`, hybrid and software. Hybrid is pixel-identical to before. `GpuScene 1` differs from software in 190 pixels during the dialogue (over 40 levels), fewer than in play (1334). State differences 0. Dialogue, inventory, options and pause menus, in the house and outdoors: the bubble is right in all, the menus are unchanged. The inventory now has the HD room behind it; in the 1997 picture its backdrop has the actors, as it already had outdoors, where software has none (1081 pixels). Host tests 140 of 142, the usual two failing. The SDL2 build compiles.
+- Not tested. The behaviour menu (its key does nothing in the introduction), the game in a window, SDL3 GPU, and `test_gpu_ui_parity.sh`. No automatic test covers this: it needs the game's data and a GPU.
+- Evidence. `remaster-work/runs/20261225-h5-dialogue` (`dial2.py`, `cmp.py`, `other.py`). Rollback: revert the commit.
+
+**Next TODO.** The user's opinion on Twinsen in a window. Astra's second part of H5 at 22:20, to be reconciled with this change, then H4 or C1.5.

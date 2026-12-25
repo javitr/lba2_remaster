@@ -764,8 +764,10 @@ only overlay mapping is `palette index 0 = opaque black`:
   `GpuRenderer_FlattenEnd` on closing. It reads the target back (the readback keeps the palette index
   each pixel was drawn with in the alpha channel; where the colour has moved
   from that index's own, by blending or filtering, the nearest non-zero
-  palette colour) and writes that copy into `Log` and `Screen` where they hold
-  0. While the copy is the target's view (no clear since; bodies drawn again
+  palette colour) and writes that copy into `Log` where it holds 0, and into
+  `Screen` there and wherever `Screen` holds 0: indoors under `GpuScene`
+  `Screen` has the room's plate, without actors, and boxes cleaned from it
+  would wipe them away. While the copy is the target's view (no clear since; bodies drawn again
   over the same terrain, as the speaker under a dialogue, keep it) and the
   palette is the one it was taken under, the present (`PresentFrameGpu`,
   `../LIB386/SVGA/SDL.CPP`) goes ARGB: a pixel still equal to the copy shows
@@ -774,8 +776,11 @@ only overlay mapping is `palette index 0 = opaque black`:
   After a palette change (a fade) every pixel is `Log`'s. Indoors under
   `GpuScene`, the dirty boxes clean from `Screen`, which holds the copy,
   rather than to 0 (`AffScene`, and the copy itself for a modal that does not
-  draw the scene), so the speaker shows through it. `FlattenEnd` puts 0 back
-  where the copy is untouched. The calls nest: a modal opened inside another
+  draw the scene), so the speaker shows through it. What draws the objects punches index 0
+  where it drew into the target (a door, the speech bubble), so
+  `GpuRenderer_FlattenObjects` turns the copy into 0 for that pass of
+  `AffScene` and back after it. `FlattenEnd` puts 0 back in `Log`, and in
+  `Screen` what it held, where the copy is untouched. The calls nest: a modal opened inside another
   (an item's description, a `Dial` inside the inventory) shares the copy, and
   only the outermost `FlattenEnd` ends it. The cutscene bars' rows stay out of
   the copy, so a dialogue in a cutscene keeps them black.

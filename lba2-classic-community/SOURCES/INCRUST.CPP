@@ -192,6 +192,9 @@ void DrawBulle(S32 numobj) {
 
     if (ClipXMin <= ClipXMax
                         AND ClipYMin <= ClipYMax) {
+        /* Drawn into the target, it left index 0 here, black under a copy
+           of the scene. */
+        GpuRenderer_FlattenObjects(Log, ClipXMin, ClipYMin, ClipXMax, ClipYMax, FALSE);
         if (FlagDisplayText)
             BoxStaticAdd(ClipXMin, ClipYMin, ClipXMax, ClipYMax);
         else
