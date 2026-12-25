@@ -2753,11 +2753,22 @@ void BackupScreen(S32 flagscreen) {
 }
 
 //──────────────────────────────────────────────────────────────────────────
+void RestoreScreenCopies(void) {
+    CopyScreen(ScreenAux, Screen);
+    /* Indoors under GpuScene the backup is the room's plate, and the room
+       itself is in the target: Log opens onto it whole, or the plate stays
+       over it until something redraws the room. */
+    if (GpuRenderer_IsSceneInterior())
+        memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
+    else
+        CopyScreen(ScreenAux, Log);
+}
+
+//──────────────────────────────────────────────────────────────────────────
 void RestoreScreen(void) {
     S32 saveflagfade;
 
-    CopyScreen(ScreenAux, Screen);
-    CopyScreen(ScreenAux, Log);
+    RestoreScreenCopies();
 
     RestoreTimer();
     SaveTimer();

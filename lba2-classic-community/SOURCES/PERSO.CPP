@@ -234,8 +234,7 @@ void CheckSavePcx() {
         WaitNoInput();
 
         // RestoreScreen without BoxUpdate()
-        CopyScreen(ScreenAux, Screen);
-        CopyScreen(ScreenAux, Log);
+        RestoreScreenCopies();
 
         RestoreTimer();
         SaveTimer();

@@ -784,6 +784,11 @@ only overlay mapping is `palette index 0 = opaque black`:
   (an item's description, a `Dial` inside the inventory) shares the copy, and
   only the outermost `FlattenEnd` ends it. The cutscene bars' rows stay out of
   the copy, so a dialogue in a cutscene keeps them black.
+  Every such screen ends in `RestoreScreenCopies` (`../SOURCES/INVENT.CPP`),
+  which puts the backup back. Indoors under `GpuScene` the backup is the room's
+  plate, so `Log` is emptied instead: the plate would hide the target, and with
+  it an HD room, until the next full redraw. The found-object scene
+  (`DoFoundObj`) takes no copy and closes the same way.
   `tests/automation/test_gpu_ui_parity.sh` compares these surfaces with
   software.
 - **Leaving a menu for another game.** The scene the menu was over is still in

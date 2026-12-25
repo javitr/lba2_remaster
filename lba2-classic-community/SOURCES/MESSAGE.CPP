@@ -2472,14 +2472,7 @@ void Dial(S32 text, S32 drawscene) {
 
     //----- remplace le RestoreScreen pour le CinemaMode (c crade !)
     if (drawscene) {
-        CopyScreen(ScreenAux, Screen);
-        /* Indoors under GpuScene the backup is the room's plate, and the room
-           itself is in the target: Log opens onto it whole, or the plate
-           flashes for one frame. */
-        if (GpuRenderer_IsSceneInterior())
-            memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
-        else
-            CopyScreen(ScreenAux, Log);
+        RestoreScreenCopies();
         BoxStaticAdd(0, 0, ModeDesiredX, ModeDesiredY);
         RestoreTimer();
         SaveTimer();

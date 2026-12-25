@@ -144,6 +144,11 @@ extern void DrawCadreShade(S32 x0, S32 y0, S32 x1, S32 y1, S32 color);
 /*--------------------------------------------------------------------------*/
 extern void BackupScreen(S32 flagscreen);
 /*--------------------------------------------------------------------------*/
+/* ScreenAux back into Screen and Log. Indoors under GpuScene Log is emptied,
+   index 0, the window onto the room in the GPU target. RestoreScreen does this
+   and draws the actors. */
+extern void RestoreScreenCopies(void);
+/*--------------------------------------------------------------------------*/
 extern void RestoreScreen(void);
 /*--------------------------------------------------------------------------*/
 extern void ToggleSortProtection(void);

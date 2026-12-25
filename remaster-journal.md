@@ -312,3 +312,13 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Evidence. `remaster-work/runs/20261225-c15/ff` (`pair.png`, `game.png`). Installed in `packs-twinsen`. Rollback: `remaster-work/runs/20261225-c15/backup/room_001-gnome.hdp` over `room_001.hdp`, and revert the commit.
 
 **Next TODO.** Unchanged: the user's opinion on Twinsen in a window, Astra's second part of H5 at 22:20, then H4 or the door and painting of C1.5.
+
+## 2026-12-25 · H5, the 1997 room comes back after finding an object
+
+- Started, from a video by the user. Scope: after the found-object scene the old room stays on screen, except around the hero, until the menu is opened and closed. Engine fix with its checks. By Claude.
+- **Done.** `RestoreScreen` put the backup into `Log`. Indoors under `GpuScene` the backup is the room's 1997 plate, which then hid the target until the next full redraw. The dialogue had the same fault, fixed there only in 246c208. The restore is now one function, `RestoreScreenCopies`, which empties `Log` in that case. `RestoreScreen`, `Dial` and the F9 capture use it, so the inventory, the behaviour menu, saving and the help screen close the same way.
+- Checks. The bedroom and the secret room, an object given with `give`: before, the 1997 room stayed on screen in HD at 640x480 and 1144x480; after, HD in all eight later frames. State equal to software in both; the wide view differs only in the render width. `review.py --replay --self-test`: 45 of 45. Host tests: 140 of 142, the two known failures.
+- Not tested. Closing the inventory and the behaviour menu: the console cannot leave them, so the script hung. They share the fixed function. `test_gpu_ui_parity.sh`, clang-format, the game in a window and SDL3 GPU were not run.
+- Evidence. `remaster-work/runs/20261225-found` (`before.png`, `after.png`, `found.py`), `remaster-work/runs/20261225-203739-review`. Rollback: revert the commit and rebuild.
+
+**Next TODO.** Astra's second part of H5 changes `INVENT.CPP` and `MESSAGE.CPP` too: reconcile it with this. Then the door and painting of C1.5.
