@@ -240,7 +240,8 @@ def render(path, out, size=512, turn=.6, page=None):
     tri = d["index"].reshape(-1, 3)
     me = bpy.data.meshes.new("m")
     me.from_pydata(P.tolist(), [], tri.tolist())
-    uv, col = me.uv_layers.new(), me.color_attributes.new("tint", "BYTE_COLOR", "CORNER")
+    me.uv_layers.new(), me.color_attributes.new("tint", "BYTE_COLOR", "CORNER")
+    uv, col = me.uv_layers[0], me.color_attributes["tint"]         # taken after both exist: adding one moves the other
     loop = tri.ravel()
     uv.data.foreach_set("uv", (d["uv"][loop] * (1, -1) + (0, 1)).ravel())
     c = d["tint"][loop] / 255

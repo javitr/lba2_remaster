@@ -35,7 +35,7 @@ GROUND = dict(grass=(3, 1.0, .95), dirt=(3.5, .8, .95), rock=(6, 2.2, .85), moss
               rubble=(3, 2.0, .85))
 SOLID = dict(ashlar=(3, 1.5, .8), plaster=(3, .6, .9), shingles=(3, 1.6, .8), slates=(3, 1.6, .6), planks=(2, 1.3, .8), bark=(1, 1.8, .95),
              palmbark=(1, 1.4, .95), marble=(2, .5, .6), iron=(1, .4, .45), plain=(1, .1, .6))
-CUT = ("leaves", "leaves2", "frond", "tufts", "flowers", "fern", "ivy")
+CUT = ("leaves", "leaves2", "frond", "tufts", "turf", "flowers", "fern", "ivy")
 
 # The 1997 ground page in squares of 32 texels, by row: what is there apart from grass, which its green gives away.
 _ = None
@@ -47,6 +47,11 @@ PAGE = [["paving", "seabed", "rock", "cobbles", "paving", "seabed", "grass", "gr
         ["cobbles", "slab", "slab", "slab", "rock", "paving", "slab", "slab"],
         ["rock", "rock", "rock", "rock", "mossrock", "mossrock", "rock", "rock"],
         ["rock", "rock", "rock", "rock", "mossrock", "mossrock", "rock", "rock"]]
+# The mean colour each new texture is brought to: 1997's in daylight, a little richer.
+MEAN = dict(grass=(100, 124, 52), dirt=(146, 104, 72), rock=(146, 138, 142), mossrock=(134, 134, 120), paving=(152, 146, 134), cobbles=(138, 130, 134),
+            sand=(226, 198, 146), slab=(204, 196, 180), seabed=(196, 194, 150), soil=(82, 62, 48), rubble=(160, 148, 130), ashlar=(170, 168, 162),
+            plaster=(222, 214, 198), shingles=(150, 88, 62), slates=(112, 104, 136), planks=(146, 104, 70), bark=(120, 88, 62), palmbark=(140, 106, 72),
+            marble=(206, 204, 198), iron=(70, 80, 88))
 BANK = {1: "dirt", 6: "sand", 14: "slab", 4: "slab"}         # flat colours: earth, beach, walls, the dome's floor
 
 # The scenery page (256 texels): x0, y0, x1, y1 of the walls and boards that repeat, and the new material for them.
@@ -74,6 +79,8 @@ def texture(name, size, relief, rough):
         rgb = np.repeat((244 + 40 * n)[..., None], 3, 2)
     else:
         rgb = np.asarray(Image.open(path).convert("RGB").resize((size, size), Image.LANCZOS), float)
+    if (want := MEAN.get("paving" if name == "pavingx" else name)) and path.exists():
+        rgb = np.clip(rgb * (np.array(want) / rgb.mean((0, 1))) ** .8, 0, 255)
     if name == "pavingx":
         rgb = rgb.transpose(1, 0, 2)
     if name in CUT:
@@ -297,7 +304,7 @@ def plants(mesh, c, grassy, bloom, normals, at, layers, rng):
 
     first = mesh.ni
     S = grassy.shape[0]
-    n = 64 * 64 * 11
+    n = 64 * 64 * 26
     x, z = rng.uniform(0, 64, n), rng.uniform(0, 64, n)
     w = grassy[(z / 64 * S).astype(int), (x / 64 * S).astype(int)]
     patch = nd.zoom(rng.uniform(0, 1, (22, 22)), 64 / 22 * 4, order=3)
@@ -307,7 +314,7 @@ def plants(mesh, c, grassy, bloom, normals, at, layers, rng):
     n = len(x)
     dry = rng.uniform(.75, 1.05, (n, 1)) * np.array([[1.0, 1.0, .9]]) + rng.uniform(-.06, .06, (n, 3))
     tint = np.c_[np.clip(dry, 0, 1) * 255, np.full(n, 255)].astype(np.uint8)
-    cards(x, z, rng.uniform(260, 430, n), rng.uniform(110, 210, n) + 110 * np.clip(thick, 0, 1), rng.integers(0, 4, n), "tufts", tint)
+    cards(x, z, rng.uniform(260, 430, n), rng.uniform(110, 210, n) + 110 * np.clip(thick, 0, 1), rng.integers(0, 4, n), "turf", tint)
     # Flowers: where 1997 painted them, in the nearest of the four colours, and a few loose ones in the meadows.
     spots = np.argwhere(bloom.any(-1))
     if len(spots):
@@ -443,6 +450,13 @@ def main():
         weights[rock] += weights[i] * cliff * .9
         weights[i] *= 1 - cliff * .9
     green = nd.gaussian_filter(weights[grass], 26)
+    # Grass strays onto bare flat earth near it, in tongues and patches, and leaves the middle of the paths clear.
+    dirt = names.index("dirt")
+    tongue = sum(nd.zoom(rng.normal(size=(size[0] // k + 2, size[1] // k + 2)), k, order=3)[:size[0], :size[1]] * f for k, f in ((40, .6), (12, .35), (4, .15)))
+    near_grass = np.clip(nd.gaussian_filter(weights[grass], 20) * 2.4 + nd.gaussian_filter(weights[grass], 60) * .8, 0, 1)
+    stray = np.clip((tongue * .55 + near_grass * 1.5 - .75) * 4, 0, 1) * np.clip((steep - .85) / .08, 0, 1)
+    weights[grass] += weights[dirt] * stray
+    weights[dirt] *= 1 - stray
     patches = np.clip(nd.zoom(rng.normal(size=(size[0] // 24 + 1, size[1] // 24 + 1)), 24, order=3)[:size[0], :size[1]] * .5 + .5, 0, 1)
     m = np.clip(green * 2.2 * patches, 0, .9)
     weights[moss] += weights[rock] * m
