@@ -203,3 +203,15 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Not published, by `.gitignore`: the game's files, saves and profiles, builds, and everything in `remaster-work`, with the models, bakes and packs made from the game. They have no copy outside this computer.
 - `check-arch.py` and `check-docs-links.sh` now find the engine from their own place. The release scripts in `scripts/dev` and the engine's pre-commit hook still expect it at the top of a repository, and its GitHub workflows do not run from a subfolder.
 - Rollback. Move `engine.git` back to `lba2-classic-community/.git`, and clone `root.bundle` for the old history.
+
+## 2026-12-25 · C1.4 session
+
+- Started C1.4 (Twinsen), first round. Scope: a new mesh for body 0 on its 19 groups with smooth weights, as a sketch for the user to judge before polishing. The user also asked that finished work is pushed to GitHub at the end of each task.
+- **C1.4, round 1 done; the task stays open.** A first Twinsen of 22,465 triangles with a 1024 texture, on body 0's 19 groups with smooth weights. The face follows the portraits in the game's own `SCREEN.HQR` (egg head, large blue eyes, ball nose, orange hair band); clothes and proportions follow the 1997 body, with its marbled sheen read as a marled wool jersey. No medallion, as body 0 has none.
+- New: `assets/twinsen.py` (shapes and bone weights as distance fields), `blender/twinsen.py` (thins, unwraps, bakes, exports), `blender/twinsen_paint.py` (colours). To rebuild: `twinsen.py`, then Blender, then `pack_body.py`. No engine change.
+- Checks. In the engine at 4x, beside the 1997 body, from the front and from behind: idle, walk, run, jump, throw and hit (8 of the frames of each looked at). No open joints. Two faults found and fixed: the jersey left the belt when running, and the heels came through the trousers. An earlier "fixed" was wrong, as the test script had skipped rebuilding the shapes; the final pictures are from a rebuilt pack. In the house, state dumps are equal to 1997's at 4x and 1x. The hit is Twinsen in a damage zone of cube 2, over 1997 bricks. `review.py` and the host tests were not repeated: the engine is the same.
+- Known. One or two faint odd pixels at 4x on a cheek, the neck and a trouser leg. When he leans far back in a run the belly swells a little. His light is still the engine's single light, not the lamps' (H4). Not judged at 1x or in a live window.
+- Evidence. `remaster-work/runs/20261225-c14-round1`. The pack is in `remaster-work/packs-twinsen` with the room; `packs` is unchanged, so normal play still shows the 1997 Twinsen.
+- Rollback. Delete `packs-twinsen` or revert the commit.
+
+**Next TODO.** The user's opinion on the face, jersey and colours, then round 2 of C1.4.

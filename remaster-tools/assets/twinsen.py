@@ -1,0 +1,290 @@
+"""Twinsen's shapes: smooth solids on the 1997 skeleton, as meshes with bone weights.
+
+  py twinsen.py [--out FILE.npz]
+
+Body 0 at rest, in its own units: y up, z forward, feet at 0, crown near 1240.
+Every part is a distance field, so sleeves grow out of the jersey and ears out of
+the head without a seam, and the same distances say how far a joint reaches.
+Sections were read off the 1997 mesh; the face follows the game's own portraits.
+blender/twinsen.py thins the meshes, paints them and writes the GLB.
+"""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+from skimage.measure import marching_cubes
+
+ROOT = Path(__file__).resolve().parents[2]
+GROUPS = 19
+
+
+# ---------------------------------------------------------------- distances
+def join(a, b, k):
+    """Union with a fillet about k wide."""
+    h = np.clip(k - np.abs(a - b), 0, None) / k
+    return np.minimum(a, b) - h * h * k / 4
+
+
+def cut(a, b, k):
+    """a without b."""
+    return -join(-a, b, k)
+
+
+def ball(p, c, r, tilt=0):
+    """Ellipsoid; tilt turns it about x, its top going forward."""
+    q = p - np.array(c, float)
+    if tilt:
+        s, t = np.sin(np.radians(tilt)), np.cos(np.radians(tilt))
+        q = np.stack([q[..., 0], q[..., 1] * t + q[..., 2] * s, q[..., 2] * t - q[..., 1] * s], -1)
+    r = np.broadcast_to(np.array(r, float), 3)
+    a, b = np.linalg.norm(q / r, axis=-1), np.linalg.norm(q / r ** 2, axis=-1)
+    return a * (a - 1) / np.maximum(b, 1e-9)
+
+
+def tube(p, rows, flat=(1, 1, 1), steps=8):
+    """A bent, tapering tube through rows of x, y, z, radius. Also how far along each point is."""
+    rows = np.array(rows, float)
+    n = np.arange(len(rows))
+    fine = PchipInterpolator(n, rows)(np.linspace(0, n[-1], n[-1] * steps + 1)) if len(rows) > 2 else rows
+    best, along = np.full(p.shape[:-1], 1e9), np.zeros(p.shape[:-1])
+    s = np.array(flat, float)
+    for i, (a, b) in enumerate(zip(fine, fine[1:])):
+        q, ab = (p - a[:3]) / s, (b - a)[:3] / s
+        t = np.clip(q @ ab / (ab @ ab), 0, 1)
+        d = np.linalg.norm(q - t[..., None] * ab, axis=-1) - (a[3] + t * (b[3] - a[3]))
+        near = d < best
+        best, along = np.where(near, d, best), np.where(near, (i + t) / (len(fine) - 1) * n[-1], along)
+    return best, along
+
+
+def loft(p, rows, edge=14, power=2.0):
+    """Upright solid through sections of y, x centre, z centre, x radius, z radius."""
+    rows = np.array(sorted(rows), float)
+    y = p[..., 1]
+    x0, z0, rx, rz = np.moveaxis(PchipInterpolator(rows[:, 0], rows[:, 1:])(np.clip(y, rows[0, 0], rows[-1, 0])), -1, 0)
+    a, b = np.abs(p[..., 0] - x0) / rx, np.abs(p[..., 2] - z0) / rz
+    side = ((a ** power + b ** power) ** (1 / power) - 1) * np.minimum(rx, rz)
+    ends = np.maximum(rows[0, 0] - y, y - rows[-1, 0])
+    return cut(side, -ends, edge)
+
+
+def ring(p, c, big, thick, up=(0, 1, 0), squash=1.0):
+    """Torus about the axis up; squash makes it narrower front to back."""
+    up = np.array(up, float) / np.linalg.norm(up)
+    q = (p - np.array(c, float)) / (1, 1, squash)
+    h = q @ up
+    return np.hypot(np.linalg.norm(q - h[..., None] * up, axis=-1) - big, h) - thick
+
+
+def step(x, lo, hi):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def mirror(p):
+    return np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)
+
+
+# ---------------------------------------------------------------- the figure
+ARM = [(131, 886, 35, 46), (172, 795, 34, 45), (199, 680, 44, 38), (212, 600, 57, 34), (219, 548, 65, 30)]
+HAIR = [(0, 1216, -20, 34), (0, 1254, -46, 50), (0, 1272, -84, 53), (0, 1240, -128, 44),
+        (0, 1186, -156, 30), (0, 1130, -160, 16), (0, 1092, -148, 4)]
+
+
+def torso(p):
+    return loft(p, [(622, 0, 45, 121, 101), (660, 0, 49, 122, 107), (740, 0, 50, 117, 105), (832, 0, 49, 123, 102),
+                    (890, 0, 44, 126, 90), (930, 0, 39, 121, 74), (966, 0, 38, 92, 58), (996, 0, 44, 52, 46)], 16, 2.2)
+
+
+def sleeve(p):
+    return tube(mirror(p), ARM, (1, 1, 1.08))[0]
+
+
+def jersey(p):
+    q = mirror(p)
+    d = join(torso(p), sleeve(p), 34)
+    # A fold of wool gathers over the elbow, the belt and the cuff.
+    d = join(d, ring(p, (0, 638, 46), 108, 15, squash=.88), 12)
+    d = join(d, ring(q, (218, 556, 63), 25, 11, (-.1, .95, -.2)), 8)
+    d = join(d, ring(p, (0, 990, 45), 48, 13, (0, .97, .22), .92), 14)
+    return cut(d, tube(p, [(0, 950, 40, 40), (0, 1040, 58, 40)])[0], 6)
+
+
+def pelvis(p):
+    return loft(p, [(505, 0, 32, 100, 78), (540, 0, 34, 122, 96), (600, 0, 38, 118, 98), (650, 0, 44, 108, 92)], 30, 2.2)
+
+
+def leg(p):
+    return loft(mirror(p), [(38, 83, -24, 50, 68), (70, 83, -22, 48, 65), (140, 81, -9, 44, 58), (240, 79, 8, 47, 62),
+                            (330, 77, 20, 51, 68), (430, 71, 27, 57, 80), (560, 63, 33, 58, 92)], 8, 2.1)
+
+
+def trousers(p):
+    d = join(pelvis(p), leg(p), 22)
+    q = mirror(p)
+    return join(d, ring(q, (83, 56, -23), 45, 9, squash=1.36), 10)
+
+
+def shoe(p):
+    q = mirror(p)
+    turn = q - (92, 0, -10)
+    q = np.stack([turn[..., 0] - turn[..., 2] * .10, turn[..., 1], turn[..., 2]], -1)
+    d = join(ball(q, (0, 28, -26), (38, 34, 48)), ball(q, (0, 24, 78), (43, 36, 68)), 50)
+    d = join(d, tube(q, [(0, 44, -14, 27), (0, 58, -12, 22)])[0], 18)
+    return cut(d, q[..., 1] - 3, 8)
+
+
+def sole(p):
+    q = mirror(p)
+    turn = q - (92, 0, -10)
+    x, y, z = turn[..., 0] - turn[..., 2] * .10, turn[..., 1], turn[..., 2]
+    q = np.stack([x, y * 0, z], -1)
+    flat = join(ball(q, (0, 0, -32), (43, 45, 54)), ball(q, (0, 0, 78), (47, 45, 73)), 50)
+    return cut(flat, 8 - np.abs(y - 8), 7)
+
+
+def skull(p):
+    d = join(ball(p, (0, 1160, 50), (95, 82, 94), 0), ball(p, (0, 1098, 100), (77, 70, 74), 0), 62)
+    return d
+
+
+def head(p):
+    q = mirror(p)
+    d = skull(p)
+    d = join(d, tube(p, [(0, 940, 40, 43), (0, 1000, 44, 40), (0, 1075, 62, 42)])[0], 26)
+    d = join(d, ball(q, (94, 1126, 42), (12, 27, 21), -12), 9)             # ears
+    d = cut(d, ball(q, (106, 1127, 47), (8, 16, 11), -12), 5)
+    d = join(d, ball(q, (44, 1166, 118), (39, 43, 32)), 14)                # round the eyes
+    d = cut(d, ball(q, (45, 1160, 134), (32, 36, 29)), 3)
+    d = join(d, ball(p, (0, 1112, 184), (21, 20, 21)), 9)                  # nose
+    d = join(d, ball(p, (0, 1064, 158), (30, 15, 14)), 14)                 # lips
+    groove = tube(q, [(0, 1065, 176, 3.4), (17, 1067, 170, 3.2), (31, 1074, 156, 2.4)])[0]
+    return cut(d, groove, 4)
+
+
+def eye(p):
+    return ball(mirror(p), (45, 1160, 131), (31, 35, 28))
+
+
+def brow(p):
+    return tube(mirror(p), [(16, 1213, 131, 5), (44, 1217, 127, 7.5), (75, 1197, 106, 5)], (1, 1, 1))[0]
+
+
+def hand(p):
+    """Mitten-like and loosely closed: a palm, three fingers and a thumb, as in the portraits."""
+    q = mirror(p)
+    d = join(tube(q, [(217, 566, 62, 21), (220, 530, 66, 21)])[0], ball(q, (221, 508, 68), (21, 29, 32)), 16)
+    for z, y, r in ((46, 456, 11.5), (68, 448, 12.5), (90, 455, 11.5)):
+        d = join(d, tube(q, [(223, 498, z * .8 + 14, r + 1), (224, 474, z, r), (211, y, z + 1, r - 1.5)])[0], 7)
+    return join(d, tube(q, [(213, 520, 88, 12), (204, 496, 106, 11.5), (200, 474, 108, 9.5)])[0], 8)
+
+
+def hair(p):
+    d, t = tube(p, HAIR)
+    # Locks: shallow furrows that run its length.
+    turn = np.arctan2(p[..., 0], 40)
+    return d + 1.8 * np.cos(turn * 14) * step(t, .3, 1.5)
+
+
+def band(p):
+    return ring(p, (0, 1222, -22), 37, 13, (0, .80, -.60))
+
+
+def belt(p):
+    return loft(p, [(588, 0, 37, 128, 107), (630, 0, 42, 126, 108)], 8, 2.2)
+
+
+# ---------------------------------------------------------------- bones
+def blend(p, pairs):
+    w = np.zeros((len(p), GROUPS))
+    for g, v in pairs:
+        w[:, g] += v
+    return w / w.sum(1, keepdims=True)
+
+
+def sides(p, right, left, v):
+    """Group right on +x and left on -x, with nothing shared."""
+    return [(right, v * (p[:, 0] >= 0)), (left, v * (p[:, 0] < 0))]
+
+
+def jersey_bones(p):
+    arm = step(torso(p) - sleeve(p), -26, 34) * step(mirror(p)[:, 0], 92, 150)
+    fore = step(-p[:, 1], -714, -622)
+    low = step(-p[:, 1], -742, -640)      # the hem stays with the belt
+    return blend(p, [(3, (1 - arm) * (1 - low)), (2, (1 - arm) * low), *sides(p, 4, 6, arm * (1 - fore)), *sides(p, 5, 7, arm * fore)])
+
+
+def trousers_bones(p):
+    down = step(-p[:, 1], -575, -455)
+    shin = step(-p[:, 1], -392, -276)
+    half = step(p[:, 0], -14, 14) * (p[:, 1] > 440) + (p[:, 0] >= 0) * (p[:, 1] <= 440)
+    out = [(2, 1 - down)]
+    for a, b, s in ((8, 9, half), (11, 12, 1 - half)):
+        out += [(a, down * (1 - shin) * s), (b, down * shin * s)]
+    return blend(p, out)
+
+
+def head_bones(p):
+    up = step(p[:, 1], 985, 1046)
+    return blend(p, [(3, 1 - up), (14, up)])
+
+
+def hair_bones(p):
+    t = tube(p, HAIR)[1]
+    a, b = step(t, 1.1, 2.5), step(t, 2.7, 4.1)
+    return blend(p, [(14, 1 - a), (15, a * (1 - b)), (16, a * b)])
+
+
+def rigid(*g):
+    return lambda p: blend(p, [(g[0], np.ones(len(p)))] if len(g) == 1 else sides(p, *g, np.ones(len(p))))
+
+
+# name: field, bones, grid step, box, triangles kept
+PARTS = dict(
+    jersey=(jersey, jersey_bones, 4, (-280, 520, -100, 280, 1030, 190), 5200),
+    trousers=(trousers, trousers_bones, 4, (-164, 10, -150, 164, 670, 170), 3000),
+    belt=(belt, rigid(2), 3.5, (-140, 576, -90, 140, 640, 162), 500),
+    shoe=(shoe, rigid(10, 13), 3.5, (-160, -4, -110, 160, 116, 160), 1300),
+    sole=(sole, rigid(10, 13), 3.5, (-170, -6, -120, 170, 24, 170), 700),
+    head=(head, head_bones, 2.6, (-126, 890, -60, 126, 1254, 216), 6500),
+    eye=(eye, rigid(14), 2.4, (-90, 1112, 90, 90, 1208, 170), 1000),
+    brow=(brow, rigid(14), 1.8, (-90, 1180, 90, 90, 1230, 156), 400),
+    hand=(hand, rigid(5, 7), 2.2, (-256, 430, 14, 256, 594, 126), 2400),
+    hair=(hair, hair_bones, 2.8, (-70, 1080, -220, 70, 1336, 30), 1700),
+    band=(band, rigid(14), 2.6, (-60, 1170, -80, 60, 1275, 36), 500),
+)
+
+
+def mesh(name):
+    field, bones, h, box, keep = PARTS[name]
+    lo, hi = np.array(box[:3], float) - 2 * h, np.array(box[3:], float) + 2 * h
+    axes = [np.arange(a, b + h, h) for a, b in zip(lo, hi)]
+    d = field(np.stack(np.meshgrid(*axes, indexing="ij"), -1))
+    assert min(d[0].min(), d[-1].min(), d[:, 0].min(), d[:, -1].min(), d[:, :, 0].min(), d[:, :, -1].min()) > 0, name + " leaves its box"
+    v, f, _, _ = marching_cubes(d, 0, spacing=(h,) * 3)
+    v += lo
+    for _ in range(3):              # onto the exact surface, so flat steps of the grid do not show
+        e = .5
+        g = np.stack([field(v + e * np.eye(3)[k]) - field(v - e * np.eye(3)[k]) for k in range(3)], -1)
+        v -= np.clip(field(v)[:, None], -h, h) * g / np.maximum((g * g).sum(1, keepdims=True), 1e-6) * (2 * e)
+    w = bones(v)
+    assert np.isfinite(v).all() and np.isfinite(w).all() and ((w > 0).sum(1) <= 4).all(), name
+    n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    if (n * v[f[:, 0]]).sum() < 0:  # volume, so outside is outside
+        f = f[:, ::-1]
+    return v.astype("f"), f.astype("i4"), w.astype("f"), keep
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path, default=ROOT / "remaster-work/art/twinsen.npz")
+    a = ap.parse_args()
+    out = {}
+    with ProcessPoolExecutor(8) as pool:
+        made = dict(zip(PARTS, pool.map(mesh, PARTS)))
+    for name, (v, f, w, keep) in made.items():
+        out.update({f"{name}/v": v, f"{name}/f": f, f"{name}/w": w, f"{name}/n": keep})
+        print(f"{name:9}{len(f):8} triangles  x {v[:, 0].min():.0f}..{v[:, 0].max():.0f}  y {v[:, 1].min():.0f}..{v[:, 1].max():.0f}  z {v[:, 2].min():.0f}..{v[:, 2].max():.0f}")
+    np.savez(a.out, **out)

@@ -129,6 +129,7 @@ Built and proven with one lamp and one character before any mass production. New
   Part of the same bake. The painting in the hall and the bedroom door are actors and stay 1997 until C1.5.
 - [ ] **C1.4 · Twinsen** · L, several rounds · needs H3 and C1.1
   New mesh for body 0 on the original 19 bones, with smooth skinning at the joints. This is the hardest art in the phase. Work from the exported mesh to keep the proportions. **Done when** idle, walk, run, jump, throw and hit show no broken joints, and you recognise him at once.
+  Round 1, 2026-12-25: a first model stands and moves in the engine in all six animations. It waits for the user's opinion before polishing.
 - [ ] **C1.5 · Zoé and doors** · L · needs C1.4
   Body 26 on 23 bones, and the two sprite actors (100, the bedroom door, and 101, the painting in the hall) as models. **Done when** dialogue and door movement match the original timing.
 - [ ] **C1.6 · Lighting pass** · M · needs H4, C1.2 and C1.3
