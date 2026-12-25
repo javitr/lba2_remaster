@@ -51,8 +51,11 @@ static void LoadSprite(HdSprite *s, S32 num) {
     s->data = HdScene_ReadPack(name, &size, &why);
     if (s->data == NULL && why == NULL)
         return; /* no such file: most sprites */
-    if (why == NULL && HdPack_Parse(s->data, size, list, &why) > 1)
+    HdPackLight light;
+    if (why == NULL && HdPack_Parse(s->data, size, list, &why, &light) > 1)
         why = "more than one picture";
+    if (why == NULL && light.cells)
+        why = "a room light in a sprite";
     if (why == NULL) {
         s->picture = list[0];
         s->index = (U8 *)calloc(s->picture.texW * s->picture.texH, 1);

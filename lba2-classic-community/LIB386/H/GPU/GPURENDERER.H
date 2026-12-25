@@ -259,7 +259,8 @@ void GpuRenderer_ForgetPicture(const GpuPicture *picture);
 // without a depth. x and y are engine pixels; room and own are depths from 0 to
 // 1, nearer larger: room on the scale of the room's (x + z over 65535), own in
 // any scale of the caller's; light multiplies the texture's colour. light[3] is
-// as for a picture. FALSE when the backend cannot draw it.
+// as for a picture. With room lighting the renderer uses the world position,
+// normal and ambient sample instead of the scalar light. FALSE on failure.
 typedef struct GpuBodyVertex {
     float x;
     float y;
@@ -268,10 +269,25 @@ typedef struct GpuBodyVertex {
     float u;
     float v;
     float light;
+    float world[3], normal[3], ambient[4]; /* linear RGB, key visibility */
 } GpuBodyVertex;
+typedef struct GpuLightTile {
+    const GpuPicture *picture;
+    float x, y, w, h;
+} GpuLightTile;
+typedef struct GpuBodyLight {
+    float direction[3], key[3];
+    float originX, originY; /* grid corner in engine pixels */
+    float dx, dy, ray[3]; /* inverse projection per pixel and per unit of x + z */
+    const GpuLightTile *tiles;
+    U32 count;
+} GpuBodyLight;
+// Call before suppressing the flat shadow. A zero tile count still allows
+// the body to receive the key and its own shadow without casting on the room.
+S32 GpuRenderer_PrepareBodyLight(const GpuPicture *texture);
 S32 GpuRenderer_HasBodies(void);
 S32 GpuRenderer_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices, U32 nbVertices, const U16 *indices,
-                         U32 nbIndices, const float light[3]);
+                         U32 nbIndices, const float light[3], const GpuBodyLight *room);
 
 // Opaque world sprites (GpuScene phase 3). DrawSprite packs one sprite from
 // bank into the sprite RG8 atlas (R = palette index, G = valid; transparent

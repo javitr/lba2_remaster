@@ -2637,4 +2637,5 @@ const GpuRendererBackend GpuRendererBackendSDL3GPU = {
     NULL,
     NULL, /* DrawBody: nor their bodies */
     NULL, /* SetToneCurve */
+    NULL, /* PrepareBodyLight */
 };

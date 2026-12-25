@@ -4,6 +4,7 @@
 #include <SYSTEM/ADELINE_TYPES.H>
 #include <SYSTEM/LE.H>
 
+#include <math.h>
 #include <string.h>
 
 /* The HD pack of one room (HDSCENE.H): the file's layout, and its check over
@@ -23,12 +24,17 @@
  *     texW x texH x U16       x + z of what each texel shows, in world units;
  *                             0, nothing there
  *
+ * Version 3 adds U32 lit after all pictures. If 1, each picture's alpha is
+ * 255 minus the key's share of displayed brightness. Then float[3] to key,
+ * float[3] linear key RGB, float scale, U32 nx, ny, nz, then 20 bytes per
+ * cell, x fastest, then y, then z (HdPackLight below).
+ *
  * A sprite's (HDSPRITE.H) is the same with one picture: grid is 0, left and top
  * count from the point its actor stands at, and x + z does too, plus
  * HDPACK_SPRITE_DEPTH.
  */
 #define HDPACK_SPRITE_DEPTH 16384
-#define HDPACK_VERSION 2
+#define HDPACK_VERSION 3
 #define HDPACK_HEADER 32
 #define HDPACK_PICTURE 24
 #define HDPACK_MAX_PICTURES 32
@@ -41,6 +47,12 @@ typedef struct HdPackPicture {
     const U8 *rgba;
     const U8 *depth;
 } HdPackPicture;
+
+typedef struct HdPackLight {
+    float direction[3], key[3], scale;
+    U32 size[3];
+    const U8 *cells; /* +X -X +Y -Y +Z -Z RGB, key visibility, zero */
+} HdPackLight;
 
 static inline float HdPack_Float(const U8 *p) {
     const U32 bits = ReadLE_U32(p);
@@ -58,16 +70,57 @@ static inline U32 HdPack_Sum(const U8 *p, U32 size) {
     return h;
 }
 
+static inline const char *HdPack_ReadLight(const U8 *p, U32 bytes, HdPackLight *light) {
+    HdPackLight l;
+    U32 i, count = 1;
+    double length = 0;
+    if (bytes < 4 || ReadLE_U32(p) > 1)
+        return "missing or invalid light flag";
+    if (!ReadLE_U32(p))
+        return bytes == 4 ? NULL : "data after unlit pictures";
+    if (bytes < 44)
+        return "cut short before light cells";
+    for (i = 4; i <= 28; i += 4)
+        if ((ReadLE_U32(p + i) & 0x7f800000u) == 0x7f800000u)
+            return "non-finite light";
+    for (i = 0; i < 3; i++) {
+        l.direction[i] = HdPack_Float(p + 4 + 4 * i);
+        length += (double)l.direction[i] * l.direction[i];
+        l.key[i] = HdPack_Float(p + 16 + 4 * i);
+        l.size[i] = ReadLE_U32(p + 32 + 4 * i);
+        if (l.key[i] < 0 || !l.size[i] || l.size[i] > (i == 1 ? 25u : 64u))
+            return "light colour or grid out of range";
+        count *= l.size[i];
+    }
+    l.scale = HdPack_Float(p + 28);
+    if (l.direction[1] <= 0 || l.scale <= 0 || bytes - 44 != count * 20)
+        return "invalid light direction, scale or cell count";
+    length = sqrt(length);
+    for (i = 0; i < 3; i++)
+        l.direction[i] = (float)(l.direction[i] / length);
+    l.cells = p + 44;
+    for (i = 0; i < count; i++)
+        if (l.cells[i * 20 + 19])
+            return "invalid light cell padding";
+    if (light)
+        *light = l;
+    return NULL;
+}
+
 /* How many pictures the file holds, written to out (room for
    HDPACK_MAX_PICTURES), or -1 with *why saying what is wrong with it. */
-static inline S32 HdPack_Parse(const U8 *data, U32 size, HdPackPicture *out, const char **why) {
+static inline S32 HdPack_Parse(const U8 *data, U32 size, HdPackPicture *out, const char **why,
+                               HdPackLight *light = NULL) {
     U32 at = HDPACK_HEADER, count, i;
     *why = NULL;
+    if (light)
+        memset(light, 0, sizeof *light);
     if (size < HDPACK_HEADER || memcmp(data, "LBHD", 4) != 0) {
         *why = "not an HD pack";
         return -1;
     }
-    if (ReadLE_U32(data + 4) != HDPACK_VERSION) {
+    const U32 version = ReadLE_U32(data + 4);
+    if (version != 2 && version != HDPACK_VERSION) {
         *why = "made for another version";
         return -1;
     }
@@ -108,7 +161,13 @@ static inline S32 HdPack_Parse(const U8 *data, U32 size, HdPackPicture *out, con
         p->depth = data + at + texels * 4;
         at += texels * 6;
     }
-    if (*why == NULL && at != size)
+    if (*why == NULL && version == 3) {
+        for (i = 16; i < 28; i += 4)
+            if ((ReadLE_U32(data + i) & 0x7f800000u) == 0x7f800000u)
+                *why = "non-finite palette";
+        if (!*why)
+            *why = HdPack_ReadLight(data + at, size - at, light);
+    } else if (*why == NULL && at != size)
         *why = "longer than its pictures";
     return *why != NULL ? -1 : (S32)count;
 }

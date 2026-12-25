@@ -8,6 +8,7 @@
 #include "DEMO_SEED.H"
 #include "HDSCENE.H" /* an interior's depth in place of the wall paste */
 #include "HDSPRITE.H"
+#include "HDBODY.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
 #include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
@@ -5398,6 +5399,11 @@ static S32 FlagFlip = 0;
 
 //▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 /*──────────────────────────────────────────────────────────────────────────*/
+/* Keep the sort entries and the shadow query (ShadowYHero) even when the
+   mesh casts instead. A detached blob has its own entry with no actor ID. */
+enum { LIGHT_BODY = 1, LIGHT_CAST = 2 };
+static U8 LightEntry[MAX_TRI];
+
 void AfficheShadow(T_SORT *pt, S32 beta) {
     if (PtrProjectShadow(pt, beta)) {
         if (ClipXMin <= ClipXMax
@@ -5408,7 +5414,8 @@ void AfficheShadow(T_SORT *pt, S32 beta) {
             ShadowEdge_Begin(NumCube, TimerRefHR, pt->NumObj, CubeMode == CUBE_EXTERIEUR,
                              pt->NumObj == (TYPE_OBJ_3D | NUM_PERSO), ShadowLevel);
             HdScene_ShadowAt(pt->Xw, pt->Yw, pt->Zw);
-            DrawShadow();
+            if (!(LightEntry[pt - ListTri] & LIGHT_CAST))
+                DrawShadow();
             ShadowEdge_End();
 
             yw = pt->Yw;
@@ -5525,7 +5532,9 @@ S32 AffOneObject(T_SORT *pt) {
                               ptrobj->Obj.Z + ptrobj->ZMax);
         else
             HdScene_CoverBody(ptrobj->Obj.X, ptrobj->Obj.Y, ptrobj->Obj.Z, ptrobj->Obj.X, ptrobj->Obj.Y, ptrobj->Obj.Z);
+        HdBody_SetLight(LightEntry[pt - ListTri] & LIGHT_BODY, LightEntry[pt - ListTri] & LIGHT_CAST);
         aff = ObjectDisplay(&ptrobj->Obj);
+        HdBody_SetLight(FALSE, FALSE);
         if (GpuSceneHoldsBodies()) {
             GpuRenderer_End3DPass();
         }
@@ -6434,6 +6443,7 @@ startaffscene:
     }
 
     NbTriObj = 0;
+    memset(LightEntry, 0, sizeof LightEntry);
 
     /*------------------------------------------------------------------------*/
 
@@ -6539,12 +6549,18 @@ startaffscene:
             typeobj |= SORT_NO_PRECLIP;
         }
 
+        const S32 entry = NbTriObj;
         TreeInsert((S16)(n | typeobj), x, y, z,
                    txmin, tymin, tzmin, txmax, tymax, tzmax);
+        const S32 lit = NbTriObj > entry && !(ptrobj->Flags & SPRITE_3D) && HdBody_PrepareLight(&ptrobj->Obj);
+        if (lit)
+            LightEntry[entry] = LIGHT_BODY;
         SceneList_Note(SCENE_HIDE_OBJ, n);
 
         if (Shadow AND !SceneHide_Is(SCENE_HIDE_SHADOW, 0)) {
             if (!(ptrobj->Flags & NO_SHADOW)) {
+                if (lit)
+                    LightEntry[entry] |= LIGHT_CAST;
                 if ((ptrobj->CarryBy != -1)
                         OR((ptrobj->CodeJeu >> 4) == CJ_FOOT_WATER)) {
                     ptrobj->WorkFlags |= DRAW_SHADOW;
@@ -6567,9 +6583,10 @@ startaffscene:
                     typeobj |= SORT_NO_PRECLIP;
                 }
 
-                TreeInsert((S16)typeobj,
-                           ShadowX, ShadowY, ShadowZ,
-                           txmin, ShadowY, tzmin, txmax, ShadowY, tzmax);
+                if (TreeInsert((S16)typeobj,
+                               ShadowX, ShadowY, ShadowZ,
+                               txmin, ShadowY, tzmin, txmax, ShadowY, tzmax) && lit)
+                    LightEntry[NbTriObj - 1] = LIGHT_CAST;
             }
         }
     }

@@ -2,6 +2,7 @@
 #include "HDSCENE.H"
 #include "HDBODY.H"
 #include "HDPACK.H"
+#include "HDLIGHT.H"
 #include "DIRECTORIES.H"
 #include "GRILLE.H" /* the grid: GetAdrColonneCube, Map2Screen */
 
@@ -20,6 +21,9 @@
 
 static HdPackPicture ListPicture[HDPACK_MAX_PICTURES];
 static GpuPicture ListGpu[HDPACK_MAX_PICTURES];
+static HdPackLight Light;
+static GpuLightTile Tiles[HDPACK_MAX_PICTURES];
+static GpuBodyLight RoomLight;
 static S32 NbPicture = 0;
 static U8 *PackData = NULL;
 static U8 *PackIndex = NULL; /* every picture's index bytes, one after another */
@@ -39,6 +43,7 @@ static void FreePack(void) {
     for (n = 0; n < NbPicture; n++)
         GpuRenderer_ForgetPicture(&ListGpu[n]);
     NbPicture = 0;
+    Light.cells = NULL;
     free(PackData);
     free(PackIndex);
     PackData = PackIndex = NULL;
@@ -100,7 +105,7 @@ static void LoadPack(S32 cube) {
         return;
     }
     if (why == NULL)
-        count = HdPack_Parse(PackData, size, ListPicture, &why);
+        count = HdPack_Parse(PackData, size, ListPicture, &why, &Light);
 
     for (n = 0; n < count; n++)
         texels += ListPicture[n].texW * ListPicture[n].texH;
@@ -204,6 +209,16 @@ static void CellCorner(S32 x, S32 y, S32 z, S32 *xs, S32 *ys) {
 static S32 DrawPictures(void) {
     S32 n, xs, ys;
     CellCorner(0, 0, 0, &xs, &ys);
+    RoomLight.originX = (float)xs;
+    RoomLight.originY = (float)ys;
+    HdLight_Recover(1, 1, 0, RoomLight.ray);
+    RoomLight.dx = RoomLight.ray[0];
+    RoomLight.dy = RoomLight.ray[1];
+    HdLight_Recover(0, 0, 1, RoomLight.ray);
+    RoomLight.tiles = Tiles;
+    RoomLight.count = 0;
+    memcpy(RoomLight.direction, Light.direction, sizeof Light.direction);
+    memcpy(RoomLight.key, Light.key, sizeof Light.key);
     for (n = 0; n < NbPicture; n++) {
         const HdPackPicture *p = &ListPicture[n];
         const S32 x = xs + p->left, y = ys + p->top;
@@ -211,6 +226,12 @@ static S32 DrawPictures(void) {
             continue;
         if (!GpuRenderer_DrawPicture(&ListGpu[n], x, y, (S32)p->width, (S32)p->height, TRUE, 0, PackLight, PtrPalCurrent))
             return FALSE;
+        GpuLightTile *tile = &Tiles[RoomLight.count++];
+        tile->picture = &ListGpu[n];
+        tile->x = (float)x;
+        tile->y = (float)y;
+        tile->w = (float)p->width;
+        tile->h = (float)p->height;
     }
     return TRUE;
 }
@@ -259,6 +280,14 @@ static S32 DepthOn(void) {
 
 S32 HdScene_HasRoomPicture(void) {
     return HdScene && RoomPicture && DepthOn();
+}
+
+const HdPackLight *HdScene_Light(GpuBodyLight *room) {
+    if (!Light.cells || !HdScene_HasRoomPicture() || !RoomLight.count)
+        return NULL;
+    if (room)
+        *room = RoomLight;
+    return &Light;
 }
 
 void HdScene_Cover(S32 x, S32 y, S32 z) {

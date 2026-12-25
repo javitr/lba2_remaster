@@ -28,6 +28,8 @@ def options():
     ap.add_argument("--crop", type=int, nargs=4)
     ap.add_argument("--save")
     ap.add_argument("--sprite", type=int, help="a sprite actor of the room alone, in the room's light")
+    ap.add_argument("--light", action="store_true", help="only what lights the characters, beside a finished bake")
+    ap.add_argument("--probes", action="store_true", help="with --light: not the picture without the key again")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     a.out = a.out.resolve()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -388,6 +390,81 @@ def fill(colour, strength):
 
 
 # -------------------------------------------------------------------- bake
+CELLS = (64, 25, 64)                    # of the game's grid: 1 m wide, half a metre high
+FACES = ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0), (0, 1, 0))       # the game's +x -x +y -y +z -z
+
+
+def inside(centres):
+    """Which points are within something solid: most ways out of them meet a surface from behind."""
+    deps, out = bpy.context.evaluated_depsgraph_get(), np.zeros(len(centres), bool)
+    for i, c in enumerate(centres):
+        behind = 0
+        for d in FACES:
+            hit, _, normal, *_ = scene.ray_cast(deps, c, d)
+            behind += hit and normal.dot(d) > 0
+        out[i] = behind > 3
+    return out
+
+
+def probes(a, key):
+    """What reaches a small white tile in each cell facing each way without the key, and the key's part there."""
+    nx, ny, nz = CELLS
+    towards = key.rotation_euler.to_matrix() @ Vector((0, 0, 1))
+    k, j, i = np.meshgrid(range(nz), range(ny), range(nx), indexing="ij")
+    centres = np.stack([i + .5, -(k + .5), (j + .5) / 2 * gc.HEIGHT_STRETCH], -1).reshape(-1, 3)
+    solid = inside([Vector(c) for c in centres])
+    n, ways = len(centres), [Vector(f) for f in FACES] + [towards]
+    W, H = nx * ny, nz * len(ways)
+    corners, uv = np.empty((len(ways), n, 4, 3)), np.empty((len(ways), n, 4, 2))
+    for w, d in enumerate(ways):
+        u = d.orthogonal().normalized()
+        v = d.cross(u)
+        for c, (p, q) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+            corners[w, :, c] = centres + np.array((u * p + v * q) * .02)
+            uv[w, :, c, 0] = (np.arange(n) % W + .5 + p * .5) / W
+            uv[w, :, c, 1] = (np.arange(n) // W + w * nz + .5 + q * .5) / H
+    me = bpy.data.meshes.new("probes")
+    count = n * len(ways)
+    me.from_pydata(corners.reshape(-1, 3), [], np.arange(count * 4).reshape(-1, 4).tolist())
+    me.uv_layers.new().data.foreach_set("uv", uv.reshape(-1).astype(np.float32))
+    o = bpy.data.objects.new("probes", me)
+    scene.collection.objects.link(o)
+    for ray in ("diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
+        setattr(o, "visible_" + ray, False)
+    m = bpy.data.materials.new("probe")
+    m.use_nodes = True
+    im = bpy.data.images.new("probes", W, H, float_buffer=True, is_data=True)
+    t = m.node_tree.nodes.new("ShaderNodeTexImage")
+    t.image, m.node_tree.nodes.active = im, t
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (1, 1, 1, 1)
+    me.materials.append(m)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    c, b = scene.cycles, scene.render.bake
+    c.use_denoising, b.margin, b.use_pass_color = False, 0, False
+
+    def run(samples, indirect):
+        c.samples, b.use_pass_direct, b.use_pass_indirect = samples, True, indirect
+        bpy.ops.object.bake(type="DIFFUSE")
+        px = np.empty(W * H * 4, np.float32)
+        im.pixels.foreach_get(px)
+        return px.reshape(len(ways), n, 4)[..., :3].copy()
+    others = [x for x in scene.objects if x.type == "LIGHT" and x != key]
+    key.hide_render = True
+    rest = run(256, True)[:6]
+    key.hide_render = False
+    for x in others:
+        x.hide_render = True
+    background = scene.world.node_tree.nodes["Background"].inputs[1]
+    background.default_value = 0
+    sun = run(64, False)[6]
+    d = np.array(towards) * 512
+    np.savez_compressed(a.out / "light.npz", rest=rest.reshape(6, nz, ny, nx, 3), sun=sun.reshape(nz, ny, nx, 3),
+                        inside=solid.reshape(nz, ny, nx), towards=np.array((d[0], d[2] / gc.HEIGHT_STRETCH, -d[1])))
+    print("BAKED light, inside", solid.mean(), "rest", np.percentile(rest, (50, 99, 100)), "sun", np.percentile(sun, (50, 99, 100)))
+
+
 def bake(a, window, steps=(), proxy=(), at=(0, 0, 0)):
     """The lit picture, then the x + z of every pixel. steps stand only in the first, proxy only in the second.
     at: where a sprite's actor stands, in world units."""
@@ -414,6 +491,13 @@ def bake(a, window, steps=(), proxy=(), at=(0, 0, 0)):
     r.image_settings.file_format, r.image_settings.color_mode = "PNG", "RGBA"
     for o in proxy:
         o.hide_render = True
+    if a.light:
+        key = scene.objects["key"]
+        key.hide_render = True
+        r.filepath = str(a.out / "nokey.png")
+        if not a.probes:
+            bpy.ops.render.render(write_still=True)
+        return probes(a, key)
     r.filepath = str(a.out / "colour.png")
     bpy.ops.render.render(write_still=True)
     if a.save:

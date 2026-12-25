@@ -40,6 +40,9 @@ extern void HdScene_BeginRoom(S32 labyrinth);
 
 /* Is the current GPU room drawn from its pack? */
 extern S32 HdScene_HasRoomPicture(void);
+struct HdPackLight;
+struct GpuBodyLight;
+extern const struct HdPackLight *HdScene_Light(struct GpuBodyLight *room);
 
 /* The room's brick at (x, y, z), drawn at (xs, ys) on the target. FALSE when it
    has to go to Log instead, as GpuRenderer_DrawBrick answers. col is its

@@ -14,6 +14,9 @@
  * one, with a damaged one, or with one made for another skeleton, the 1997
  * polygons stay. */
 
+/* Check before sorting a separate shadow. Enable only around ObjectDisplay. */
+extern S32 HdBody_PrepareLight(const T_OBJ_3D *obj);
+extern void HdBody_SetLight(S32 lit, S32 cast);
 /* For Obj_DrawBody (AFF_OBJ.H): TRUE when the model was drawn. */
 extern S32 HdBody_Draw(const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *groups);
 

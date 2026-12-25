@@ -2741,6 +2741,10 @@ static GLuint s_bodyDepth = 0;
 static U32 s_bodyWidth = 0;
 static U32 s_bodyHeight = 0;
 
+#include "BODY_LIGHT.H"
+
+static void GL_DestroyBodyLight(void);
+
 static void GL_DestroyBodyTarget(void) {
     if (s_bodyFbo) {
         glDeleteFramebuffers(1, &s_bodyFbo);
@@ -2752,6 +2756,7 @@ static void GL_DestroyBodyTarget(void) {
 }
 
 static void GL_DestroyBodies(void) {
+    GL_DestroyBodyLight();
     GL_DestroyBodyTarget();
     if (s_bodyProgram) {
         glDeleteProgram(s_bodyProgram);
@@ -2809,8 +2814,10 @@ static S32 GL_BodyTarget(void) {
     return TRUE;
 }
 
+#include "BODY_MAPS.H"
+
 static S32 GL_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices, U32 nbVertices, const U16 *indices,
-                       U32 nbIndices, const float tint[3], const GpuDrawParams *params) {
+                       U32 nbIndices, const float tint[3], const GpuDrawParams *params, const GpuBodyLight *room) {
     const GLsizei stride = (GLsizei)sizeof(GpuBodyVertex);
     GLint aPos, aDepth, aTexLight;
     if (s_fbo == 0 || !Window_GLMakeCurrent() || !GL_BodyProgram()) {
@@ -2823,6 +2830,14 @@ static S32 GL_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices,
         return FALSE;
     }
 
+    glBindBuffer(GL_ARRAY_BUFFER, s_bodyBuffers[0]);
+    GL_StreamBody(GL_ARRAY_BUFFER, nbVertices * sizeof(GpuBodyVertex), vertices, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s_bodyBuffers[1]);
+    GL_StreamBody(GL_ELEMENT_ARRAY_BUFFER, nbIndices * sizeof(U16), indices, 1);
+    GlBodyFit fit;
+    if (room)
+        GL_DrawBodyMaps(room, vertices, nbVertices, nbIndices, params, &fit);
+
     glUseProgram(s_bodyProgram);
     glUniform2f(glGetUniformLocation(s_bodyProgram, "uScreenScale"), params->screenScale[0], params->screenScale[1]);
     glUniform2f(glGetUniformLocation(s_bodyProgram, "uTexel"), 1.0f / (float)s_fboWidth, 1.0f / (float)s_fboHeight);
@@ -2834,10 +2849,6 @@ static S32 GL_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices,
     aPos = glGetAttribLocation(s_bodyProgram, "aPos");
     aDepth = glGetAttribLocation(s_bodyProgram, "aDepth");
     aTexLight = glGetAttribLocation(s_bodyProgram, "aTexLight");
-    glBindBuffer(GL_ARRAY_BUFFER, s_bodyBuffers[0]);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(nbVertices * sizeof(GpuBodyVertex)), vertices, GL_STREAM_DRAW);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s_bodyBuffers[1]);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(nbIndices * sizeof(U16)), indices, GL_STREAM_DRAW);
     glEnableVertexAttribArray(aPos);
     glEnableVertexAttribArray(aDepth);
     glEnableVertexAttribArray(aTexLight);
@@ -2853,7 +2864,7 @@ static S32 GL_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices,
     glDepthFunc(GL_GEQUAL);
     glDepthMask(GL_TRUE);
     glViewport(0, 0, (GLsizei)s_fboWidth, (GLsizei)s_fboHeight);
-    GL_ScissorTo(params);
+    GL_ScissorTo(room ? &fit.body : params);
 
     glBindFramebuffer(GL_FRAMEBUFFER, s_bodyFbo);
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -2869,6 +2880,12 @@ static S32 GL_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices,
     glBindFramebuffer(GL_FRAMEBUFFER, s_fbo);
     glDepthMask(GL_FALSE);
     glUniform1f(glGetUniformLocation(s_bodyProgram, "uOwn"), 0.0f);
+    if (room) {
+        glDisableVertexAttribArray(aPos);
+        glDisableVertexAttribArray(aDepth);
+        glDisableVertexAttribArray(aTexLight);
+        GL_LitBody(room, &fit, tint, params);
+    }
     glBindTexture(GL_TEXTURE_2D, p->colour);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, p->index);
@@ -2881,9 +2898,13 @@ static S32 GL_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices,
     glDepthMask(GL_TRUE);
     glDisable(GL_CULL_FACE);
     glDisable(GL_DEPTH_TEST);
-    glDisableVertexAttribArray(aPos);
-    glDisableVertexAttribArray(aDepth);
-    glDisableVertexAttribArray(aTexLight);
+    if (room)
+        GL_LitAttributes(FALSE);
+    else {
+        glDisableVertexAttribArray(aPos);
+        glDisableVertexAttribArray(aDepth);
+        glDisableVertexAttribArray(aTexLight);
+    }
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     glBindTexture(GL_TEXTURE_2D, 0);
@@ -2925,6 +2946,7 @@ const GpuRendererBackend GpuRendererBackendGL = {
     GL_PictureForget,
     GL_DrawBody,
     GL_SetToneCurve,
+    GL_PrepareBodyLight,
 };
 
 #endif /* USE_GPURENDERER */

@@ -1,5 +1,6 @@
 #include "C_EXTERN.H"
 #include "HDBODY.H"
+#include "HDLIGHT.H"
 #include "HDSCENE.H"
 #include "HDSKIN.H"
 
@@ -83,8 +84,14 @@ static void LoadBody(HdBody *b, S32 num, const T_BODY_HEADER *body) {
     b->data = HdScene_ReadPack(name, &size, &why);
     if (b->data == NULL && why == NULL)
         return; /* no such file: most bodies */
-    if (why == NULL && HdSkin_Parse(b->data, size, &b->skin, &why) && !SameSkeleton(&b->skin, body))
-        why = "made for another body";
+    if (why == NULL && HdSkin_Parse(b->data, size, &b->skin, &why)) {
+        /* Preflight precedes ObjectDisplay. Resolve the original only once
+           for a valid model, never for a missing pack or a cache hit. */
+        if (!body && TransFctBody)
+            body = (const T_BODY_HEADER *)TransFctBody(num);
+        if (!body || !SameSkeleton(&b->skin, body))
+            why = "made for another body";
+    }
     if (why == NULL) {
         b->index = (U8 *)calloc(b->skin.texW * b->skin.texH, 1);
         b->posed = (GpuBodyVertex *)calloc(b->skin.vertices, sizeof *b->posed);
@@ -135,6 +142,30 @@ static HdBody *FindBody(S32 num, const T_BODY_HEADER *body) {
     LoadBody(b, num, body);
     b->lastUse = BodyUse;
     return b;
+}
+
+static void IndexBody(HdBody *b) {
+    if (HdScene_IndexColours(b->indexPalette, b->skin.rgba, b->index, b->skin.texW * b->skin.texH))
+        b->texture.indexVersion = ++TextureVersion;
+}
+
+/* A flying actor's shadow can precede its body in the sort. Check the
+   skeleton and all GL resources before giving up either kind of blob. */
+S32 HdBody_PrepareLight(const T_OBJ_3D *obj) {
+    if (TypeProj != TYPE_ISO || !HdScene_Light(NULL))
+        return FALSE;
+    HdBody *b = FindBody((S32)obj->Body.Num, TransFctBody ? NULL : (const T_BODY_HEADER *)obj->Body.Ptr);
+    if (!b->data)
+        return FALSE;
+    IndexBody(b);
+    return GpuRenderer_PrepareBodyLight(&b->texture);
+}
+
+static S32 BodyLit, BodyCast;
+
+void HdBody_SetLight(S32 lit, S32 cast) {
+    BodyLit = lit;
+    BodyCast = cast;
 }
 
 /* The groups as the engine has just posed them. */
@@ -196,6 +227,10 @@ S32 HdBody_Draw(const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *
     if (b->data == NULL || (U32)body->NbGroupes != b->skin.groups)
         return FALSE;
     PoseBones(body, groups, bones);
+    GpuBodyLight room;
+    const HdPackLight *light = BodyLit ? HdScene_Light(&room) : NULL;
+    if (light && !BodyCast)
+        room.count = 0;
 
     for (i = 0; i < b->skin.vertices; i++) {
         GpuBodyVertex *v = &b->posed[i];
@@ -206,8 +241,9 @@ S32 HdBody_Draw(const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *
         x = p[0] + ox;
         y = p[1] + oy;
         z = p[2] + oz;
-        v->x = (float)XCentre + (x - z) * 3.0f / 64.0f * scale + HDBODY_SHIFT_X;
-        v->y = (float)(YCentre + 1) + ((x + z) * 6.0f - y * 15.0f) / 256.0f * scale + HDBODY_SHIFT_Y;
+        HdLight_Project(x, y, z, &v->x, &v->y);
+        v->x = (float)XCentre + v->x * scale + HDBODY_SHIFT_X;
+        v->y = (float)(YCentre + 1) + v->y * scale + HDBODY_SHIFT_Y;
         if (v->x < xMin)
             xMin = v->x;
         if (v->x > xMax)
@@ -223,6 +259,14 @@ S32 HdBody_Draw(const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *
         length = (float)sqrt((double)(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]));
         turn = length > 0.0f ? (n[0] * lx + n[1] * ly + n[2] * lz) / length : 0.0f;
         v->light = HDBODY_AMBIENT + (turn > 0.0f ? turn * HDBODY_LAMP : 0.0f);
+        if (light) {
+            v->world[0] = p[0] + obj->X;
+            v->world[1] = p[1] + obj->Y;
+            v->world[2] = p[2] + obj->Z;
+            for (int c = 0; c < 3; c++)
+                v->normal[c] = length > 0 ? n[c] / length : (c == 1 ? 1.0f : 0.0f);
+            HdLight_Sample(light, v->world, v->normal, v->ambient);
+        }
     }
 
     /* What the 1997 spheres did as they were drawn: the box holds all of it. */
@@ -235,7 +279,7 @@ S32 HdBody_Draw(const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *
     if ((S32)ceil((double)yMax) > ScreenYMax)
         ScreenYMax = (S32)ceil((double)yMax);
 
-    if (HdScene_IndexColours(b->indexPalette, b->skin.rgba, b->index, b->skin.texW * b->skin.texH))
-        b->texture.indexVersion = ++TextureVersion;
-    return GpuRenderer_DrawBody(&b->texture, b->posed, b->skin.vertices, b->triangles, b->skin.indices, b->light);
+    IndexBody(b);
+    return GpuRenderer_DrawBody(&b->texture, b->posed, b->skin.vertices, b->triangles, b->skin.indices, b->light,
+                                light ? &room : NULL);
 }

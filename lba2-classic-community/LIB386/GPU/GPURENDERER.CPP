@@ -1427,8 +1427,13 @@ S32 GpuRenderer_HasBodies(void) {
     return (s_active && s_backend->DrawBody != NULL) ? TRUE : FALSE;
 }
 
+S32 GpuRenderer_PrepareBodyLight(const GpuPicture *texture) {
+    return s_terrainValid && GpuRenderer_HasRoomPicture() && s_backend->PrepareBodyLight &&
+           s_backend->PrepareBodyLight(texture);
+}
+
 S32 GpuRenderer_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices, U32 nbVertices, const U16 *indices,
-                         U32 nbIndices, const float light[3]) {
+                         U32 nbIndices, const float light[3], const GpuBodyLight *room) {
     GpuDrawParams params;
     float tint[3];
     if (!GpuRenderer_HasBodies()) {
@@ -1439,7 +1444,7 @@ S32 GpuRenderer_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertice
     GpuRenderer_FlushBatch();
     PictureParams(&params, 0);
     s_drawnSincePresent = TRUE;
-    return s_backend->DrawBody(texture, vertices, nbVertices, indices, nbIndices, tint, &params);
+    return s_backend->DrawBody(texture, vertices, nbVertices, indices, nbIndices, tint, &params, room);
 }
 
 //──────────────────────────────────────────────────────────────────────────
@@ -3719,8 +3724,10 @@ void GpuRenderer_ShadowBeginIso(S32 level, S32 rowZero) {
 }
 S32 GpuRenderer_HasPictures(void) { return FALSE; }
 S32 GpuRenderer_HasBodies(void) { return FALSE; }
+S32 GpuRenderer_PrepareBodyLight(const GpuPicture *) { return FALSE; }
 S32 GpuRenderer_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices, U32 nbVertices, const U16 *indices,
-                         U32 nbIndices, const float light[3]) {
+                         U32 nbIndices, const float light[3], const GpuBodyLight *room) {
+    (void)room;
     (void)texture;
     (void)vertices;
     (void)nbVertices;

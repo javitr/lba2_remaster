@@ -549,12 +549,42 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   matrices each, so the game's animations move it. The pack names the 1997
   groups and points it was made on by a hash, compared as it is read; a pack
   that is missing, damaged or another body's leaves the 1997 polygons. Points
-  are projected as `ProjectListIso` does, unrounded, and lit by the scene's
-  one light. `GpuRenderer_DrawBody` draws it twice: a body hides itself by
+  are projected as `ProjectListIso` does, unrounded. Version 2 rooms and
+  unlit rooms keep the scene's one lamp and the flat shadow.
+  `GpuRenderer_DrawBody` draws the mesh twice. A body hides itself by
   its own `x + z` and is hidden by the room's depth from the front of its
   cell, so its own depth goes first into a target apart, and the scene pass
   keeps the pixels nearest there. Like any body it does not write the scene's
   depth. The static bodies of darts and extras (`BodyDisplay`) stay 1997.
+
+  *Room lighting.* Version 3 of the picture pack ends with a light flag.
+  Sprites set it to zero. A lit room supplies a direction towards the key,
+  its linear RGB and a grid of 512 × 256 × 512 world-unit cells. Each cell
+  stores six faces of indirect and local light, plus visibility of the key
+  through the static room. [`HDLIGHT.H`](../SOURCES/HDLIGHT.H) samples the
+  eight surrounding centres at each posed vertex, weighting the three
+  facing sides by the squared components of its normal. The fragment shader
+  normalizes the interpolated normal, adds the visible key, lights the
+  decoded sRGB texture in linear space and rolls off highlights above 0.8
+  before encoding and applying palette tint.
+
+  [`BODY_MAPS.H`](../LIB386/GPU/GL/BODY_MAPS.H) reuses two 512-square maps
+  fitted to one pose. The key sees the closest surface for self-shadow and
+  cast shadow. The vertical map keeps the lowest surface for soft contact
+  within 300 units of the floor. [`BODY_LIGHT.H`](../LIB386/GPU/GL/BODY_LIGHT.H)
+  recovers each receiver from the tile's texel centre relative to the grid
+  corner and its stored `x + z`. Zero depth is empty. The room stays opaque.
+  Its file alpha is the fraction of displayed brightness left when the key
+  is blocked, already accounting for static shadows. The pass multiplies RGB
+  only, preserving the target's palette index and depth.
+
+  `AffScene` checks the mesh, programs, targets and terrain snapshot before
+  suppressing an actor's blob, including a separately sorted airborne one.
+  The original sort and ground query still run. The GPU restores the clean
+  room before each objects-only pass, inside the held scene's clip during
+  dialogue. The shadow scissor intersects that clip with the projected
+  shadow bounds. Repeated presents do no lighting work, and the shadow
+  changes neither the actor's screen bounds nor the software recovery boxes.
 
   *The sprite actors.* [`HDSPRITE.CPP`](../SOURCES/HDSPRITE.CPP). A door or a
   painting that 1997 drew as a sprite comes from `sprite_NNN.hdp`, by the

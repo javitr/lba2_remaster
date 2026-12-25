@@ -103,6 +103,7 @@ typedef struct GpuDrawParams {
 //──────────────────────────────────────────────────────────────────────────
 struct GpuPicture; // GPU/GPURENDERER.H
 struct GpuBodyVertex;
+struct GpuBodyLight;
 
 //──────────────────────────────────────────────────────────────────────────
 // Packed per-vertex payload the common layer builds for a batch, consumed as
@@ -271,9 +272,11 @@ typedef struct GpuRendererBackend {
     // against the target's depth without writing it, and against a depth of its
     // own. FALSE when it cannot be drawn. NULL in a backend without bodies.
     S32 (*DrawBody)(const struct GpuPicture *texture, const struct GpuBodyVertex *vertices, U32 nbVertices,
-                    const U16 *indices, U32 nbIndices, const float tint[3], const GpuDrawParams *params);
+                    const U16 *indices, U32 nbIndices, const float tint[3], const GpuDrawParams *params,
+                    const struct GpuBodyLight *room);
     // Present the room through this 256-byte luminance curve. NULL restores identity.
     void (*SetToneCurve)(const U8 *curve);
+    S32 (*PrepareBodyLight)(const struct GpuPicture *texture);
 } GpuRendererBackend;
 
 //──────────────────────────────────────────────────────────────────────────

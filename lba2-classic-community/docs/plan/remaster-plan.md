@@ -106,8 +106,9 @@ Built and proven with one lamp and one character before any mass production. New
 - [x] **H3 · A skinned character** · done 2026-12-25
   Feed the engine's bone matrices to an HD mesh. First use the exported original Twinsen as a test asset. **Done when** that copy covers the original silhouette within one pixel in idle, walk, run, jump and throw. This proves the skeleton before anyone models a new body.
   A GLB with one joint per group goes through `pack_body.py` to `body_NNN.hdp`, with up to four groups a vertex, so C1.4 can have smooth joints. In 152 frames of the five animations, from two sides, the copy's outline is within one pixel at 1×. At 4× one frame has a ball of hair a quarter of a pixel over, and the polygons never are.
-- [ ] **H4 · Light and shadow** · L · needs H1
+- [x] **H4 · Light and shadow** · done 2026-12-25
   Linear colour, one soft main light, warm lamps placed from block positions, shadow maps, contact shading and antialiasing. Replaces the old lamp and contact shading tasks. **Done when** a walking character casts and receives shadows, nothing accumulates between frames, and frame time is measured on the desktop at 3440×1440.
+  The room's bake now also says how much of each texel is key light, and what light reaches each cell of the grid (`house.py --light`, pack version 3). Bodies take that light, cast one soft shadow from the key and darken the floor under them. Lamps light characters but cast no moving shadow. At 3432×1440 with Twinsen and Zoé, 2.5 ms a frame, 0.8 before. Smooth edges come from `RenderQuality`; at 1× they are still stepped.
 - [x] **H5 · Everything that covers the scene** · M · needs H2 and H3
   Fades, lightning palettes, dialogue, inventory, behaviour menu, cutscene bars, transparent sprites and pause. Done, 2026-12-25: the room shows behind the cutscene bars as they open, and no 1997 rows stay; actors, doors and the speech bubble stay visible during dialogue; menus, pause, inventory, found objects and fades keep the HD room and its characters behind them. The behaviour menu is captured and right, a lightning flash whitens the room and leaves the black black, and transparent sprites mix with the HD colours. HD pixels have no palette index, so any effect that reads one needs its own handling or a clean fallback. **Done when** each is captured in the house and none shows stale or missing pixels.
 - [x] **H6 · Instant switch** · S · needs H2
@@ -194,4 +195,4 @@ The first version is archived in `remaster-work/remaster-plan-v1.md`. Its finish
 - Look at the result moving, at normal size, before calling art finished. A still from Blender is not proof.
 - Write the journal entry with task ID, evidence, open risks, rollback and next task. A checkbox means verified.
 
-**Next task:** the user's opinion on Twinsen and Zoé in a window (C1.4, C1.5), then H4 or the two sprite actors of C1.5.
+**Next task:** the user's opinion on the new light in a window (C1.4, C1.5), then C1.6.

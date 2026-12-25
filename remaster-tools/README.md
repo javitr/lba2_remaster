@@ -30,7 +30,7 @@ It runs a console script in each mode at the same time, compares every state wit
 |---|---|
 | `skipmodals 1`, `wait 330` | pass the introduction |
 | `teleport X Y Z ANGLE` | world units; angles 0 to 4095, 0 faces +z and 2048 faces -z |
-| `input 0x80 3`, `input up 60` | the action key, walking, for that many ticks |
+| `input 0x80 3`, `input up 60` | the action key, walking, for that many ticks; follow it with a `wait` as long, it does not stop the script |
 | `cube 1` | another room; 0 is the house, 1 the room behind the bedroom door |
 | `hdscene 0`, `give N` | HD off, an object found |
 | `shot NAME` | a picture, a column of the sheet |
@@ -48,6 +48,7 @@ Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` o
 | Texture drawings | `py remaster-tools/blender/look_textures.py DIR`, then copy the new ones to `remaster-work/art/look-textures` |
 | House, room 0 | `$B -b --factory-startup -P remaster-tools/blender/house.py -- --out remaster-work/art/room_000` (2.5 min) |
 | Room 1 | the same with `den.py` and `room_001` |
+| What lights the characters | the same with `--light`, after the room's bake (4 min; `--probes` leaves out the picture without the key light). `pack_room.py` takes it if it is there; `--plain` leaves it out |
 | One corner, quickly | add `--crop x0 y0 x1 y1 --samples 32` (picture only) |
 | A sprite actor of the house | add `--sprite 100` and use `art/sprite_100` (18 s) |
 | Pack them | `py remaster-tools/blender/pack_room.py --cube 0` or `--sprite 100`, with `--out remaster-work/packs-c15` |

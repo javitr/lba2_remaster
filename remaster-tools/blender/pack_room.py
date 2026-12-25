@@ -4,7 +4,8 @@
   py pack_room.py --sprite 100 ...
 
 Takes colour.png and depth.npz of house.py and writes room_nnn.hdp, or
-sprite_nnn.hdp for what it baked with --sprite. Their layout is in
+sprite_nnn.hdp for what it baked with --sprite. With what house.py --light
+adds beside them, the room's file also lights the characters. Their layout is in
 SOURCES/HDPACK.H of the engine. The file holds game-derived positions and
 stays in remaster-work.
 """
@@ -46,11 +47,40 @@ def spans(size, scale):
     return out
 
 
-def write(path, grid, body, count):
+EXPOSURE = 1.8                          # the bake's .85 stops
+BRIGHTEST = 1.2                         # a cell's most: only those against a lamp have more
+SHARE_BLUR = 1.5                        # texels: the two renders' noise is not a shadow
+
+
+def key_share(baked, rgba):
+    """How much of each texel's brightness goes when the key light does."""
+    dark = np.asarray(Image.open(baked / "nokey.png").convert("RGB")).astype(np.float32).sum(2)
+    lit = rgba[..., :3].sum(2)
+    dark, lit = (ndimage.gaussian_filter(v, SHARE_BLUR) for v in (dark, lit))
+    return np.clip(1 - dark / np.maximum(lit, 1), 0, 1)
+
+
+def light(baked):
+    """What light.npz says, as the pack's last part: the key, then the cells."""
+    d = np.load(baked / "light.npz")
+    # What stands in a wall takes the nearest free cell's light, or a character beside it would darken.
+    near = ndimage.distance_transform_edt(d["inside"] | (d["rest"].sum((0, 4)) < .06), return_distances=False, return_indices=True)
+    rest, sun = d["rest"][(slice(None), *near)] * EXPOSURE, d["sun"][tuple(near)] * EXPOSURE
+    key = np.percentile(sun.reshape(-1, 3), 99, axis=0)
+    scale = BRIGHTEST
+    nz, ny, nx = sun.shape[:3]
+    cells = np.zeros((nz, ny, nx, 20), np.uint8)
+    cells[..., :18] = np.moveaxis(np.clip(rest / scale * 255 + .5, 0, 255), 0, 3).reshape(nz, ny, nx, 18)
+    cells[..., 18] = np.clip(sun.sum(3) / key.sum() * 255 + .5, 0, 255)
+    print("key", key.round(3), "scale", round(scale, 3), "towards", d["towards"].round())
+    return struct.pack("<I3f3ff3I", 1, *d["towards"], *key, scale, nx, ny, nz) + cells.tobytes()
+
+
+def write(path, grid, body, count, version=2):
     light = L.palette()[1:].reshape(-1, 3).astype(float).sum(0)
     body = struct.pack("<I3fI", grid, *light, count) + body
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"LBHD" + struct.pack("<2I", 2, checksum(body)) + body)
+    path.write_bytes(b"LBHD" + struct.pack("<2I", version, checksum(body)) + body)
     print(path, count, "pictures", path.stat().st_size, "bytes, grid", hex(grid))
 
 
@@ -75,6 +105,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cube", type=int, default=0)
     ap.add_argument("--sprite", type=int)
+    ap.add_argument("--plain", action="store_true", help="without the light for the characters (version 2)")
     ap.add_argument("--baked", type=Path)
     ap.add_argument("--out", default=ROOT / "remaster-work/packs", type=Path)
     a = ap.parse_args()
@@ -91,6 +122,9 @@ def main():
     near = ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True)
     depth = np.where(solid | (rgba[..., 3] > 0), np.clip(np.round(xz[tuple(near)]), 1, 65535), 0).astype("<u2")
 
+    lit = (baked / "light.npz").exists() and not a.plain
+    alpha = 255 - np.round(key_share(baked, rgba) * 255 * (rgba[..., 3] > 0)).astype(np.uint8) if lit else np.full(xz.shape, 255, np.uint8)
+
     body, count = b"", 0
     for top, h in spans(y1 - y0, s):
         for left, w in spans(x1 - x0, s):
@@ -98,12 +132,13 @@ def main():
             c[..., 3] = 255
             part = colour[top * s:(top + h) * s, left * s:(left + w) * s]
             c[:part.shape[0], :part.shape[1], :3] = part
+            c[:part.shape[0], :part.shape[1], 3] = alpha[top * s:(top + h) * s, left * s:(left + w) * s]
             d[:part.shape[0], :part.shape[1]] = depth[top * s:(top + h) * s, left * s:(left + w) * s]
             if d.any():
                 body += struct.pack("<2i4I", x0 + left, y0 + top, w, h, w * s, h * s) + c.tobytes() + d.tobytes()
                 count += 1
     grid = L.Room(a.cube).cells
-    write(a.out / f"room_{a.cube:03}.hdp", checksum(grid.tobytes()), body, count)
+    write(a.out / f"room_{a.cube:03}.hdp", checksum(grid.tobytes()), body + (light(baked) if lit else b""), count, 3 if lit else 2)
 
 
 main()

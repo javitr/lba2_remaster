@@ -39,6 +39,7 @@ typedef ptrdiff_t GLintptr;
 #define GL_TRIANGLE_STRIP 0x0005
 #define GL_GEQUAL 0x0206
 #define GL_ALWAYS 0x0207
+#define GL_SRC_COLOR 0x0300
 #define GL_SRC_ALPHA 0x0302
 #define GL_ONE_MINUS_SRC_ALPHA 0x0303
 #define GL_BACK 0x0405
