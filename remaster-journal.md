@@ -249,3 +249,17 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Evidence. `remaster-work/runs/20261225-c14-round4`, with the scripts. Rollback: revert the commit and rebuild with `--size 1024`.
 
 **Next TODO.** The user's opinion in a window. Then tick C1.4 and start C1.5 (Zoé and doors), or H4 for the lamps' light on characters.
+
+## 2026-12-25 · H5, first part: the 1997 bands in the house
+
+- Started. Scope: the top and bottom 40 rows of the house keep their 1997 picture after the start. The user asked for GPT 6.3 Astra (Codex, high) to do the work in an isolated copy, with the public code only; Claude reviews, tests in the game and integrates.
+
+- **Done; the rest of H5 stays open.** Written by GPT 6.3 Astra, reviewed and tested by Claude.
+- Cause. When the bars open, `RestoreCinemaMode` copied the software plate of 1997 bricks into Log's top 40 and bottom 41 rows, and Log is drawn over the HD room. Those rows are now cleared to index 0, so the room shows, when the room is drawn from a pack. A modal that needs its copy in Screen, `HdScene 0` and rooms without a pack keep the old copy.
+- Checks. New test `test_cinema_restore`; it and the three HD tests pass. Old and new program in the house, 26 frames each at 1x and 4x: only those rows change (and one row of 4x pixels beside each), state differences 0. With `HdScene 0` no pixel changes. 110 frames of the bars closing and opening at 1x: no 1997 rows, state differences 0. Not tested: bars together with dialogue or the inventory, and other resolutions.
+- Evidence. `remaster-work/runs/20261225-h5-bands`. Brief, answer and event log in `remaster-work/astra`. Rollback: revert the commit.
+- Working with Astra. `codex exec` with `--ignore-user-config` also needs `-c windows.sandbox='"elevated"'`; without it every command is refused, as in the first try. The run took 6 minutes.
+
+## 2026-12-25 · H6, instant switch
+
+- Started. Scope: a key and a menu setting that toggle 1997 and HD in play. Also by Astra (high), in its own copy, as the user wants its weekly quota used before it renews on 2026-12-26. Claude reviews, tests in the game and integrates.

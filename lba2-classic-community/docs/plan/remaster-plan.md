@@ -109,7 +109,7 @@ Built and proven with one lamp and one character before any mass production. New
 - [ ] **H4 · Light and shadow** · L · needs H1
   Linear colour, one soft main light, warm lamps placed from block positions, shadow maps, contact shading and antialiasing. Replaces the old lamp and contact shading tasks. **Done when** a walking character casts and receives shadows, nothing accumulates between frames, and frame time is measured on the desktop at 3440×1440.
 - [ ] **H5 · Everything that covers the scene** · M · needs H2 and H3
-  Fades, lightning palettes, dialogue, inventory, behaviour menu, cutscene bars, transparent sprites and pause. Known already: the top and bottom 40 rows of the house keep their 1997 picture after the start. HD pixels have no palette index, so any effect that reads one needs its own handling or a clean fallback. **Done when** each is captured in the house and none shows stale or missing pixels.
+  Fades, lightning palettes, dialogue, inventory, behaviour menu, cutscene bars, transparent sprites and pause. Done, 2026-12-25: the room shows behind the cutscene bars as they open, and no 1997 rows stay. HD pixels have no palette index, so any effect that reads one needs its own handling or a clean fallback. **Done when** each is captured in the house and none shows stale or missing pixels.
 - [ ] **H6 · Instant switch** · S · needs H2
   A key and a setting toggle 1997 and HD in play. **Done when** switching mid-walk changes only the picture and both launchers still work.
 

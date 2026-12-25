@@ -260,6 +260,10 @@ static S32 DepthOn(void) {
     return RoomOn && GpuRenderer_IsSceneInterior();
 }
 
+S32 HdScene_HasRoomPicture(void) {
+    return HdScene && RoomPicture && DepthOn();
+}
+
 void HdScene_Cover(S32 x, S32 y, S32 z) {
     GpuIsoSurface s;
     if (!DepthOn())

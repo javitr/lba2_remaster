@@ -4,6 +4,7 @@
 #include <GPU/GPURENDERER.H> // GpuRenderer_BeginFrame: per-frame filter latch
 #include <GPU/RENDER_GL.H>   // GpuScene
 
+#include "CINEMA_RESTORE.H"
 #include "DEMO_SEED.H"
 #include "HDSCENE.H" /* an interior's depth in place of the wall paste */
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
@@ -5386,9 +5387,7 @@ void FixeCinemaMode(S32 flagflip) {
 void RestoreCinemaMode(void) {
     if (!CinemaMode
             AND(ClipWindowYMin > 0 OR ClipWindowYMin != LastYCinema)) {
-        // restore Log
-        CopyBlock(0, ClipWindowYMin, (S32)ModeDesiredX - 1, 39, Screen, 0, ClipWindowYMin, Log);
-        CopyBlock(0, (S32)ModeDesiredY - 41, (S32)ModeDesiredX - 1, ClipWindowYMax, Screen, 0, (S32)ModeDesiredY - 41, Log);
+        Cinema_RestoreBands(HdScene_HasRoomPicture(), GpuRenderer_IsFlattened());
     }
 }
 

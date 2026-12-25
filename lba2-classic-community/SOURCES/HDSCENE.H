@@ -30,6 +30,9 @@ extern S32 HdScene;
 /* RefreshGrille: before an interior's bricks. */
 extern void HdScene_BeginRoom(S32 labyrinth);
 
+/* Is the current GPU room drawn from its pack? */
+extern S32 HdScene_HasRoomPicture(void);
+
 /* The room's brick at (x, y, z), drawn at (xs, ys) on the target. FALSE when it
    has to go to Log instead, as GpuRenderer_DrawBrick answers. col is its
    collision shape. */
