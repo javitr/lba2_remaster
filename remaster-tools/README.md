@@ -1,0 +1,65 @@
+# Commands for the remaster
+
+What each session needs, so nobody works it out again. Git Bash, from the project root unless it says otherwise. Every tool explains itself at the top of its file.
+
+## Build and check the engine
+
+```sh
+powershell -NoProfile -ExecutionPolicy Bypass -File remaster-tools/Build.ps1 -Hd > remaster-work/hd-build.log 2>&1; grep -iE "error|0\.14" remaster-work/hd-build.log | head
+```
+
+About a minute. It leaves the game in `remaster-work/hd-win64/lba2cc.exe`, which the user's `remaster-work/Probar-Twinsen.cmd` starts with the packs in `remaster-work/packs-twinsen`.
+
+```sh
+(cd remaster-tools && py review.py --replay --self-test > ../remaster-work/review.log 2>&1; grep -c "^ok" ../remaster-work/review.log; grep -v "^ok" ../remaster-work/review.log | tail -5) &
+(export PATH=/c/msys64/mingw64/bin:$PWD/remaster-work/deps/sdl3/SDL3-3.4.18/x86_64-w64-mingw32/bin:$PATH; cd remaster-work/build-sdl3 && cmake --build . --parallel 8 -- -k 0 > ../hd-tests-build.log 2>&1; ctest -j 8 > ../hd-ctest.log 2>&1; grep -A4 "tests passed\|FAILED" ../hd-ctest.log) &
+wait
+```
+
+Expected: 45 comparisons `ok`, and 140 of 142 tests. `test_console_script` (it does not compile on Windows) and `test_crash_report` always fail.
+
+## Try something in the game
+
+```sh
+cd remaster-tools && py play.py SCRIPT.txt --modes soft,hd,hd4 --packs packs-c15 --crop 100 0 420 240
+```
+
+It runs a console script in each mode at the same time, compares every state with the first mode's, and makes `sheet.png`, a row per mode. Modes: `soft` (1997 software), `off` (OpenGL, HD off), `hd`, `hd4` (4x) and `wide`. Seconds for a short script. At `wide` only `scene.render_w` should differ. Lines of the script:
+
+| Line | Does |
+|---|---|
+| `skipmodals 1`, `wait 330` | pass the introduction |
+| `teleport X Y Z ANGLE` | world units; angles 0 to 4095, 0 faces +z and 2048 faces -z |
+| `input 0x80 3`, `input up 60` | the action key, walking, for that many ticks |
+| `cube 1` | another room; 0 is the house, 1 the room behind the bedroom door |
+| `hdscene 0`, `give N` | HD off, an object found |
+| `shot NAME` | a picture, a column of the sheet |
+
+The console does not run while the inventory or the behaviour menu is open. Dialogues have `waitfor dialog` and `wait N polls`. Give floors their real height: the bedroom is at y 2048, the hall at y 768. More in [CONSOLE.md](../lba2-classic-community/docs/CONSOLE.md).
+
+## Art
+
+Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` of the engine's units. `B=$(ls remaster-work/deps/blender/*/blender.exe)`. Blender prints a lot: always send it to a file and search it for `Error|^BAKED`.
+
+| What | How |
+|---|---|
+| Original as a model | `py remaster-tools/assets/export.py body N --clips 0 1` or `room N` |
+| Texture drawings | `py remaster-tools/blender/look_textures.py DIR`, then copy the new ones to `remaster-work/art/look-textures` |
+| House, room 0 | `$B -b --factory-startup -P remaster-tools/blender/house.py -- --out remaster-work/art/room_000` (2.5 min) |
+| Room 1 | the same with `den.py` and `room_001` |
+| One corner, quickly | add `--crop x0 y0 x1 y1 --samples 32` (picture only) |
+| A sprite actor of the house | add `--sprite 100` and use `art/sprite_100` (18 s) |
+| Pack them | `py remaster-tools/blender/pack_room.py --cube 0` or `--sprite 100`, with `--out remaster-work/packs-c15` |
+| Character | `py remaster-tools/assets/twinsen.py`, then `$B -b --factory-startup -P remaster-tools/blender/figure.py -- twinsen`, then `py remaster-tools/assets/pack_body.py MODEL.glb --body 0` |
+
+Try packs in `packs-c15` first and copy them to `packs-twinsen` when they are good.
+
+## Delegate to ChatGPT's models
+
+```sh
+py remaster-tools/delegate.py quota
+py remaster-tools/delegate.py run NAME ROLE remaster-work/astra/NAME-brief.md     # in the background
+py remaster-tools/delegate.py resume NAME remaster-work/astra/NAME-2.md
+```
+
+Roles: `code`, `hard`, `model`, `image`. It clones the last commit into `remaster-work/astra/NAME`, adds the standing rules to the brief, and prints the answer, the tokens, the quota and any command worth a look (`CHECK`). Commit first if the task needs your changes. Then read `git diff` in the clone and bring it over with `git diff | git -C <project> apply`.
