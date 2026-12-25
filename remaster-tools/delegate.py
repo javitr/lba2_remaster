@@ -1,8 +1,11 @@
 """Give a task to a Codex model in its own clone, and report what it did and what it cost.
 
-  py delegate.py run NAME ROLE BRIEF.md        ROLE: code, hard, model or image
+  py delegate.py run NAME ROLE BRIEF.md [--with FILE ...]        ROLE: code, hard, model or image
   py delegate.py resume NAME BRIEF.md          go on with the same conversation
   py delegate.py quota                         the ChatGPT quota, as last reported
+
+--with copies references (captures, models) into remaster-work/ref of the clone, where git
+ignores them. They go to OpenAI: see AGENTS.md for what may.
 
 The clone is remaster-work/astra/NAME, made from this repository's last commit. The
 answer, the events and the settings go beside it. The roles are in AGENTS.md. Run it in
@@ -13,6 +16,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -23,7 +27,7 @@ WORK = ROOT / "remaster-work" / "astra"
 ROLES = dict(code=("gpt-6.2-sol", "medium"), hard=("gpt-6.3-astra", "high"),
              model=("gpt-6.3-astra", "medium"), image=("gpt-6.2-sol", "medium"))
 RULES = """Work only in the current directory, a disposable clone. These rules come before the task:
-- Do not read files outside it, except the compiler in C:/msys64/mingw64 and SDL3 in {deps}. In particular no game data and nothing else of remaster-work. You cannot run the game.
+- Do not read files outside it, except the compiler in C:/msys64/mingw64 and SDL3 in {deps}. In particular no game data and nothing else of the project's remaster-work. You cannot run the game. What the task gives you to look at is in `remaster-work/ref` of the clone; never add it to git.
 - No commits, no pushes, no network, no new dependencies, no relaxed or removed tests.
 - Ignore the root AGENTS.md, the journal and the plan: another agent keeps them. For engine code follow lba2-classic-community/AGENTS.md, reading only the sections the task needs.
 - Python does not start in your sandbox. Do not try to work round it: write the Python tests, say they are unrun, and the director runs them.
@@ -32,6 +36,7 @@ RULES = """Work only in the current directory, a disposable clone. These rules c
 - End with a message under 300 words: what changed with file:line, what you ran with its real result, what you could not check.
 
 """
+SENDABLE = {".png", ".jpg", ".glb", ".npz", ".txt", ".md", ".json", ".py"}
 SUSPECT = re.compile(r"DotEmu|\.codex[\\/](?!generated_images|skills)|\bcurl\b|Invoke-WebRequest|https?://|git\s+(commit|push)", re.I)
 
 
@@ -118,6 +123,7 @@ def main():
     p.add_argument("name")
     p.add_argument("role", choices=ROLES)
     p.add_argument("brief", type=Path)
+    p.add_argument("--with", dest="refs", type=Path, nargs="+", default=[])
     p = sub.add_parser("resume")
     p.add_argument("name")
     p.add_argument("brief", type=Path)
@@ -138,12 +144,24 @@ def main():
     if a.do == "resume":
         settings = json.loads(state.read_text(encoding="utf-8"))
         return sys.exit(launch(a.name, settings, brief, settings["thread"]))
+    for f in a.refs:
+        inside = (ROOT / "remaster-work").resolve() in f.resolve().parents
+        if not f.is_file() or f.suffix.lower() not in SENDABLE or not inside or any("player" in p.lower() for p in f.resolve().parts):
+            sys.exit(f"{f}: only pictures, models and notes from remaster-work can be sent")
+    if len({f.name.lower() for f in a.refs}) < len(a.refs):
+        sys.exit("two references have the same name")
     if (WORK / a.name).exists():
         sys.exit(f"{WORK / a.name} exists: use another name, or resume")
     if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip():
         print("note: uncommitted changes here are not in the clone")
     subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(WORK / a.name)], check=True)
     subprocess.run(["git", "remote", "remove", "origin"], cwd=WORK / a.name, check=True)
+    if a.refs:
+        ref = WORK / a.name / "remaster-work" / "ref"
+        ref.mkdir(parents=True)
+        for f in a.refs:
+            shutil.copy(f, ref)
+        print("sent:", ", ".join(f.name for f in a.refs))
     model, effort = ROLES[a.role]
     rules = RULES.format(deps=(ROOT / "remaster-work/deps/sdl3").as_posix())
     sys.exit(launch(a.name, dict(role=a.role, model=model, effort=effort), rules + brief))

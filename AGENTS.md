@@ -17,10 +17,10 @@ The user has asked for this work to be delegated, so launching these agents need
 |---|---|---|---|
 | Director | Opus 5.6, medium | the session itself | Plan, briefs, review, integration, checks in the game, journal, commits, talking to the user |
 | Code | GPT-6.2 Sol, medium | `delegate.py run NAME code` | Tools, tests, scripts, docs, engine changes with a clear design |
-| Code with game data | Sonnet 5.6, medium | agent `coder` | The same when it must run the game or read its data, or the ChatGPT quota is spent |
+| Code with the game | Sonnet 5.6, medium | agent `coder` | The same when it must run the game or read its data files, or the ChatGPT quota is spent |
 | Hard engine code | GPT-6.3 Astra, high | `delegate.py run NAME hard` | Renderer, depth, faults without a known cause |
-| 3D | Opus 5.6, medium | agent `modeler` | Rooms, props and characters made after the original's art |
-| 3D from a description | GPT-6.3 Astra, medium | `delegate.py run NAME model` | Props and Blender scripts that words and measures can describe |
+| 3D | GPT-6.3 Astra, medium | `delegate.py run NAME model --with FILES` | Props and rooms after captures and models of the original. It writes the Blender script; the director bakes it |
+| 3D, the hardest | Opus 5.6, medium | agent `modeler` | Characters and faces, pieces that need many looks at a bake, or no ChatGPT quota |
 | Images | GPT-6.2 Sol, medium | `delegate.py run NAME image` | Textures, paintings, posters, concept pictures |
 
 - The director goes up to high effort only to change the plan, to design something the engine lacks, or when one fix has already failed. Then back to medium.
@@ -28,7 +28,7 @@ The user has asked for this work to be delegated, so launching these agents need
 - What a task has cost: Sol, a 130-line tool with tests, 0.7 million tokens and about 4% of ChatGPT's 5-hour quota; Astra high, one engine change, 14.5 million and about 40%. Start with Sol.
 - Prefer ChatGPT when both can do it. See its quota with `py remaster-tools/delegate.py quota`. When it runs out, use Claude or wait; do not buy more.
 - One writer per file at a time. Independent tasks run at the same time.
-- **Only this repository's code and text written for the task go to OpenAI.** No game data, captures, original art or models made from them, and none of the user's details. Work that needs those stays with Claude.
+- **What may go to OpenAI:** this repository, text written for the task and, since the user allowed it on 25 December 2026, captures and models of the original game and the art made from them. Send only the files the task needs, with `--with`. Never the game's own data files, the player's saves or the user's details. The permission covers these agents only: nothing made from the game is committed or published.
 
 ### Briefs and reviews
 

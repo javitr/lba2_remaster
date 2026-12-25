@@ -59,7 +59,7 @@ Try packs in `packs-c15` first and copy them to `packs-twinsen` when they are go
 
 ```sh
 py remaster-tools/delegate.py quota
-py remaster-tools/delegate.py run NAME ROLE remaster-work/astra/NAME-brief.md     # in the background
+py remaster-tools/delegate.py run NAME ROLE remaster-work/astra/NAME-brief.md [--with CAPTURE.png MODEL.glb]     # in the background
 py remaster-tools/delegate.py resume NAME remaster-work/astra/NAME-2.md
 ```
 
