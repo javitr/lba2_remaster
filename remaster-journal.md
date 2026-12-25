@@ -303,3 +303,12 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Evidence. `remaster-work/runs/20261225-c15` (`zoe_close.png`, `habitacion.png`, `room_game.py`, `doorwalk.py`, `enter.py`). Rollback: delete `body_026.hdp` and `room_001.hdp` from the pack folder; revert the commit for the tools.
 
 **Next TODO.** The user's opinion on Twinsen, Zoé and room 1 in a window. Astra's second part of H5 at 22:20. Then H4 or the door and painting of C1.5.
+
+## 2026-12-25 · Room 1, the statue is Dr. FunFrock
+
+- Started, at the user's request with a picture. Scope: the statue beside the target was modelled as a garden gnome; it is Dr. FunFrock, Twinsen's enemy. New shape after the 1997 blocks and his figure, a new bake of room 1, the same checks. By Claude.
+- **Done.** `assets/funfrock.py` replaces `gnome.py`: his big head and jaw, the lip, the V of the brows, the tuft and the robe with its sash, with the tomato running down his brow. The proportions come from the 1997 statue, the face from bodies 313 and 314. `den.py` turns him 27 degrees, so that one eye shows as in 1997, and the stone has finer cracks and dirt in the hollows.
+- Checks. In the new bake nothing outside the statue's rectangle differs by more than 13 levels of 255 (render noise). Hero in 16 places at 1x and 4x, 1997 and software: state differences 0; at 1144x480 only the camera, as before. Out through the door: 0. No engine file changed, so host tests were not run. Not tried in a visible window.
+- Evidence. `remaster-work/runs/20261225-c15/ff` (`pair.png`, `game.png`). Installed in `packs-twinsen`. Rollback: `remaster-work/runs/20261225-c15/backup/room_001-gnome.hdp` over `room_001.hdp`, and revert the commit.
+
+**Next TODO.** Unchanged: the user's opinion on Twinsen in a window, Astra's second part of H5 at 22:20, then H4 or the door and painting of C1.5.

@@ -3,7 +3,7 @@
   blender -b --factory-startup -P den.py -- --out DIR [--samples 256] [--scale 4] [--crop X0 Y0 X1 Y1] [--save FILE]
 
 As house.py: every position follows the 1997 grid, which still decides collisions.
-Needs what look_textures.py and assets/gnome.py write.
+Needs what look_textures.py and assets/funfrock.py write.
 """
 import math
 import random
@@ -38,13 +38,16 @@ def statue_material():
     warp.inputs["Scale"].default_value = 3
     edge = n.new("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
     n.put(n.mix(.16, vec, warp.outputs[1], "LINEAR_LIGHT"), edge.inputs["Vector"])
-    edge.inputs["Scale"].default_value = 2.6
+    edge.inputs["Scale"].default_value = 1.7
     c = n.ramp(n.noise(vec, 2.2, 6, .65), (.32, "5E8A8E"), (.5, "8FADAC"), (.68, "B3ABA0"))
     grain = n.noise(vec, 22, 5, .7)
     c = n.mix(n.ramp(grain, (.38, .45), (.62, 0.0)), c, "52686A")
-    crack = n.ramp(edge.outputs[0], (0, 0.0), (.016, 1.0))
-    c = n.mix(crack, "5A4038", c)
-    return n.done(n.surface(c, .85, n.bump(grain, .3, .015, n.bump(crack, .8, .03)), spec=.2))
+    crack = n.ramp(edge.outputs[0], (0, 0.0), (.009, 1.0))
+    c = n.mix(crack, "5E6A66", c)
+    deep = n.new("ShaderNodeAmbientOcclusion", samples=8)          # dirt settled in the hollows
+    deep.inputs["Distance"].default_value = .22
+    c = n.mix(n.ramp(deep.outputs["AO"], (.3, 0.0), (.85, 1.0)), "33403F", c)
+    return n.done(n.surface(c, .85, n.bump(grain, .3, .015, n.bump(crack, .8, .02)), spec=.2))
 
 
 def bottle_glass():
@@ -70,7 +73,7 @@ M.update(
     statue=statue_material(), bottle_glass=bottle_glass(), poster=picture_material("poster", "poster.png", .7), marks=picture_material("marks", "carton.png", .8),
     carton=paint("carton", "B98A5C", .85, bump=.15, dirt=.2), tape=paint("tape", "8E9A72", .4, bump=.1, dirt=.2),
     target_white=paint("target_white", "D9D2C2", .75, bump=.3, dirt=.35), target_black=paint("target_black", "26242A", .75, bump=.3, dirt=.3),
-    tomato=paint("tomato", "C4231B", .22, bump=.15, coat=.6, dirt=.12), pulp=paint("pulp", "A31C14", .3, bump=.8, coat=.5, dirt=.4), stalk=paint("stalk", "4F6B2C", .7),
+    tomato=paint("tomato", "C4231B", .22, bump=.15, coat=.6, dirt=.12), pulp=paint("pulp", "A31C14", .3, bump=.8, coat=.5, dirt=.4), eye=paint("eye", "D9DDD2", .3, bump=.1, coat=.3, dirt=.05), stalk=paint("stalk", "4F6B2C", .7),
     engine=paint("engine", "86BAC2", .38, .25, bump=.25, coat=.3, dirt=.3), engine_dark=paint("engine_dark", "2B4A52", .45, .4, bump=.2, dirt=.4),
     blade=paint("blade", "D8D0BC", .4, .2, bump=.15), fan_back=paint("fan_back", "20301F", .7), rubber=paint("rubber", "17181C", .6, bump=.15),
     bulb=glow("bulb", "7FE3FF", 2.4), button=glow("button", "FF3A24", 1.6),
@@ -289,16 +292,28 @@ ball("missed_skin", (1.56, FLOOR + .14, 20.5), .15, "tomato", .45, .14, 5)
 # Plinth: a low slab with a sunk border.
 solid("plinth", [(1.05, 4, 18.03), (2.95, 4, 18.03), (2.95, 4, 19.95), (1.05, 4, 19.95)], [(1.12, 4.28, 18.1), (2.88, 4.28, 18.1), (2.88, 4.28, 19.88), (1.12, 4.28, 19.88)], "statue", 0, .03)
 solid("plinth", [(1.26, 4.2, 18.3), (2.7, 4.2, 18.3), (2.7, 4.2, 19.68), (1.26, 4.2, 19.68)], [(1.32, 4.56, 18.36), (2.64, 4.56, 18.36), (2.64, 4.56, 19.62), (1.32, 4.56, 19.62)], "statue", 0, .03)
-z = np.load(ROOT / "remaster-work" / "art" / "gnome.npz")
-v, faces = z["v"], z["f"]
-bm = bmesh.new()
-V = [bm.verts.new(P(1.97 + q[2] / 512 * 1.3, 4.54 + q[1] / 256 * 1.2, 19.0 - q[0] / 512 * 1.3)) for q in v.tolist()]
-for t in faces.tolist():
-    bm.faces.new([V[i] for i in t])
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-add("gnome", bm, "statue", smooth=True)
-splat("hit", (2.38, 8.72, 18.84), "x", .15, 12, 2)
-tomato(2.42, 8.5, 18.8, .15, 1)
+z = np.load(ROOT / "remaster-work" / "art" / "funfrock.npz")
+TURN = math.radians(27)             # as in 1997, his eye shows
+
+
+def stand(q):
+    ahead, aside = q[2] / 512 * 1.3, -q[0] / 512 * 1.3
+    return 1.93 + ahead * math.cos(TURN) - aside * math.sin(TURN), 4.54 + q[1] / 256 * 1.2, 18.96 + ahead * math.sin(TURN) + aside * math.cos(TURN)
+
+
+mid = z["stone/v"][z["stone/f"]].mean(1)
+mid[:, 0] = abs(mid[:, 0])
+eyes = np.linalg.norm(mid - z["eye"], axis=1) < 36
+parts = {"stone": z["stone/f"][~eyes], "eyes": z["stone/f"][eyes], "pulp": z["pulp/f"]}
+for part, look in (("stone", "statue"), ("eyes", "eye"), ("pulp", "pulp")):
+    bm = bmesh.new()
+    V = [bm.verts.new(P(*stand(q))) for q in z["pulp/v" if part == "pulp" else "stone/v"].tolist()]
+    for t in parts[part].tolist():
+        bm.faces.new([V[i] for i in t])
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    add("funfrock_" + part, bm, look, smooth=True)
+x, y, w = stand(z["tomato"].tolist())
+tomato(x + .04, y - .1, w + .02, .17, 1)
 splat("missed", (2.78, 4.31, 18.9), "y", .12, 14)
 
 # ---------------------------------------------------------------- cartons
