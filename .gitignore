@@ -1,0 +1,15 @@
+# The engine is its own repository.
+/lba2-classic-community/
+# Player saves and settings.
+/player/
+/player-*/
+/test-profile/
+# Builds, captures, tools and all art derived from the game.
+/remaster-work/
+__pycache__/
+*.HQR
+*.ILE
+*.OBL
+*.glb
+*.blend
+*.png

@@ -1,0 +1,111 @@
+# Remaster journal
+
+Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/plan/remaster-plan.md). Paths below are relative to the project root. Later entries supersede earlier ones.
+
+## 2026-12-25 · Local Windows session
+
+- Started A1. Build an isolated three-scene comparison runner and test its failure cases. Baseline is SDL2 Release 0.14.0-dev, checkout 32bd3a6. File hashes for the protected launcher, binaries and player profile are in `remaster-work/original.csv`.
+
+- Completed A1. Run `.\remaster-tools\Compare.ps1`. All three repeats matched state and PNG, filtered state matched in every scene, only the exterior images differed. Both mutation tests passed. See `remaster-work/runs/20261225-120513-094-compare/index.html` and checks.txt. Runs stay outside the checkout. Roll back by leaving the tools unused.
+- Started A2. Compare four graphics combinations during outdoor movement, then verify an opt-in launcher and its isolated profile.
+- Started A3 independently. Build from the local checkout in a fresh directory, stage private DLLs, compare captures and run host tests.
+- Started A4. Test the scripted house doorway and an outdoor walk with tick digests, screenshots and isolated classic and filtered profiles.
+
+- Completed A2. Launch `Play-LBA2-Enhanced.cmd` for bilinear terrain filtering (TextureFilter 2), with no added dither. The preview seeds its own `player-enhanced/lba2.cfg` only on first use and saves under `player-enhanced/save`. Return to `Play-LBA2.cmd` for the untouched original profile. No automatic transfer of saves.
+- Evidence in `remaster-work/runs/20261225-120547-859-motion/index.html` covers cubes 42 and 43 at ticks 25, 55 and 85. All 18 state comparisons passed. Filter alone softened paving and foliage without adding the fine stippled pattern seen with dither. Continuous playback and audio remain unassessed. Identical launcher copies in `20261225-120747-138-launch` reached Nueva Partida using the title test hook. Classic filter 0, preview 2 twice, dither 0. Preview states and images matched A1 filtered references for all three scenes. The earlier probe queried a toggle and altered its disposable config, so use only the later result.
+
+### Repeat the checks
+
+Use PowerShell 7 from the project root. Every comparison or replay prints a new folder. Inspect its result.txt, checks.txt, per-run JSON and profile/adeline.log. For the HTML sheet open index.html in a modern browser and tick the difference box to compare at native size. These checks use the installed DotEmu data read-only. Keep local runs and recordings out of Git.
+
+```powershell
+.\remaster-tools\Compare.ps1
+.\remaster-tools\Compare.ps1 -Motion
+.\remaster-tools\Test-Launchers.ps1 -Reference .\remaster-work\runs\20261225-120513-094-compare
+.\remaster-tools\Build.ps1
+$dev = '.\remaster-work\dev-win64\lba2cc.exe'
+.\remaster-tools\Compare.ps1 -Candidate $dev
+.\remaster-tools\Replay.ps1 -Candidate $dev
+```
+
+For host tests run these in a fresh shell after the build. Ninja continues past independent compilation failures. Inspect both exit codes and separate missing binaries from actual test failures.
+
+```powershell
+$env:Path = "C:\msys64\mingw64\bin;$env:Path"
+ninja -C remaster-work\build-sdl2 -k 0 -j 6 tests/all
+ctest --test-dir remaster-work\build-sdl2 -L host_quick --output-on-failure --timeout 45 -j 4
+```
+
+
+### Results and handoff
+
+- Completed A4. See `remaster-work/runs/20261225-120917-531-replay/checks.txt`. The Door recording places the hero into the house exit trigger on tick 1, transitions to cube 49 and walks. Street jumps to cube 42 and walks past scenery. Each route replays the original against itself first, then the original filtered, the development build and the filtered development build. All eight replays passed, each with 121 checks, first hash, world and view mismatch all -1 and matching final state. The frames requested at ticks 45 and 85 during movement and the final frame matched the appropriate renderer settings. Filtered pixels changed at all samples, including the preview run.
+- A4 covers these two short routes. The door setup is scripted, not a walk from the bed. The tests do not cover a full playthrough, combat, per-actor visibility at the view boundary or genuine lightning targeting. Before accepting any geometry or visibility change add explicit drawn-flag and lightning-target cases. No game code changed. Replay rollback just means using the original launcher.
+
+- Completed A3 with test exceptions. `remaster-tools/Build.ps1` configured Ninja Release in `remaster-work/build-sdl2`, built the engine first and staged `remaster-work/dev-win64/lba2cc.exe` and four DLLs. The version is 0.14.0-dev-dirty at 32bd3a610892 because of local documentation edits. No changes to the shipping engine or build folder. Rollback is to ignore the development build. All three default scene dumps and images matched A1, and all three filtered images also matched the original filtered executable. See `remaster-work/runs/20261225-120801-013-compare/index.html`. The final reconfigure left the tested binary hash unchanged.
+- Windows host checks in `remaster-work/tests-build.log` and `remaster-work/ctest-final.log` (final timeout 60 s). 133 passed, five failed and one was blocked out of 139. The Python tests passed after pointing CMake at the installed Python 3.10. No assertions were changed. Investigate these separately before claiming a clean Windows suite.
+
+| Test | Result | Observation |
+|---|---|---|
+| test_console_script | Blocked | MinGW lacks the declared mkdtemp in test_console_script.cpp at line 155. |
+| test_video_source and test_video_source_unsigned_char | Failed | The file pointer fixture received NULL from tmpfile. |
+| test_crash_report | Failed | Abort and assertion child statuses differed from expected. |
+| test_switch_host | Failed | The stdio test expected a file descriptor from dup2 and received 0. |
+| test_platform_sdl2 | Failed | Directory removal returned permission denied. |
+
+- Rechecked A2 with the reusable Test-Launchers script. Passed in `remaster-work/runs/20261225-121034-498-launch`. All 11 protected launcher, binary, DLL, profile and save file hashes still match the initial manifest.
+- Next TODO after A1–A4 is S1 (shadow coverage diagnostic), then S2 if S1 succeeds. I1 is an independent alternative for indoor lighting. No S or I tasks started.
+
+## 2026-12-25 · Shadow session
+
+- Started S1. Trace the existing software spans in an isolated build and verify mask coverage. Resume unfinished shadows, then S3 if S2 is accepted, then I1 and I2 as time allows.
+
+- S1 progress. ShadowMask.ps1 now reconstructs the original spans from LBA2_SHADOW_TRACE=1. The trace-off executable matched all A1 references at tick 60 (20261225-122357-475-traceoff). Cube 42 covers 307 hero pixels before occlusion (20261225-122334-136-spans/42). The four-intersection self-test covers separate spans, a gap, clipping and overlap.
+- Started S2 using only the hero's attached software exterior shadow. Detached entries use their low bits for angle, so they and all other actors stay on the original path.
+
+### 2026-12-25 · S1 and S2 handoff
+
+- **S1 completed.** The trace records the original inclusive scanline intervals before software shading in BEZIER.CPP. OBJECT.CPP brackets each projected footprint using the sort key. SHADOW_EDGE.CPP and SHADOW_EDGE.H own trace and shading logic. The trace is off by default. ShadowMask.ps1 maps the final fixed-clock frame to cyan (hero), orange (other) and magenta (overlap). See the mask toggle in [shadow-comparison.html](remaster-work/runs/20261225-122926-308-shadows/shadow-comparison.html). Clipped rows, overlapping footprints and two disjoint runs on one row were checked with synthetic fixtures in the parser and the actual C++ span hook. I did not see those edge cases in the sampled outdoor footage. Check live overlap in S3.
+- **S2 completed and accepted as an opt-in pilot.** [Play-LBA2-Shadows.cmd](Play-LBA2-Shadows.cmd) starts the separate staged executable with bilinear filtering, the softer rim and a separate player-shadows profile. A one-pixel inner edge uses half the original shade level rounded up, preserving the center and coverage. Only software outdoor shadows attached to the hero's 3D draw are eligible. Detached, NPC, indoor and GPU paths retain original shading. Disable by using Play-LBA2.cmd or Play-LBA2-Enhanced.cmd. No player saves copied. All 11 original file hashes still match. The developer switches are described in [GFX_OPTIONS.md](lba2-classic-community/docs/GFX_OPTIONS.md).
+- **Tests.** Under remaster-work/runs, 20261225-122646-565-compare and 20261225-122708-542-replay passed with the feature off. 20261225-122926-308-shadows passed with it on. The eight exterior frames changed 24–51 pixels each, all on the original inner edge, zero outside or in the core. The house stayed identical. Both 121-tick replays matched gameplay, camera and final state. The walking samples show no residual trail. The initial scripted inventory capture left its grid over both frames and was unsuitable for testing return. The replacement key-driven menu check confirms gamemenu then play. Actual inventory dismissal and continuous desktop motion remain unverified. A launcher copy reached Nueva Partida at filter 2 and matched the harbor test without trace (20261225-123002-555-launch-shadow).
+- **Performance.** Three headless runs per setting in 20261225-123023-611-shadowperf on cube 42 with input up 100 starting at tick 10, 180 tick budget, first 20 frame records discarded. Median of run medians in microseconds, off/on, was 665/652 frame, 653/642 scene and 502/493 present. Median of run frame p95 was 769/751. No repeatable slowdown observed. This does not measure live window pacing.
+- **Build checks.** Architecture, documentation symbols and whitespace checks passed. Host results in remaster-work/ctest-shadow.log match A3, 133 passed, five failures and one blocked. Docker daemon unavailable for the assembly suite. Pinned clang-format unavailable. Neither the ASM routines nor their tests changed.
+
+### Reproduce S1 and S2
+
+Run in a fresh PowerShell 7 shell at the project root. Keep the A4 Door.rec and Street.rec files. Test-Shadows.ps1 accepts -Recordings if a replacement Replay.ps1 run is needed. The report embeds local captures, so keep it private.
+
+```powershell
+.\remaster-tools\Build.ps1 -Shadow
+$shadow = '.\remaster-work\shadow-win64\lba2cc.exe'
+.\remaster-tools\Compare.ps1 -Candidate $shadow
+.\remaster-tools\Replay.ps1 -Candidate $shadow
+.\remaster-tools\Test-Shadows.ps1
+.\remaster-tools\ShadowReport.ps1 -Run .\remaster-work\runs\20261225-122926-308-shadows
+$env:Path = "C:\msys64\mingw64\bin;$env:Path"
+g++.exe -std=c++98 -Ilba2-classic-community/SOURCES -Ilba2-classic-community/LIB386/H remaster-tools/test-shadow.cpp lba2-classic-community/SOURCES/SHADOW_EDGE.CPP -o remaster-work/test-shadow.exe
+$env:LBA2_SOFT_SHADOW = '1'
+.\remaster-work\test-shadow.exe
+Remove-Item Env:LBA2_SOFT_SHADOW
+```
+
+**Next TODO.** S1 and S2 are complete. Start S3 with a live slope, stair, overlap, wall and jump. Preserve fallback where the actor is ambiguous. Then tackle I1 and I2 if time permits. No S3 or I tasks implemented yet.
+
+## 2026-12-25 · Replanning session (12:58 Madrid)
+
+- Started V0. The user asked for a more ambitious direction with visibly new 3D rooms and characters, built scenario by scenario, starting in the opening house. Scope is analysis, a read-only asset probe under `remaster-tools/assets`, and a rewritten plan. No engine source, build, launcher or player profile changes. The installed DotEmu data is only read.
+- **V0 completed.** The plan is now version 2: new 3D rooms, props and characters drawn over the original simulation, scenario by scenario, starting with Twinsen's house. See [the plan](lba2-classic-community/docs/plan/remaster-plan.md). Version 1 is kept at `remaster-work/remaster-plan-v1.md`. Changed files are the plan, its row in the checkout's docs/README.md, this journal and the new `remaster-tools/assets`. No engine source, build, launcher or save touched. All 11 protected file hashes match.
+- **E1 completed by the probe.** Evidence and full output in `remaster-work/runs/20261225-131500-replan` (checks.txt and four images). The house rebuilt from LBA_BKG.HQR differs from the A1 capture on 5,762 of 256,000 pixels, all in three regions that hold Zoé, Twinsen and a door. The exported room volume and both posed characters land on their originals under the engine's projection. GLB skeletons for bodies 0 and 26 match the engine pose math over five clips. That check pairs each vertex with the nearest engine point, not by index. The GLB files have not been opened in Blender yet.
+- Scope figures: 81 visible block types in the house (52 structure, 29 props that reduce to 18 objects), 18 block libraries and 2,475 used block types over 133 indexed interiors, 469 bodies, 879 exterior objects. The house kit already covers 84 to 88% of the visible cells of four other Citadel rooms. House.py, scope.py and coverage.py reproduce these.
+- Not proven: drawing a mesh in the engine, replacing the pasted front walls with depth, and any new art. These are H1, H2 and C1.1. The SDL2 build has no GPU surface, so H1 needs the SDL3 build from E4.
+- Checks. Docs symbols and whitespace pass. Markdown link check unavailable (lychee missing), links in the plan resolved by hand. No host tests run because no engine code changed.
+- Rollback. Copy version 1 back over the plan and restore the README row. The tools and references are unused by the game.
+
+**Next TODO, replaces the S3, I1 and I2 instruction above.** S3, I2 and I4 are superseded by H4, and I1 is done. Do not start them. Next tasks are E2 (local commits, needs the user's OK), then E3 (portable Blender 4.5.10 LTS) and E4 (SDL3 3.4.18 MinGW package). Both downloads need the user's approval.
+
+## 2026-12-25 · Phase E session (13:10 Madrid)
+
+- The user approved the Blender and SDL3 downloads, local commits and phase E. The scheduled run was cancelled by the user, and its instructions were removed from this journal at their request.
+- Started E2. Commit the shadow work and plan on a local branch in the checkout, and create a separate local repository for tools, plan pointers and journal. No pushes.
+- Started E4. Build SDL3 with OpenGL in its own folder. Existing builds, launchers and toolchain stay untouched.
+- Started E3. Portable Blender with the game's camera matched to the engine projection.
