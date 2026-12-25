@@ -194,3 +194,12 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Rollback. `hdscene 0`, no body pack, or revert the engine commit. No save, launcher or original build was touched.
 
 **Next TODO.** C1.4: Twinsen's new model on body 0's 19 groups, with smooth weights at the joints.
+
+## 2026-12-25 · Repository on GitHub
+
+- Started and completed: one public repository, https://github.com/javitr/lba2_remaster, at the user's request. No change to the game.
+- `lba2-classic-community` is now an ordinary folder of this repository, no longer one of its own. Its files are those of its last commit, `831e294` on branch `remaster`, which starts from `32bd3a6` of https://github.com/LBALab/lba2-classic-community. Its Git folder is kept in `remaster-work/backup-20261225/engine.git`, the only place with the engine's step-by-step commits. Changes from upstream now need a merge by hand.
+- The author email of the commits here was changed to GitHub's noreply address, so their identifiers changed. The commit identifiers in earlier entries are the old ones, found in `remaster-work/backup-20261225/root.bundle` and `engine.git`.
+- Not published, by `.gitignore`: the game's files, saves and profiles, builds, and everything in `remaster-work`, with the models, bakes and packs made from the game. They have no copy outside this computer.
+- `check-arch.py` and `check-docs-links.sh` now find the engine from their own place. The release scripts in `scripts/dev` and the engine's pre-commit hook still expect it at the top of a repository, and its GitHub workflows do not run from a subfolder.
+- Rollback. Move `engine.git` back to `lba2-classic-community/.git`, and clone `root.bundle` for the old history.

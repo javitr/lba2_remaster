@@ -1,5 +1,3 @@
-# The engine is its own repository.
-/lba2-classic-community/
 # Player saves and settings.
 /player/
 /player-*/
@@ -13,3 +11,5 @@ __pycache__/
 *.glb
 *.blend
 *.png
+# The engine's own files (its .gitignore still applies).
+!/lba2-classic-community/**/*.png
