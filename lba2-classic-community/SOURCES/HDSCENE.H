@@ -27,6 +27,13 @@
 
 extern S32 HdScene;
 
+/* The menus offer HD, and the key works, when the renderer can draw it. A preference change
+   always invalidates the picture, even on a backend without pictures. */
+extern S32 HdScene_Available(void);
+extern void HdScene_Toggle(void);
+extern void HdScene_Changed(S32 value);
+extern S32 HdScene_FrameMode(S32 mode);
+
 /* RefreshGrille: before an interior's bricks. */
 extern void HdScene_BeginRoom(S32 labyrinth);
 

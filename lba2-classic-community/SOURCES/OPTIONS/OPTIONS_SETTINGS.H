@@ -126,6 +126,7 @@ enum {
     S_MOUSE_SPEED,
     S_STICK_INVERT,
     S_STICK_SPEED,
+    S_HD_SCENE,
     S_COUNT
 };
 

@@ -42,6 +42,8 @@ MENU_LABEL_TEXFILTER_HORIZONTAL	Texture filter: Horizontal	Filtrage textures : h
 MENU_LABEL_TEXFILTER_BILINEAR	Texture filter: Bilinear	Filtrage textures : bilinéaire	Texturfilter: bilinear	Filtro de texturas: bilineal	Filtro texture: bilineare	Filtro de texturas: bilinear
 MENU_LABEL_DITHER_OFF	Dithered shading: Off	Tramage : non	Dithering: aus	Tramado: no	Dithering: no	Pontilhado: não
 MENU_LABEL_DITHER_ON	Dithered shading: On	Tramage : oui	Dithering: an	Tramado: sí	Dithering: sì	Pontilhado: sim
+MENU_LABEL_HD_SCENE_OFF	HD interiors: Off	Intérieurs HD : non	HD-Innenräume: aus	Interiores HD: no	Interni HD: no	Interiores HD: não
+MENU_LABEL_HD_SCENE_ON	HD interiors: On	Intérieurs HD : oui	HD-Innenräume: an	Interiores HD: sí	Interni HD: sì	Interiores HD: sim
 MENU_LABEL_PRESENT_NEAREST	Scaling: Nearest	Mise à l'échelle : brute	Skalierung: direkt	Escalado: directo	Ridimensionamento: diretto	Escala: direta
 MENU_LABEL_PRESENT_LINEAR	Scaling: Linear	Mise à l'échelle : linéaire	Skalierung: linear	Escalado: lineal	Ridimensionamento: lineare	Escala: linear
 MENU_LABEL_PRESENT_PIXELART	Scaling: Pixel art	Mise à l'échelle : pixel art	Skalierung: Pixel-Art	Escalado: pixel art	Ridimensionamento: pixel art	Escala: pixel art
@@ -147,6 +149,7 @@ MENU_LABEL_LINEAR	Linear	Linéaire	Linear	Lineal	Lineare	Linear
 MENU_LABEL_PIXEL_ART	Pixel art	Pixel art	Pixel-Art	Pixel art	Pixel art	Pixel art
 MENU_LABEL_MARK_UNFINISHED	(unfinished)	(inachevée)	(unfertig)	(sin terminar)	(incompiuta)	(inacabada)
 MENU_LABEL_RENDERER	Renderer	Rendu	Renderer	Renderizador	Renderer	Renderizador
+MENU_LABEL_HD_SCENE	HD interiors	Intérieurs HD	HD-Innenräume	Interiores HD	Interni HD	Interiores HD
 MENU_LABEL_SOFTWARE	Software	Logiciel	Software	Software	Software	Software
 MENU_LABEL_CONTROLS_CAMERA	Controls and camera	Commandes et caméra	Steuerung und Kamera	Controles y cámara	Comandi e telecamera	Controlos e câmara
 MENU_LABEL_KEYS_BUTTONS	Keys and buttons	Touches et boutons	Tasten und Knöpfe	Teclas y botones	Tasti e pulsanti	Teclas e botões

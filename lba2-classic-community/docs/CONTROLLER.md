@@ -8,6 +8,8 @@ UI navigation uses fixed controls, independent of gameplay movement: the left st
 
 Keyboard navigation uses arrows and keypad 8/2/4/6. These UI controls are not configurable and have no binding editor or config entries; Options → Controls edits gameplay bindings only. See [MENU.md](MENU.md#navigation).
 
+During play, top-row 8 toggles [HD interiors](GFX_OPTIONS.md). Keypad 8 still moves forward. To change the shortcut, set [`HdSceneToggleKey`](CONFIG.md#key-names). A press in the console or a name field stays there until release.
+
 ## Which gamepad
 
 Every connected gamepad is open, up to eight, and the game follows the one last touched. A button

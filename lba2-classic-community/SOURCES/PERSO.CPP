@@ -21,6 +21,7 @@ extern S32 GfxDitherShading;
 #include "CONTROL.H"
 #include "RES_SWITCH.H"
 #include "RENDER_SWITCH.H" /* Renderer_TakeRedraw */
+#include "HDSCENE.H"
 #include "CONSOLE/CONSOLE.H"
 #include "OPTIONS/OPTIONS_RUN.H" /* Options_PaintOver */
 #include "EXIT_SCREEN.H"
@@ -2160,7 +2161,7 @@ restartloop:
             FirstTime = AFF_ALL_FLIP;
 
         Perftrace_PhaseBegin(PERFTRACE_PHASE_SCENE);
-        AffScene(FirstTime);
+        AffScene(HdScene_FrameMode(FirstTime));
         Perftrace_PhaseEnd(PERFTRACE_PHASE_SCENE);
 
         if ((FirstLoop OR RestartMusic)

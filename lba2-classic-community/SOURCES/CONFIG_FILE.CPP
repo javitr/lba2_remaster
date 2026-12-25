@@ -293,10 +293,9 @@ static const T_SETTING BootSettings[] = {
     {"GpuScene", NULL, "gpuscene", &GpuScene, SETTING_OR_DEFAULT, FALSE, 0, 1,
      NULL, NULL, ApplyGpuScene, NULL,
      "Move scene layers to the GPU renderers (0 = software Log path, 1 = GPU)", SETTING_NOT_RECORDED, SETTING_BEFORE(FALSE)},
-    /* New models and per-pixel depth in interiors (HDSCENE.H). Reads only
-       under GpuScene; the redraw is the same one that setting owes. */
+    /* New models and per-pixel depth in interiors (HDSCENE.H). */
     {"HdScene", NULL, "hdscene", &HdScene, SETTING_OR_DEFAULT, FALSE, 0, 1,
-     NULL, NULL, ApplyGpuScene, NULL,
+     NULL, NULL, HdScene_Changed, NULL,
      "HD interiors, with gpuscene 1 and OpenGL (0 = the 1997 bricks, 1 = models)",
      SETTING_NOT_RECORDED, SETTING_BEFORE(FALSE)},
     /* Paces frames to the display; how the platform shows the game, with

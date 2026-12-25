@@ -15,12 +15,14 @@ All but the exterior and interior views and the picture size are off by default,
 | Interior view | (More options) | `gfx_iso_view` | `InteriorView` | (none) | 0 the 1997 pixel scale, 1 keep the 1997 view, 2 the same in whole steps |
 | Picture size | (More options) | `gfx_picture_size` | `PictureSize` | (none) | 0 original size, 1 fit to screen |
 
-The GPU renderers ([RENDERER.md](RENDERER.md)) have two options of their own, at the GL backend's original defaults (bilinear on; native 1×, the no-op tier). The GPU has no horizontal-only filter, so its texture filtering is a key of its own.
+The GPU renderers ([RENDERER.md](RENDERER.md)) default to bilinear filtering and native 1× quality. The GPU has no horizontal-only filter, so its texture filtering is a key of its own.
 
 | Option | Console | lba2.cfg | Environment | Values |
 |--------|---------|----------|-------------|--------|
 | GPU texture filtering | `gpu_texfilter` | `GpuTexFilter` | (none) | 0 nearest, 1 bilinear |
 | GPU render quality | `quality` | `RenderQuality` | (none) | 1 native, 2 2×, 4 4× |
+| GPU scene | `gpuscene` | `GpuScene` | (none) | 0 hybrid (default), 1 draw scene layers on the GPU |
+| HD interiors | `hdscene` | `HdScene` | `LBA2_HD_PACKS` selects the pack folder | 0 original (default), 1 HD models where available. Switch with top-row 8 or Options → Display. Requires OpenGL and `GpuScene` enabled. |
 
 **Texture filtering** smooths magnified texels on terrain, sea, and sky. The rasterizer works in palette indices, where averaging two entries is meaningless, so the blend is a precomputed table of the nearest palette index to each 25/50/75% RGB mix. Costs roughly 7% of frame time on terrain and 4% on a sea-heavy view at 1728x1080 with the 4-tap setting.
 

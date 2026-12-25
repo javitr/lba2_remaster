@@ -60,12 +60,21 @@
 #include <SYSTEM/TIMER.H>
 
 #include "CONFIG_OVERLAY.H"
+#include "COMMON.H"
+#include "CONFIG_FILE.H"
+#include "CONSOLE/CONSOLE.H"
+#include "HDSCENE.H"
+#include <GPU/RENDER_GL.H>
 #include "INPUT.H" // SOURCES/INPUT.H
 #include "MENU_INPUT.H"
 
 #include "held_keys.h"
 
 extern int TestConsoleOpen;
+extern S32 TestPictures;
+extern S32 DemoSlide;
+extern Console_CvarSetFn TestConsoleSet;
+extern void *TestConsoleContext;
 extern int TestConsoleSuppress;
 extern S32 TestTouchGameplay;
 extern int TestPresents;
@@ -534,6 +543,7 @@ void CheckEmbeddedGamepadDefaults(void) {
     ScribblePad();
     ReadInputConfig();
     ReadGamepadConfig();
+    CHECK(Bindings_SlotForKey(K_8) == -1, "embedded layout must leave top-row 8 free");
     const int slots[] = {0, 1, 9, 13};
     for (unsigned n = 0; n < sizeof(slots) / sizeof(slots[0]); ++n) {
         const int slot = slots[n];
@@ -1112,6 +1122,96 @@ void AdvanceReleasePoll(void) {
         HoldRemove(K_GAMEPAD_RTRIGGER);
 }
 
+void CheckHdSceneSwitch(void) {
+    LoadCfg("");
+    ResetMenuInput();
+    CHECK(Bindings_SlotForKey(K_8) == -1, "HD key conflicts with a keyboard or pad default");
+    SetPollHook(FillKeyTable);
+    for (int gpu = 0; gpu <= 1; ++gpu) {
+        for (int pictures = 0; pictures <= 1; ++pictures) {
+            GpuScene = gpu;
+            TestPictures = pictures;
+            CHECK(!!HdScene_Available() == (gpu && pictures), "HD menu visibility %d/%d", gpu, pictures);
+            for (int on = 1; on >= 0; --on) {
+                tableKeys[0] = K_UP;
+                tableKeys[1] = 0;
+                MyGetGameplayInput();
+                tableKeys[1] = K_8;
+                MyGetGameplayInput();
+                if (!HdScene_Available()) {
+                    CHECK(Input == I_UP && !HdScene && HdScene_FrameMode(AFF_OBJETS_FLIP) == AFF_OBJETS_FLIP,
+                          "the key must do nothing where HD cannot be drawn");
+                    continue;
+                }
+                CHECK(Input == I_UP && HdScene == on, "toggle %d while walking", on);
+                CHECK(HdScene_FrameMode(AFF_OBJETS_FLIP) == AFF_REPAINT_FLIP, "whole picture on switch %d", on);
+                MyGetGameplayInput();
+                CHECK(Input == I_UP && HdScene == on && HdScene_FrameMode(AFF_OBJETS_FLIP) == AFF_OBJETS_FLIP,
+                      "held key must neither toggle nor redraw");
+            }
+        }
+    }
+
+    PollKeys(CONSOLE_AWAY, 0);
+    PollKeys(CONSOLE_AWAY, K_8); // a modal, including the name field
+    MyGetGameplayInput();
+    CHECK(!HdScene, "modal key held into play");
+    PollKeys(CONSOLE_AWAY, 0);
+    tableKeys[0] = K_8;
+    TestConsoleOpen = 1;
+    MyGetGameplayInput();
+    TestConsoleOpen = 0;
+    TestConsoleSuppress = 1;
+    MyGetGameplayInput();
+    TestConsoleSuppress = 0;
+    MyGetGameplayInput();
+    CHECK(!HdScene && HdScene_FrameMode(AFF_OBJETS_FLIP) == AFF_OBJETS_FLIP, "console key held into play");
+
+    PollKeys(CONSOLE_AWAY, 0);
+    tableKeys[0] = K_8;
+    AsciiMode = 1;
+    MyGetGameplayInput();
+    AsciiMode = 0;
+    MyGetGameplayInput();
+    CHECK(!HdScene, "typing and holding a digit after text entry");
+    PollKeys(CONSOLE_AWAY, 0);
+    tableKeys[0] = K_8;
+    DemoSlide = 1;
+    MyGetGameplayInput();
+    DemoSlide = 0;
+    CHECK(!HdScene, "attract mode is not play");
+
+    PollKeys(CONSOLE_AWAY, 0);
+    LoadCfg("HdSceneToggleKey: Q\n");
+    tableKeys[0] = K_Q;
+    MyGetGameplayInput();
+    CHECK(HdScene && HdScene_FrameMode(AFF_ALL_FLIP) == AFF_ALL_FLIP, "rebind and simultaneous camera cut");
+    CHECK(HdScene_FrameMode(AFF_OBJETS_FLIP) == AFF_OBJETS_FLIP, "cut consumes the redraw");
+    PollKeys(CONSOLE_AWAY, 0);
+    const T_SETTING *row = ConfigFile_Setting("HdScene");
+    Settings_WriteConfig(row, 1);
+    OpenCfg();
+    HdScene = 0;
+    Settings_ReadConfig(row, 1);
+    CHECK(HdScene && HdScene_FrameMode(AFF_OBJETS_FLIP) == AFF_OBJETS_FLIP, "read saved choice without a runtime redraw");
+    Settings_RegisterCvars(row, 1);
+    CHECK(TestConsoleSet, "hdscene is a console toggle");
+    if (TestConsoleSet)
+        TestConsoleSet(TestConsoleContext, 0);
+    CHECK(!HdScene && HdScene_FrameMode(AFF_OBJETS_FLIP) == AFF_REPAINT_FLIP, "console switch off");
+    Settings_WriteConfig(row, 1);
+    OpenCfg();
+    CHECK(DefFileBufferReadValueDefault("HdScene", -1) == 0, "saved off");
+
+    LoadCfg("WinMode: 1\nInput35_2: KEY_8\n");
+    tableKeys[0] = K_8;
+    MyGetGameplayInput();
+    CHECK(!HdScene, "a rebound spell has priority");
+    PollKeys(CONSOLE_AWAY, 0);
+    SetPollHook(NULL);
+    ResetMenuInput();
+}
+
 void CheckPausedMenuRelease(void) {
     const U32 directions[] = {K_UP, K_GAMEPAD_LSTICK_UP, K_GAMEPAD_DPAD_UP,
                               K_GAMEPAD_DPAD_DOWN, K_GAMEPAD_DPAD_LEFT, K_GAMEPAD_DPAD_RIGHT};
@@ -1182,6 +1282,7 @@ int main() {
     CheckConsoleMenuReplay();
     CheckConsolePresent();
     CheckConsoleKeepsHeldKeys();
+    CheckHdSceneSwitch();
     CheckPausedMenuRelease();
 
     RemoveCfg();

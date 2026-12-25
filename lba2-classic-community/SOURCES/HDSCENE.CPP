@@ -7,7 +7,6 @@
 
 #include <3D/ISODEPTH.H>
 #include <GPU/GPURENDERER.H>
-#include <GPU/RENDER_GL.H> /* GpuScene */
 #include <OBJECT/AFF_OBJ.H>
 #include <SVGA/SCREEN.H>
 #include <SYSTEM/LOG.H>
@@ -16,8 +15,6 @@
 #include <stdlib.h>
 
 /* See HDSCENE.H. */
-
-S32 HdScene = FALSE;
 
 /* ── The room's pictures ──────────────────────────────────────────────────── */
 
@@ -221,7 +218,7 @@ static S32 DrawPictures(void) {
 void HdScene_BeginRoom(S32 labyrinth) {
     HdScene_CoverEnd();
     RoomPicture = FALSE;
-    RoomOn = HdScene && GpuScene && !labyrinth && GpuRenderer_HasPictures() && GpuRenderer_IsSceneInterior();
+    RoomOn = HdScene && !labyrinth && HdScene_Available() && GpuRenderer_IsSceneInterior();
     GpuRenderer_SetIsoDepth(RoomOn);
     if (!RoomOn)
         return;

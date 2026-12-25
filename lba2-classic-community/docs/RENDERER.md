@@ -479,6 +479,8 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   (OpenGL), and not in a labyrinth, whose hidden bricks are drawn by hand.
   `RefreshGrille` opens the room before `AffGrille`.
 
+  *Switching in play.* The top-row 8 key, the Display menus and the console all change the same setting. [`HdScene_FrameMode`](../SOURCES/HDSCENE_SWITCH.CPP) takes the redraw request after simulation. On an objects-only frame, [`AffScene`](../SOURCES/OBJECT.CPP) rebuilds the GPU room, software plate and terrain snapshot, or repaints the complete cached plate where HD cannot change the background. The normal object pass still runs once. A camera cut already redraws the scene and consumes the request.
+
   *The room.* The interior view never turns, so a room modelled and lit
   offline is a picture of itself with a depth for every texel, cut into tiles
   of up to 2048 texels. A cube has at most one pack, `room_NNN.hdp`

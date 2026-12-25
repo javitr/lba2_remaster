@@ -10,6 +10,7 @@
 
 #include "CONFIG_OVERLAY.H"
 #include "CONTROL.H" /* CONTROL_KEY_MAX_SCANCODE */
+#include "HDSCENE.H"
 #include "INPUT.H"
 #include "KEY_NAMES.H"
 #include "MENU_INPUT.H"
@@ -31,6 +32,10 @@ U32 WaitNoClick = 0;
 #endif
 
 U32 LastInput = 0;
+
+/* A display shortcut, like ConsoleToggleKey. The 36 gameplay slots are
+   part of the recording format and have no display actions. */
+static U32 hdSceneKey = K_8;
 
 /* A binding table as the game data's config gave it, for the writers below. Real for
    the run, not the player's: written into their file it would outlive the install.
@@ -149,6 +154,7 @@ void ReadInputConfig(void) {
     S32 n;
     char id[50];
 
+    hdSceneKey = ReadConfigKey("HdSceneToggleKey", K_8, PLATFORM_SCANCODE_COUNT);
     winmode = DefFileBufferReadValueDefault("WinMode", FALSE);
 
     if (!winmode) {
@@ -363,6 +369,16 @@ static void PollInput(S32 framePresents) {
         console_take_presses();
     suppressConsole = Console_ShouldSuppressInputThisFrame();
     MenuInput_Poll(suppressConsole || Console_IsOpen());
+    /* Sample even in modals so a key held while typing cannot become a
+       press on return. A player's binding (including a spell) takes priority. */
+    static S32 hdHeld = FALSE;
+    const S32 down = hdSceneKey && CheckKey(hdSceneKey);
+    if (down && !hdHeld && framePresents && !DemoSlide && !AsciiMode && !suppressConsole &&
+        !Console_IsOpen() && !ConsoleHoldsKey(hdSceneKey) && hdSceneKey != (U32)Console_GetToggleScancode() &&
+        Bindings_SlotForKey(hdSceneKey) < 0 && HdScene_Available())
+        HdScene_Toggle();
+    hdHeld = down;
+
     /* When we just closed the console, suppress all game input for one frame so the toggle key doesn't trigger camera etc. */
     if (suppressConsole) {
         TouchInput_SetGameplay(0);

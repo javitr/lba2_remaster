@@ -80,12 +80,12 @@ static const Row kLangRows[] = {
 // 2026-12-05). Frame rate sits under Vsync (decided 2026-11-03). Fullscreen is
 // there where a window is possible, as on today's Display page. Renderer, below Resolution, is
 // More options' Graphics row, here too in a build with GPU renderers. The rendering rows are the
-// software renderer's, there while it draws: a GPU renderer reads none of them, and its own
-// settings stay on More options while it is experimental (decided 2026-12-05, open question 20).
+// software renderer's, there while it draws. HD interiors needs a GPU that draws pictures.
 static const Row kDisplayRows[] = {
     RETURN_ROW,
     SETTING_ROW(S_RESOLUTION),
     SETTING_ROW_WHEN(S_RENDERER, Options_GameHasGpuRenderer),
+    SETTING_ROW_WHEN(S_HD_SCENE, Options_GameHdSceneAvailable),
     SETTING_ROW_WHEN(S_FULLSCREEN, Options_GameCanWindow),
     SETTING_ROW(S_VSYNC),
     SETTING_ROW(S_FPS),

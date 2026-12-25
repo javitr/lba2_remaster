@@ -97,6 +97,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | WinMode | int | 0, 1 | 0 | 0=ignore Input* keys, use defaults; 1=read Input* keys. Written as 1 whenever the Input* keys are written |
 | Gamepad0..Gamepad35, Gamepad0_2..Gamepad35_2 | key | A virtual scancode or its name (`PAD_A`); 0 or NONE=unbound. See [Key names](#key-names) | GamepadKeysDefault in [INPUT_BINDINGS.CPP](../SOURCES/INPUT_BINDINGS.CPP) | The embedded seed leaves forward/backward, Return and dodge bindings unset so fresh profiles inherit the compiled layout. Explicit user or game-data values still override it; existing configurations are not migrated |
 | ConsoleToggleKey | key | A keyboard scancode or its name | 69 (F12) | Opens and closes the console ([CONSOLE.md](CONSOLE.md)). See [Key names](#key-names). 0, and a value that is no keyboard key → F12 |
+| HdSceneToggleKey | key | A keyboard scancode or its name | 37 (`KEY_8`) | Switches `HdScene` once per press during play, when OpenGL and `GpuScene` can draw it. Use `NONE` to disable it. Console and gameplay bindings take priority. The engine reads this optional line without adding it to existing profiles. |
 | GamepadDeadzone | int | 0–32767 | 13107 on Vita; 8000 elsewhere | Shared by both sticks and the analog camera. Vita defaults to 40% of the axis range; other builds use about 24%. Explicit profile or game-data values override the compiled default; the built-in template leaves this key unset |
 | CompressSave | int | 0, 1 | 1 | 0=uncompressed saves, 1=compressed |
 | Version | int | 0–5, distributor ID | 0 (UNKNOWN_VERSION) | Which publisher's edition this is (`DistribVersion`): Activision, EA, Virgin, regional variants. Installer-written; set via the `distrib` console command. See [VERSIONS.md](VERSIONS.md) |
@@ -120,7 +121,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 
 ### Key names
 
-`Input<n>_1`, `Input<n>_2`, `Gamepad<n>`, `Gamepad<n>_2` and `ConsoleToggleKey` take a key by its
+`Input<n>_1`, `Input<n>_2`, `Gamepad<n>`, `Gamepad<n>_2`, `ConsoleToggleKey` and `HdSceneToggleKey` take a key by its
 number (an SDL scancode, or 1024 and up for the pad) or by its name:
 
 ```
@@ -195,6 +196,7 @@ the default over it. The console's `key` command takes the same names.
 | FollowCamera | Auto camera for exterior scenes (0=original, 1=auto). Community addition, not in original game; menu label is "Outdoors: Auto" / "Outdoors: Original" | ReadConfigFile / WriteConfigFile | Options → Advanced options → Camera |
 | TextureFilter, DitherShading | Software-rasterizer smoothing, both off by default. Console cvars `gfx_texfilter` / `gfx_dither` | ReadConfigFile / WriteConfigFile | Options → Display |
 | PresentFilter | Filter that stretches the frame to the window, nearest by default. Console cvar `gfx_presentfilter` | ReadConfigFile / WriteConfigFile | Options → Display ("Scaling") |
+| HdScene | HD interiors, off by default. The top-row 8 key and the `hdscene` console toggle change the same saved preference. | ReadConfigFile / WriteConfigFile | Options → Display or Display and graphics with OpenGL and `GpuScene` enabled. Also in More options → Graphics. |
 | ExteriorFov | The exterior view at the current resolution: 0 the fixed focal, so a taller frame shows more world; 1 (default) keeps the 1997 vertical field of view, the focal following the height, so detail grows with the resolution and only the width grows with the aspect ratio. Console cvar `gfx_fov`. Recorded: the original reads what is on screen. See [GFX_OPTIONS.md](GFX_OPTIONS.md) | ReadConfigFile / WriteConfigFile | Options → Advanced options → More options (Graphics) |
 | InteriorView | The interior view at the current resolution: 0 the 1997 pixel scale, so a taller frame shows more room; 1 (default) scales the room by the height over 480, so the frame shows the 1997 view; 2 the same in whole steps (2 at 1080). Not under `GpuScene`. Console cvar `gfx_iso_view`. Recorded. See [GFX_OPTIONS.md](GFX_OPTIONS.md) | ReadConfigFile / WriteConfigFile | Options → Advanced options → More options (Graphics) |
 | PictureSize | Size of the pictures shown with dialogue and the slideshow's (#429): 0 original size, 640x480 and centred; 1 (default) fit to screen, scaled as large as fits without distortion. The text keeps inside the picture. The same at 640x480. Console cvar `gfx_picture_size`. Recorded: the text wraps to the picture. See [GFX_OPTIONS.md](GFX_OPTIONS.md) | ReadConfigFile / WriteConfigFile | Options → Advanced options → More options |

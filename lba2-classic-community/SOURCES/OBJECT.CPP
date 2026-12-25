@@ -6286,6 +6286,41 @@ startaffscene:
         SetBoxOneClean(NULL);
 
     switch (flagflip) {
+    case AFF_REPAINT_FLIP:
+        /* Replace the entire background, then run the ordinary object pass.
+           A camera cut would also sample the clock and reroll rain splashes.
+           Only a GPU room can change its plate. Elsewhere Screen already
+           includes the baked actors, which must not get an extra update. */
+        flagflip = FlagFlip = AFF_OBJETS_FLIP;
+        BoxReset();
+        if (GpuRenderer_IsSceneInterior()) {
+            /* Bars on their way out uncover rows that no later frame paints
+               (see AFF_ALL_FLIP): paint behind them now. */
+            const S32 bars = !CinemaMode && ClipWindowYMin > 0;
+            if (bars) {
+                MemoClipWindow();
+                UnsetClipWindow();
+            }
+            Cls();
+            RefreshGrille();
+            /* The first brick after a model can reveal an oversized bank. */
+            const S32 room = GpuRenderer_IsSceneInterior();
+            if (room) {
+                AffGrille_BuildScreenPlate();
+                GpuRenderer_SnapshotTerrain();
+            } else {
+                SetBoxOneClean(NULL);
+            }
+            if (bars) {
+                RestoreClipWindow();
+                UnsetClip();
+            }
+            if (room)
+                break;
+        }
+        CopyScreen(Screen, Log);
+        BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+        /* fall through */
     case AFF_OBJETS_FLIP:
         //			BoxClean() ;
     case AFF_OBJETS_NO_FLIP:

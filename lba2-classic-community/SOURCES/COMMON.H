@@ -58,6 +58,7 @@
 #define	AFF_ALL_FLIP		1
 #define	AFF_OBJETS_NO_FLIP	2
 #define	AFF_ALL_NO_FLIP		3
+#define	AFF_REPAINT_FLIP	4	/* rebuild the picture on an objects-only frame */
 
 /*--------------------- RESSOURCES -----------------------*/
 

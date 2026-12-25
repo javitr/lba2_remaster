@@ -21,6 +21,7 @@
 #include "../DIRECTORIES.H" /* GetResPath */
 #include "../FLOW.H"
 #include "../GAMEMENU.H"
+#include "../HDSCENE.H"
 #include "../HQR_NAMES.H"
 #include "../INPUT.H" /* MyKey */
 #include "../INVENT.H"
@@ -1070,6 +1071,7 @@ bool Options_GameFps(void) { return DebugFps != 0; }
 void Options_GameToggleFps(void) { DebugFps = !DebugFps; }
 int Options_GameRenderValue(int row) { return GameMenu_RenderValue(row); }
 bool Options_GameSoftwareRenderer(void) { return !GpuRenderer_IsActive(); }
+bool Options_GameHdSceneAvailable(void) { return HdScene_Available() != 0; }
 bool Options_GameHasGpuRenderer(void) {
 #ifdef USE_GPURENDERER
     return true;

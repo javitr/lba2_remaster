@@ -263,3 +263,12 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 ## 2026-12-25 · H6, instant switch
 
 - Started. Scope: a key and a menu setting that toggle 1997 and HD in play. Also by Astra (high), in its own copy, as the user wants its weekly quota used before it renews on 2026-12-26. Claude reviews, tests in the game and integrates.
+- **H6 completed.** Written by GPT 6.3 Astra in 18 minutes, reviewed, corrected and tested by Claude.
+- Changes. The top-row 8 key (`HdSceneToggleKey` in `lba2.cfg`) and a new row in both display menus, in six languages, switch `HdScene`. Both save it, as does the console. A new frame mode repaints the background without the clock and rain effects of a camera cut.
+- Corrected in review. A switch while the bars open painted only the rows between them, and the rest would have stayed empty: it now paints behind them. The key did change the saved setting where HD cannot be drawn: it now does nothing there.
+- Checks. The real key pressed at five moments (bars closing, up and opening, standing, walking), both ways: at 1x all 14 later frames equal a run that was always in the other mode, and the state differs only in the count of key presses. At 4x the same, except two cases below. With no pack nothing changes on screen; with `GpuScene 0` and in software the key does nothing. The original Display menu shows the row with OpenGL and hides it in software. Host tests 140 of 142; `test_console_script` and `test_crash_report` fail as before. `review.py` passes. The SDL2 build compiles. Both launchers reach the title (their program is unchanged; `Test-Launchers.ps1` itself stops on PowerShell 5.1's handling of stderr, so its commands were run by hand). The repository checks that fail do so with the same output without this change.
+- Found. In the 1997 picture with `GpuScene 1` at 4x, the bars' rows are softer than the rest until the next full redraw, the same copy that H5 fixed for HD rooms. A switch clears it, which is one of the two 4x differences. The other is the two pixel rows at the edge of the bars while they are up. The menus' backdrop is still the 1997 picture (H5).
+- Not tested. The key by hand in a window, the row in the lba2cc menu, rain, and switching during dialogue.
+- Evidence. `remaster-work/runs/20261225-h6-switch` and `20261225-174418-review`. Rollback: revert the commit.
+
+**Next TODO.** The user's opinion on Twinsen in a window. The rest of H5, then H4 or C1.5.

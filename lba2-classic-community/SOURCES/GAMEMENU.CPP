@@ -4,6 +4,7 @@
 #include "DIRECTORIES.H"
 #include "DISTRIB.H"
 #include "FOLLOWCAM.H" /* FollowCamera, FollowCamInterior (Camera page) */
+#include "HDSCENE.H"
 #include "INPUT.H"
 #include "ISOVIEW.H"   /* the interior view's scale, set by Init3DView */
 #include <3D/CAMERA.H> /* SetIsoScale, ISO_PX */
@@ -136,6 +137,7 @@ S32 FlagShowEndDemo = FALSE;
 #define MENU_ID_DITHER_SHADING 2121
 #define MENU_ID_PRESENT_FILTER 2122
 #define MENU_ID_MENU_SYSTEM 2123
+#define MENU_ID_HD_SCENE 2124
 
 // Resolution sub-page rows occupy a reserved id range: row i carries id
 // MENU_ID_RESOLUTION_BASE + i, which BuildCustomMenuText and GereResolutionMenu
@@ -198,11 +200,10 @@ U16 GameOptionMenu[] = {
 // toggle (moved here from Advanced options because it belongs with the other
 // display settings), and one cycling row per rendering option BootSettings
 // (CONFIG_FILE.CPP) own (RenderRowCycle). Plain "Back" returns to Options.
-// Fullscreen stays the last entry so the always-fullscreen-device path in
-// GereDisplayMenu can drop it by count. See GereDisplayMenu + GereResolutionMenu.
+// BuildDisplayMenu fills the optional rows after Scaling.
 U16 DisplayMenu[] = {
     0,   // selected
-    7,   // nb entries
+    6,   // nb entries before the optional rows
     260, // y center
     0,   // .dia num
 
@@ -218,6 +219,8 @@ U16 DisplayMenu[] = {
     MENU_ID_DITHER_SHADING,
     0,
     MENU_ID_PRESENT_FILTER,
+    0,
+    MENU_ID_HD_SCENE,
     0,
     MENU_ID_DISPLAY_FULLSCREEN,
 };
@@ -609,6 +612,10 @@ static void BuildCustomMenuText(S32 num, char *string) {
     case MENU_ID_DITHER_SHADING:
         CopyUtf8ToCp850(string, 256,
                         GetLocalizedMenuLabel(RenderRowValue(num) ? MENU_LABEL_DITHER_ON : MENU_LABEL_DITHER_OFF));
+        break;
+
+    case MENU_ID_HD_SCENE:
+        CopyUtf8ToCp850(string, 256, GetLocalizedMenuLabel(HdScene ? MENU_LABEL_HD_SCENE_ON : MENU_LABEL_HD_SCENE_OFF));
         break;
 
     case MENU_ID_PRESENT_FILTER: {
@@ -3545,6 +3552,7 @@ S32 GereLanguageMenu(void) {
 /*══════════════════════════════════════════════════════════════════════════*/
 /*──────────────────────────────────────────────────────────────────────────*/
 
+static void BuildDisplayMenu(void);
 static void BuildResolutionMenu(void); /* defined below, near GereResolutionMenu */
 
 // Harness one-shot capture of the Display submenu. Mirrors
@@ -3566,6 +3574,7 @@ void Display_MainCapture(const char *path) {
     InitDial(0);
 
     GameMenu_RequestCapture(path);
+    BuildDisplayMenu();
     DoGameMenu(DisplayMenu);
     GameMenu_RequestCapture(NULL); /* disarm if DoGameMenu somehow exited otherwise */
 }
@@ -3639,6 +3648,17 @@ void Resolution_MainCapture(const char *path) {
 static void MenuSetEntry(U16 *menu, S32 row, U16 type, U16 id) {
     menu[4 + row * 2 + 0] = type;
     menu[4 + row * 2 + 1] = id;
+}
+
+static void BuildDisplayMenu(void) {
+    U16 rows = 6; /* through Scaling */
+    if (HdScene_Available())
+        MenuSetEntry(DisplayMenu, rows++, 0, MENU_ID_HD_SCENE);
+    if (Window_SupportsWindowedMode())
+        MenuSetEntry(DisplayMenu, rows++, 0, MENU_ID_DISPLAY_FULLSCREEN);
+    DisplayMenu[1] = rows;
+    if (DisplayMenu[0] >= rows)
+        DisplayMenu[0] = 0;
 }
 
 // Rebuild the runtime ResolutionMenu array from the shared catalog: a "Back"
@@ -3722,11 +3742,6 @@ S32 GereDisplayMenu(void) {
     S32 select;
     S32 flag = 0;
 
-    /* The Fullscreen toggle is the last entry; drop it on always-fullscreen
-       devices (Android phones/TVs) where windowed mode does not exist, leaving
-       the rows above it. nb_entries 7 = full menu, 6 = hide Fullscreen. */
-    DisplayMenu[1] = Window_SupportsWindowedMode() ? 7 : 6;
-
     CopyScreen(Screen, Log);
     BoxStaticAdd(0, 0, ModeDesiredX - 1, ModeDesiredY - 1);
 
@@ -3735,6 +3750,7 @@ S32 GereDisplayMenu(void) {
     }
 
     while (!flag) {
+        BuildDisplayMenu();
         select = DoGameMenu(DisplayMenu);
 
         switch (select) {
@@ -3754,6 +3770,10 @@ S32 GereDisplayMenu(void) {
 
         case MENU_ID_DISPLAY_VSYNC:
             GameMenu_ToggleVSync();
+            break;
+
+        case MENU_ID_HD_SCENE:
+            HdScene_Toggle();
             break;
 
         /* Scaling shows at once, on the frame being shown. The rasterizer rows

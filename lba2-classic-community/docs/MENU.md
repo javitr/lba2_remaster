@@ -25,6 +25,7 @@ Main Menu
 │   │   ├── Texture filter: Off / Horizontal / Bilinear [custom localized label]
 │   │   ├── Dithered shading: Off / On                  [custom localized label]
 │   │   ├── Scaling: Nearest / Linear / Pixel art       [custom localized label]
+│   │   ├── HD interiors: Off / On [if OpenGL and GpuScene are active]
 │   │   └── Fullscreen / Windowed [custom localized label, hidden on always-fullscreen devices]
 │   ├── Sound volume (11)
 │   │   ├── Back (26)
@@ -112,6 +113,7 @@ Its Save game page lists the same folder. The menu makes the save itself and sta
 
 ## Submenus
 
+- **HD interiors** appears in Display in the original menu and beside Renderer in Display and graphics in the lba2cc menu. Both show it when OpenGL is running with `GpuScene` enabled. More options → Graphics also lets you set `gpuscene` and `hdscene` in advance. Press top-row 8 during play to switch without opening a menu. The choice is saved in [lba2.cfg](CONFIG.md).
 - **Options** (`OptionsMenu`): top-level submenu for Display, Sound volume, Choose language, Advanced options, Controls, and Menu system. Menu system hands over to the new menu at once (`Options_Run`), and the same row there, on Language and interface, comes back: `OptionsMenu` runs whichever is chosen until the player leaves. Reuses original `TEXT.HQR` labels where they already exist and keeps custom localized labels for new submenu concepts. Controls groups gameplay keyboard/gamepad remapping. Calls `GereDisplayMenu()`, `GereVolumeMenu()`, `GereLanguageMenu()`, `GereAdvancedOptionsMenu()`, and `GereControllerMenu()`. Calls `SetDetailLevel()` on exit.
 - **Display** (`GereDisplayMenu`, `DisplayMenu`): the resolution row opens `GereResolutionMenu`, a page built at run time from the resolution catalog; the Vsync and Fullscreen rows toggle. Fullscreen is the last row, so on always-fullscreen devices the menu drops it by count. Three rows cycle a rendering option from [GFX_OPTIONS.md](GFX_OPTIONS.md): texture filter, dithered shading, and the filter that scales the frame to the window. Each reads and steps its `T_SETTING` through `ConfigFile_Setting` and `Settings_Cycle`, so the range, the hook and the "set this run" mark stay in the table, and persists through `WriteConfigFile` with the other rows. Scaling applies on the frame being shown; the texture filter and the dither show after leaving the menu, whose backdrop is a copy of the scene. Scaling shows the filter in use (`ConfigFile_PresentFilterInUse`) and steps past one the build cannot do, so the row never shows or saves a filter the window does not use; a stored preference for one survives until the row is changed.
 - **Volume** (`GereVolumeMenu`): `VolumeMenuVoice` / `VolumeMenuNoVoice` depending on `FlagSpeak`. Sliders for Sample, Voice, Music, and General volume. Persisted via [CONFIG.md](CONFIG.md).

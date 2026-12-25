@@ -559,6 +559,7 @@ struct PageSetting {
 // clang-format off: CI's clang-format 18.1.3 and Homebrew's 18.1.8 lay out these braced
 // initialisers differently.
 static PageSetting kPageSettings[] = {
+    {S_HD_SCENE, "hdscene", {"hd_scene", LABEL(MENU_LABEL_HD_SCENE), K_TOGGLE, 1, {LABEL(MENU_LABEL_OFF), LABEL(MENU_LABEL_ON)}, 0, 0, false, HELP(MENU_HELP_HD_SCENE), NO_TEXT}},
     // The four volumes are the 1997 game's own texts, TEXT.HQR 23, 19, 20, 21, as today's
     // Sound page shows them (decided 2026-12-01).
     {S_MASTER, "snd_master", {"master", HQR(23), K_SLIDER, 127, {NO_TEXT}, 0, 0, false, HELP(MENU_HELP_MASTER), NO_TEXT}},
