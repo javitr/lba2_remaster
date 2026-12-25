@@ -407,9 +407,9 @@ static void cmd_hide(int argc, const char *argv[]) {
    same case under any view; outdoors only. */
 static void cmd_spawn(int argc, const char *argv[]) {
     const char *usage = "usage: spawn flow|extra <n> on <obj> | at <x> <y> <z>"
-                        " [behind <d>] [aside <d>] [up <d>] [age <ms>]";
+                        " [behind <d>] [aside <d>] [up <d>] [age <ms>] [blend 1]";
     S32 isFlow, num, x, y, z, beta = 0, owner = -1, age = 500, slot;
-    S32 behind = 0, aside = 0;
+    S32 behind = 0, aside = 0, blend = FALSE;
     int i;
 
     if (argc < 5 || (strcmp(argv[1], "flow") && strcmp(argv[1], "extra"))) {
@@ -449,6 +449,8 @@ static void cmd_spawn(int argc, const char *argv[]) {
             y += v;
         else if (!strcmp(argv[i], "age"))
             age = v;
+        else if (!isFlow && i + 2 == argc && !strcmp(argv[i], "blend") && !strcmp(argv[i + 1], "1"))
+            blend = TRUE;
         else
             break;
     }
@@ -465,7 +467,7 @@ static void cmd_spawn(int argc, const char *argv[]) {
     if (isFlow)
         slot = SceneStage_Flow(num, x, y, z, beta, owner, age);
     else
-        slot = SceneStage_Extra(num, x, y, z);
+        slot = SceneStage_Extra(num, x, y, z, blend);
     if (slot == -2) {
         Console_Print("spawn: flow %d has landed by age %d ms; try a smaller age", (int)num, (int)age);
         return;
@@ -2953,10 +2955,10 @@ void Console_RegisterAll(void) {
                               "Objects, extras and particle flows the last frame put in its sort, "
                               "with body and position, so `hide` can name them.");
     Console_RegisterCommandEx("spawn", cmd_spawn, "Put a particle flow or a sprite next to an object",
-                              "flow|extra <n> on <obj> | at <x> <y> <z> [behind <d>] [aside <d>] [up <d>] [age <ms>]",
+                              "flow|extra <n> on <obj> | at <x> <y> <z> [behind <d>] [aside <d>] [up <d>] [age <ms>] [blend 1]",
                               "behind and aside are from the camera, outdoors; a flow starts age ms ago "
                               "(default 500), so a frozen frame shows it in flight; an extra holds "
-                              "one sprite.");
+                              "one sprite. End with blend 1 for a transparent extra.");
     Console_RegisterCommandEx("status", cmd_status, "Print island, cube, chapter, objs, FPS, pos", "(no args)",
                               "Snapshot of current game state.");
     Console_RegisterCommandEx("screenshot", cmd_screenshot, "Save next frame as PNG (no console)", "[path]",

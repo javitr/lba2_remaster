@@ -143,7 +143,7 @@ extern void SceneList_Describe(S32 i, char *buf, S32 size);
    number, or -1 when the number is not in the data or no slot is free; a
    flow returns -2 when `age` is past its whole flight. */
 extern S32 SceneStage_Flow(S32 num, S32 x, S32 y, S32 z, S32 beta, S32 owner, S32 age);
-extern S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z);
+extern S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z, S32 blend);
 /* Move (x, z) along the ground: behind further from the camera, aside
    square to that (to the right on screen). */
 extern void SceneStage_FromCamera(S32 *x, S32 *z, S32 behind, S32 aside);

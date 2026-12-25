@@ -197,7 +197,15 @@ static const char *s_fragSrc =
     "}\n"
     "void main() {\n"
     "    vec4 color;\n"
-    "    if (uIndexed == 0) {\n"
+    /* Only the target pass can bind a tone curve in place of the palette.
+       Move towards white or black by the amount needed to reach its luma. */
+    "    if (uIndexed < 0) {\n"
+    "        color = texture2D(uTex, vTexCoord);\n"
+    "        float y = dot(color.rgb, vec3(0.3, 0.6, 0.1));\n"
+    "        float t = paletteLookup(y * 255.0).r;\n"
+    "        if (t > y) color.rgb = mix(color.rgb, vec3(1.0), (t-y) / (1.0-y));\n"
+    "        else if (y > 0.0) color.rgb *= t / y;\n"
+    "    } else if (uIndexed == 0) {\n"
     "        color = texture2D(uTex, vTexCoord);\n"
     "        vec2 pixel = vTexCoord * uSize;\n"
     "        if (color.a < 1.0 && opaqueAt(pixel))\n"
@@ -278,7 +286,7 @@ static const char *s_clutFragSrc =
     "uniform sampler2D uBlendSrcLog;\n" /* LUMINANCE_ALPHA: .r = walked source index, .a = Log index */
     "uniform sampler2D uBlendDst;\n"    /* per-sprite FBO rect copy, A = destination index */
     "uniform sampler2D uTransPal;\n"    /* 256×256 LUMINANCE blend table: row = source, column = destination */
-    "uniform int uPolyMode;\n"          /* 0=texture 1=flat 2=gouraud 3=gouraudTable 4=textureNoCLUT 5=fogSmooth 6=sceneShadow 7=brickQuad 8=blendSprite */
+    "uniform int uPolyMode;\n"          /* 0=texture 1=flat 2=gouraud 3=gouraudTable 4=textureNoCLUT 5=fogSmooth 6=sceneShadow 7=brickQuad 8=blendSprite 9=RGB blend sprite */
     "uniform float uFlatColor;\n"       /* palette index (mode 1) / CLUT column (mode 3) */
     "uniform float uCLUTBaseRow;\n"     /* CLUT row offset for gouraud table (mode 3) */
     "uniform float uFlatRow;\n"         /* mode 0: >= 0 pins the CLUT row, -1 = light-derived */
@@ -523,7 +531,7 @@ static const char *s_clutFragSrc =
     "        vec2 t = texture2D(uAtlas, uv).ra;\n"
     "        if (t.y < (0.5 / 255.0)) discard;\n"
     "        color = texture2D(uPalette, vec2((t.x * 255.0 + 0.5) / 256.0, 0.5));\n"
-    "    } else if (uPolyMode == 8) {\n"
+    "    } else if (uPolyMode == 8 || uPolyMode == 9) {\n"
     /* Blend sprite (EXTRA_TRANSPARENT): integer ScaleSpriteTransp
        equivalent. vTexCoord is the local rect pixel coordinate; the CPU
        walk put the sampled source index (.r) and the live Log index (.a)
@@ -539,15 +547,22 @@ static const char *s_clutFragSrc =
     "        float srcIdx = floor(sl.x * 255.0 + 0.5);\n"
     "        if (srcIdx < 0.5) discard;\n"
     "        float logIdx = floor(sl.y * 255.0 + 0.5);\n"
-    "        float dstIdx = floor(texture2D(uBlendDst,\n"
-    "                                       (px + 0.5) / vec2(uBlendDstW, uBlendDstH))\n"
-    "                              .a * 255.0 + 0.5);\n"
+    /* A picture needs the actual destination sample, including at 4x.
+       Keep the table index for any subsequent indexed operation. */
+    "        vec2 pos = uPolyMode == 9 ? vTexCoord : px + 0.5;\n"
+    "        vec4 dst = texture2D(uBlendDst, pos / vec2(uBlendDstW, uBlendDstH));\n"
+    "        float dstIdx = floor(dst.a * 255.0 + 0.5);\n"
     "        if (logIdx >= 0.5) dstIdx = logIdx;\n"
     "        float result = floor(texture2D(uTransPal,\n"
     "                                       vec2((dstIdx + 0.5) / 256.0,\n"
     "                                            (srcIdx + 0.5) / 256.0))\n"
     "                                 .r * 255.0 + 0.5);\n"
     "        color = texture2D(uPalette, vec2((result + 0.5) / 256.0, 0.5));\n"
+    "        if (uPolyMode == 9) {\n"
+    "            if (logIdx >= 0.5) dst = texture2D(uPalette, vec2((logIdx + 0.5) / 256.0, 0.5));\n"
+    "            vec3 src = texture2D(uPalette, vec2((srcIdx + 0.5) / 256.0, 0.5)).rgb;\n"
+    "            color.rgb = mix(dst.rgb, src, uFlatColor);\n"
+    "        }\n"
     "        color.a = result / 255.0;\n"
     "    } else {\n"
     /* Gouraud table (types 6/7): CLUT lookup, color = column.
@@ -649,6 +664,8 @@ static GLint s_clut_uBlendDstH = -1;
 static GLuint s_atlasTex = 0;       /* 256×256 LUMINANCE */
 static GLuint s_clutTex = 0;        /* 256×256 LUMINANCE (full fog table) */
 static GLuint s_paletteTex = 0;     /* 256×1 BGRA, alpha 0xFF except index 0 (present) */
+static GLuint s_curveTex = 0;
+static bool s_curveOn = false;
 static GLuint s_clutPaletteTex = 0; /* 256×1 BGRA, alpha = palette index (scene FBO) */
 static GLuint s_brickTex = 0;       /* brick atlas, LUMINANCE_ALPHA (GpuScene) */
 static U32 s_brickTexW = 0;
@@ -1157,6 +1174,11 @@ static void GL_DestroyContext(void) {
         glDeleteTextures(1, &s_paletteTex);
         s_paletteTex = 0;
     }
+    if (s_curveTex) {
+        glDeleteTextures(1, &s_curveTex);
+        s_curveTex = 0;
+    }
+    s_curveOn = false;
     if (s_clutPaletteTex) {
         glDeleteTextures(1, &s_clutPaletteTex);
         s_clutPaletteTex = 0;
@@ -1651,7 +1673,7 @@ static void GL_TexUpdateBlendLog(const void *rg, U32 width, U32 height) {
    read at the flipped origin and the rows are reversed on the CPU. The
    SSAA scale between the present surface and the FBO is applied to both
    the source rect and the flip origin; the shader normalises by engine
-   pixels and lands on each block's centre texel. */
+   pixels. Mode 8 reads each block's centre, mode 9 each sample. */
 static S32 GL_TargetCopyColorRect(U32 x, U32 y, U32 width, U32 height) {
     U32 scale, needW, needH, rowBytes, row;
     U8 *tmp;
@@ -2017,7 +2039,7 @@ static void GL_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
                         (float)s_brickTexH);
         }
     }
-    if (params->polyMode == 8) {
+    if (params->polyMode == 8 || params->polyMode == 9) {
         glUniform1f(s_clut_uBlendLogW, params->blendLogW);
         glUniform1f(s_clut_uBlendLogH, params->blendLogH);
         glUniform1f(s_clut_uBlendDstW, params->blendDstW);
@@ -2066,7 +2088,7 @@ static void GL_DrawTriangles(const GpuVertex *verts, U32 vertexCount,
     glBindTexture(GL_TEXTURE_2D, s_clutPaletteTex);
     glUniform1i(s_clut_uPalette, 2);
 
-    if (params->polyMode == 8) {
+    if (params->polyMode == 8 || params->polyMode == 9) {
         glActiveTexture(GL_TEXTURE3);
         glBindTexture(GL_TEXTURE_2D, s_blendLogTex);
         glUniform1i(s_clut_uBlendSrcLog, 3);
@@ -2196,6 +2218,22 @@ static void GL_ClearBackbuffer(void) {
     glViewport(box.x, box.y, box.w, box.h);
 }
 
+static void GL_SetToneCurve(const U8 *curve) {
+    s_curveOn = curve != NULL && Window_GLMakeCurrent();
+    if (!s_curveOn)
+        return;
+    if (!s_curveTex)
+        glGenTextures(1, &s_curveTex);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, s_curveTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, 256, 1, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE, curve);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 /* One present quad into whatever framebuffer and viewport are bound: the
    window's (GL_DrawPresentQuad) or the capture's (GL_ReadPresented). */
 static void GL_PresentQuad(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
@@ -2219,9 +2257,9 @@ static void GL_PresentQuad(S32 which, S32 linear, S32 opaqueX0, S32 opaqueY0,
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glUniform1i(s_uTexLoc, 0);
         glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, s_paletteTex);
+        glBindTexture(GL_TEXTURE_2D, s_curveOn ? s_curveTex : s_paletteTex);
         glUniform1i(s_uPaletteLoc, 1);
-        glUniform1i(s_uIndexedLoc, 0);
+        glUniform1i(s_uIndexedLoc, s_curveOn ? -1 : 0);
         glUniform1i(s_uLinearLoc, 0);
         glUniform4f(s_uOpaqueRectLoc, 0.0f, 0.0f, 0.0f, 0.0f);
         glUniform2f(s_uBarsLoc, 0.0f, GL_NO_BARS_BOTTOM);
@@ -2886,6 +2924,7 @@ const GpuRendererBackend GpuRendererBackendGL = {
     GL_DrawPicture,
     GL_PictureForget,
     GL_DrawBody,
+    GL_SetToneCurve,
 };
 
 #endif /* USE_GPURENDERER */

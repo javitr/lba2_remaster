@@ -59,3 +59,11 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Done. The user allows captures and models of the original game to go to OpenAI for these tasks. `AGENTS.md` says what may go and what never does; Astra medium is now the first choice for props and rooms. `delegate.py run ... --with FILES` copies references into the clone and refuses anything else. Checked: refusals and the copy, with the model's launch replaced; no real task has used it yet. Rollback: revert the commit.
 
 **Next TODO.** Astra: the rest of H5. Then H4. The user's opinion on Twinsen in a window (C1.4).
+
+## 2026-12-25 · H5, the rest, and H4, light and shadow
+
+- Started. Scope: GPT-6.3 Astra (high) in two clones at the same time: `h5rest` (lightning over an HD room, transparent sprites) and `h4light` (bodies lit by the room, cast and received shadows). Claude: briefs, the light data in the bake and the pack (version 3), review and checks in the game.
+- Seen first: the behaviour menu over the HD room is right; the lightning flash is a grey veil (`remaster-work/runs/20261225-h5rest/before/pick.png`).
+- **H5 done**, by Astra (11 minutes, 28% of the 5-hour quota, 5% of the week's). At present the room goes through a luminance curve fitted to the flash palette (`GpuFade_Fit`, `GL_SetToneCurve`); plain fades keep their veil. Transparent sprites mix true colours over a room picture, with the opacity of the 1997 table (`GpuBlend_Opacity`). New: `spawn extra <n> ... blend 1`.
+- Checks for H5. Lightning, behaviour menu, transparent and thrown balls, by frame dump in software, HD off, HD 1x and 4x: state equal, software and HD off pixel-identical to the previous build, HD changed only in the flash. The behaviour menu holds the game's clock, so its state is not compared. `review.py --replay --self-test`: 45 of 45. Host tests: 140 of 142, the two known failures.
+- Not tested for H5: a transparent sprite behind a wall, a flash under a menu, a window. Evidence: `remaster-work/runs/20261225-h5rest` (`after/pick.png`, `blendzoom.png`, `cap.py`). Rollback: revert the commit and rebuild.

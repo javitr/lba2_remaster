@@ -42,7 +42,7 @@ extern "C" {
 typedef struct GpuDrawParams {
     S32 polyMode;        ///< 0=textured(CLUT) 1=flat 2=gouraud 3=gouraud-table 4=texel-is-index 5=fog-smooth 6=scene-shadow 7=brick/sprite-quad
     S32 alphaMode;       ///< 0=opaque 1=TRANS(semi) 2=TRAME(stipple)
-    float flatColor;     ///< palette index (modes 1/2/4), CLUT column (mode 3) or shadow alpha (mode 6)
+    float flatColor;     ///< palette index (1/2/4), CLUT column (3), shadow alpha (6) or sprite opacity (9)
     S32 bilinear;        ///< 1=smooth CLUT sampling (3D textured types)
     S32 perspCorrect;    ///< 1=perspective-correct UV/Z (types 16-24)
     S32 chromaKey;       ///< 1=discard palette index 0 (INCRUST types)
@@ -65,7 +65,7 @@ typedef struct GpuDrawParams {
     S32 clipY0;
     S32 clipX1;
     S32 clipY1;
-    // Mode 8 (blend sprite) lookup page sizes. blendLog is the packed rect
+    // Blend sprite (8 indexed, 9 RGB) lookup page sizes. blendLog is the packed rect
     // RG8 upload (R = walked source index, G = Log index) and blendDst the
     // same rect's target colour copy (A = destination index); both pages are
     // rect-sized with rect-local, engine-top-down rows, so the shader
@@ -272,6 +272,8 @@ typedef struct GpuRendererBackend {
     // own. FALSE when it cannot be drawn. NULL in a backend without bodies.
     S32 (*DrawBody)(const struct GpuPicture *texture, const struct GpuBodyVertex *vertices, U32 nbVertices,
                     const U16 *indices, U32 nbIndices, const float tint[3], const GpuDrawParams *params);
+    // Present the room through this 256-byte luminance curve. NULL restores identity.
+    void (*SetToneCurve)(const U8 *curve);
 } GpuRendererBackend;
 
 //──────────────────────────────────────────────────────────────────────────

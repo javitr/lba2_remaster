@@ -438,10 +438,9 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   byte win over the scene alpha where the software path reads `Log`, looks
   the table up as row = source / column = destination, and writes the result
   index into the colour's alpha so the next blend sprite composes on top of
-  it. Draws replace colour and alpha outright (`blend = 0`) with no
-  depth-test or depth-write: software composes into `Log` unconditionally,
-  and `DrawRecover3` never follows a blend sprite (the sentinel bounds leave
-  the clip window empty after the caller's `SetClip`). The GL clip scissor
+  it. Draws replace colour and alpha outright (`blend = 0`) without writing
+  depth. They test depth only on an interior surface, described below.
+  The GL clip scissor
   floors its low edge and ceils its high edge when it maps an engine clip
   window through `screenScale`: a truncated edge dropped the top device row
   of any window whose mapped height landed off-integer, which is every blend
@@ -491,24 +490,36 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   with `GpuRenderer_DrawPicture`, tested and written at `GEQUAL` through
   `gl_FragDepth` and lit against the room's unfaded palette, and
   `HdScene_DrawBrick` then draws no brick. `AffBrickBlock` still lists them,
-  as collisions, sounds and the software plate read the 1997 room. Alpha gets
-  the nearest palette index, as every draw in the target records, for the
-  blends. A transparent sprite uploads that palette even if only pictures
-  and textured bodies have drawn so far. Its table lookup still uses the
-  destination index. A missing or damaged pack is one line in the log and
-  the bricks.
+  as collisions, sounds and the software plate read the 1997 room. A missing
+  or damaged pack is one line in the log and the bricks.
+
+  *Transparent extras.* Room tiles, posed bodies and sprite actors store
+  the nearest index of their unlit texture in alpha. Mode 9 keeps the
+  `PtrTransPal` result there for later indexed draws. For RGB it mixes the
+  source palette colour with the actual lit destination at each target
+  sample, including all samples at 4×. A nonzero `Log` index still wins.
+  [`GpuBlend_Opacity`](../LIB386/H/GPU/GPUBLEND_WALK.H) fits one source
+  weight by least squares over the table's RGB pairs, excluding source
+  zero. The renderer caches it until the table or room palette changes.
+  `HdScene_Cover` lays the extra on its cell's sprite surface. The same
+  `GEQUAL` test as for opaque sprites hides it behind nearer walls.
 
   *Fades and flashes.* A palette ramp can present the same target many
   times without drawing the scene. When a room picture has actually drawn,
   the picture, meshes and indexed draws in that target keep the room's
   base colours. [`GPUFADE.H`](../LIB386/H/GPU/GPUFADE.H) fits one translucent
-  colour to the change in the palette's mean red, green and blue at each
-  present. It reaches solid black and white and approximates a coloured
-  lightning palette, whose veil also lifts the black round the room. Changes
-  that only rearrange colours, and the menus' own palette, have no effect on
-  the picture: a veil that would leave the entries further from the new
-  palette than they were is dropped. The indexed UI uses the live
-  palette directly, so only the view through it needs the tint.
+  colour to the change in the three channel means. Plain fades keep that
+  overlay through solid black or white. A menu palette that the overlay
+  cannot bring closer leaves the picture alone.
+
+  For a nonlinear change such as lightning, the renderer also fits a
+  monotone curve through the paired luminances, anchored at black. It
+  uses the curve when it predicts the new luminances appreciably better.
+  The fit and the 256-byte texture are reused while both palettes match.
+  The OpenGL target pass moves each sampled colour towards white or black
+  to reach the new luminance. The modal shade and live UI then draw over
+  it. Repeating the present never modifies the target or `Log`. Both
+  readbacks replay the present during a flash while the frame is intact.
 
   *Depth.* [`ISODEPTH.H`](../LIB386/H/3D/ISODEPTH.H) has the arithmetic. The
   view looks along one direction, so `x + z` in world units orders any two

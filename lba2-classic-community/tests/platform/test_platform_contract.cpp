@@ -568,6 +568,40 @@ static void test_picture_present() {
     Log = NULL;
 }
 
+static void test_picture_tone_curve() {
+    U8 palette[768], curve[256];
+    U32 ramp[256], fade;
+    for (int i = 0; i < 256; i++) {
+        ramp[i] = 0xFF000000u | (0x010101u * i);
+        memset(palette + 3 * i, i < 85 ? 3 * i : 255, 3);
+    }
+    /* A darker band among the shadows must not reverse the response. */
+    for (int i = 40; i < 48; i++)
+        memset(palette + 3 * i, 80, 3);
+    ASSERT_TRUE(GpuFade_Fit(ramp, palette, &fade, curve));
+    ASSERT_EQ_UINT(0u, fade);
+    ASSERT_EQ_INT(0, curve[0]);
+    ASSERT_TRUE(curve[8] > 8 && curve[8] < curve[32] && curve[32] < 128);
+    for (int i = 1; i < 256; i++)
+        ASSERT_TRUE(curve[i] >= curve[i - 1]);
+    ASSERT_EQ_INT(255, curve[128]);
+    ASSERT_EQ_INT(255, curve[255]);
+    ASSERT_EQ_UINT(0x50000000u, GpuFade_OverShade(0x50000000u, fade));
+
+    for (int end = 0; end <= 255; end += 255) {
+        for (int step = 0; step <= 255; step++) {
+            for (int i = 0; i < 256; i++)
+                memset(palette + 3 * i, (i * (255 - step) + end * step) / 255, 3);
+            ASSERT_TRUE(!GpuFade_Fit(ramp, palette, &fade, curve));
+            ASSERT_EQ_UINT(GpuFade_FromPalette(ramp, palette), fade);
+        }
+    }
+    for (int i = 0; i < 256; i++)
+        memset(palette + 3 * i, 255 - i, 3);
+    ASSERT_TRUE(!GpuFade_Fit(ramp, palette, &fade, curve));
+    ASSERT_EQ_UINT(0u, fade);
+}
+
 static void test_picture_fade() {
     U8 frame[48] = {0}, palette[768];
     for (int i = 0; i < 256; i++)
@@ -604,6 +638,10 @@ static void test_picture_fade() {
         memset(palette + 3 * i, i & 1 ? 0x80 + 24 : 0x80 - 16, 3);
     }
     ASSERT_EQ_UINT(0u, GpuFade_FromPalette(base, palette));
+    U8 curve[256];
+    U32 fade;
+    ASSERT_TRUE(!GpuFade_Fit(base, palette, &fade, curve));
+    ASSERT_EQ_UINT(0u, fade);
     ASSERT_EQ_UINT(0xFFFFFFFFu, GpuFade_OverShade(0x50000000u, 0xFFFFFFFFu));
     ASSERT_EQ_UINT(0xFF123456u, GpuFade_OverShade(0xFF123456u, 0x80000000u));
     SetGpuFlattenHook(NULL);
@@ -1516,6 +1554,7 @@ int main() {
     RUN_TEST(test_gpu_present);
     RUN_TEST(test_picture_present);
     RUN_TEST(test_picture_fade);
+    RUN_TEST(test_picture_tone_curve);
     RUN_TEST(test_gpu_present_service);
     RUN_TEST(test_keyboard_layout_filters_and_replay_order);
     RUN_TEST(test_mouse_and_focus_event_order);

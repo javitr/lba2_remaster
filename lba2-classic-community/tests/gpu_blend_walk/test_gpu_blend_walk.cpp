@@ -271,6 +271,28 @@ static void test_random_rounds(void) {
     }
 }
 
+static void test_room_opacity() {
+    U32 palette[256];
+    static U8 table[65536];
+    /* Each destination colour occurs 128 times. Taking the source in
+       every fourth column gives an exact quarter across both colours. */
+    for (int i = 0; i < 256; i++)
+        palette[i] = i < 128 ? 0xFF000000u : 0xFFFFFFFFu;
+    for (int src = 1; src < 256; src++) {
+        for (int dst = 0; dst < 256; dst++)
+            table[src * 256 + dst] = (U8)dst;
+    }
+    ASSERT_TRUE(GpuBlend_Opacity(palette, table) == 0.0f);
+    for (int src = 1; src < 256; src++)
+        memset(table + src * 256, src, 256);
+    ASSERT_TRUE(GpuBlend_Opacity(palette, table) == 1.0f);
+    for (int src = 1; src < 256; src++) {
+        for (int dst = 0; dst < 256; dst++)
+            table[src * 256 + dst] = (U8)(dst % 4 ? dst : src);
+    }
+    ASSERT_TRUE(GpuBlend_Opacity(palette, table) == 0.25f);
+}
+
 int main(void) {
     g_log = (U8 *)malloc(SCR_W * SCR_H);
     g_golden = (U8 *)malloc(SCR_W * SCR_H);
@@ -288,6 +310,7 @@ int main(void) {
     RUN_TEST(test_scaled_offscreen);
     RUN_TEST(test_factor_sentinels);
     RUN_TEST(test_random_rounds);
+    RUN_TEST(test_room_opacity);
 
     free(g_log);
     free(g_golden);

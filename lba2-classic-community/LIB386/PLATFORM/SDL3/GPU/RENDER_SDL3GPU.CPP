@@ -2636,4 +2636,5 @@ const GpuRendererBackend GpuRendererBackendSDL3GPU = {
     NULL, /* DrawPicture: no HD rooms on this backend */
     NULL,
     NULL, /* DrawBody: nor their bodies */
+    NULL, /* SetToneCurve */
 };

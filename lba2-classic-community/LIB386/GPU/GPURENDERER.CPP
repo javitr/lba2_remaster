@@ -225,6 +225,17 @@ static const void *s_uploadedCLUT = NULL;
 static S32 s_clutUploadedThisFrame = 0;
 static U32 s_uploadedPalette[256];
 static U32 s_roomPalette[256]; /* unfaded, including indexed actors drawn into the same target */
+static struct {
+    bool valid, curved;
+    U32 base[256], fade;
+    U8 palette[768];
+} s_roomFade;
+static struct {
+    bool valid;
+    U32 base[256];
+    U8 table[65536];
+    float opacity;
+} s_roomBlend;
 static S32 s_uploadedPaletteValid = 0;
 static float s_batchTexOffset = 0.0f; /* the batch's texture window in its page (Common_UploadAtlas) */
 extern U8 *ObjPtrMap;                 /* the current object's texture page (AFF_OBJ.CPP) */
@@ -1834,9 +1845,8 @@ S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
 // after that copy succeeds, so the present shows the FBO result through the
 // overlay hole — the same hole Common_PunchSpriteLog opens for opaque
 // sprites — and a failed copy falls back to software with Log untouched.
-// No depth test or write: ScaleSpriteTransp composes into Log
-// unconditionally, and DrawRecover3 never follows a blend sprite (its
-// sentinel bounds leave ClipXMin > ClipXMax after the caller's SetClip).
+// A room surface tests against wall depth without writing depth. Over
+// a picture the table still supplies the index, but RGB mixes per sample.
 S32 GpuRenderer_DrawBlendSprite(S32 x, S32 y, S32 factorx, S32 factory,
                                 const void *bank, const void *transPal) {
     static U8 *s_walkIdx = NULL;
@@ -1916,9 +1926,23 @@ S32 GpuRenderer_DrawBlendSprite(S32 x, S32 y, S32 factorx, S32 factory,
     GpuRenderer_FlushBatch();
 
     /* A picture and a mesh can both draw without uploading a palette. */
-    if (GpuRenderer_HasRoomPicture())
+    const bool picture = GpuRenderer_HasRoomPicture() != 0;
+    if (picture) {
         Common_UploadPalette();
-    s_backend->TexUpdateTransPal(transPal);
+        const bool changed = !s_roomBlend.valid || memcmp(s_roomBlend.table, transPal, sizeof s_roomBlend.table);
+        if (changed) {
+            memcpy(s_roomBlend.table, transPal, sizeof s_roomBlend.table);
+            s_backend->TexUpdateTransPal(transPal);
+        }
+        if (changed || memcmp(s_roomBlend.base, s_roomPalette, sizeof s_roomPalette)) {
+            memcpy(s_roomBlend.base, s_roomPalette, sizeof s_roomPalette);
+            s_roomBlend.opacity = GpuBlend_Opacity(s_roomPalette, s_roomBlend.table);
+        }
+        s_roomBlend.valid = true;
+    } else {
+        s_roomBlend.valid = false;
+        s_backend->TexUpdateTransPal(transPal);
+    }
     s_backend->TexUpdateBlendLog(s_packRg, rectW, rectH);
     s_drawnSincePresent = TRUE;
     if (!s_backend->TargetCopyColorRect((U32)b.xMin, (U32)b.yMin, rectW,
@@ -1940,7 +1964,9 @@ S32 GpuRenderer_DrawBlendSprite(S32 x, S32 y, S32 factorx, S32 factory,
     }
 
     memset(&params, 0, sizeof params);
-    params.polyMode = 8;
+    params.polyMode = picture ? 9 : 8;
+    if (picture)
+        params.flatColor = s_roomBlend.opacity;
     params.bilinear = 0;
     params.depthTest = 0;
     params.depthWrite = 0;
@@ -2862,6 +2888,11 @@ S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height) {
 
     GpuRenderer_FlushBatch();
 
+    /* A flash lives only in the present pass. Replay it with the same
+       filtering and modal shade while the last frame is still intact. */
+    if (s_roomFade.curved && !s_drawnSincePresent && s_lastPresentValid)
+        return GpuRenderer_ReadbackWindow(rgb, width, height);
+
     const U32 fboW = s_backend->TargetWidth();
     const U32 fboH = s_backend->TargetHeight();
     if (fboW == 0 || fboH == 0) {
@@ -3188,8 +3219,24 @@ void GpuRenderer_FlattenObjects(void *log, S32 x0, S32 y0, S32 x1, S32 y1, S32 b
    palette changes. Room pictures keep the target and tint it at present. */
 static const U8 *Common_FlattenForPresent(const U8 *palette, U32 width, U32 height, GpuBackdrop *backdrop) {
     s_flatPresenting = FALSE;
-    if (GpuRenderer_HasRoomPicture() && palette)
-        backdrop->fade = GpuFade_FromPalette(s_roomPalette, palette);
+    if (GpuRenderer_HasRoomPicture() && palette && s_backend->SetToneCurve) {
+        if (!s_roomFade.valid || memcmp(s_roomFade.base, s_roomPalette, sizeof s_roomPalette) ||
+            memcmp(s_roomFade.palette, palette, sizeof s_roomFade.palette)) {
+            U8 curve[256];
+            const bool curved = GpuFade_Fit(s_roomPalette, palette, &s_roomFade.fade, curve);
+            if (curved || s_roomFade.curved)
+                s_backend->SetToneCurve(curved ? curve : NULL);
+            s_roomFade.curved = curved;
+            memcpy(s_roomFade.base, s_roomPalette, sizeof s_roomPalette);
+            memcpy(s_roomFade.palette, palette, sizeof s_roomFade.palette);
+            s_roomFade.valid = true;
+        }
+        backdrop->fade = s_roomFade.fade;
+    } else if (s_roomFade.valid) {
+        if (s_roomFade.curved)
+            s_backend->SetToneCurve(NULL);
+        s_roomFade.valid = s_roomFade.curved = false;
+    }
     if (!s_flatActive || s_flatGeneration != s_targetGeneration || width != s_flatW ||
         height != s_flatH || palette == NULL) {
         return NULL;
@@ -3338,6 +3385,8 @@ void GpuRenderer_Shutdown(void) {
 
     s_backend->TargetDestroy();
     s_lastPresentValid = FALSE;
+    s_roomFade.valid = s_roomFade.curved = false;
+    s_roomBlend.valid = false;
     s_backend->DestroyContext();
     s_backend = NULL;
     s_backendId = GPU_RENDERER_BACKEND_NONE;

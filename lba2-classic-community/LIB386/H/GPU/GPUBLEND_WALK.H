@@ -23,6 +23,26 @@
 
 #include <SYSTEM/ADELINE_TYPES.H>
 
+/* Least-squares source weight for dst + weight * (src - dst), across
+   the RGB channels of every table pair the walk can draw. */
+static inline float GpuBlend_Opacity(const U32 *palette, const U8 *table) {
+    S64 dot = 0, norm = 0;
+    for (S32 src = 1; src < 256; src++) {
+        for (S32 dst = 0; dst < 256; dst++) {
+            const U32 result = palette[table[src * 256 + dst]];
+            for (S32 shift = 0; shift <= 16; shift += 8) {
+                const S32 d = (palette[dst] >> shift) & 255;
+                const S32 delta = (S32)((palette[src] >> shift) & 255) - d;
+                dot += delta * ((S32)((result >> shift) & 255) - d);
+                norm += delta * delta;
+            }
+        }
+    }
+    if (!norm)
+        return 0.5f;
+    return dot <= 0 ? 0.0f : dot >= norm ? 1.0f : (float)dot / (float)norm;
+}
+
 #ifdef __cplusplus
 extern "C" {
 #endif

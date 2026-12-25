@@ -6178,7 +6178,7 @@ void SceneStage_FromCamera(S32 *x, S32 *z, S32 behind, S32 aside) {
     *z += (S32)(((S64)dz * behind + (S64)dx * aside) / d);
 }
 
-S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z) {
+S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z, S32 blend) {
     /* An animated sprite from `sprite` to itself, which holds the one sprite
        until its time runs out; no hit force, so it touches nothing. */
     HQR_GET_CALLBACK *memoerrorfunc;
@@ -6194,7 +6194,7 @@ S32 SceneStage_Extra(S32 sprite, S32 x, S32 y, S32 z) {
     HQRGetErrorFunc = memoerrorfunc;
     if (!ptr)
         return -1;
-    return InitExtraAnimSprite(0, x, y, z, (S16)sprite, (S16)sprite, 30000, -1, FALSE, 0);
+    return InitExtraAnimSprite(0, x, y, z, (S16)sprite, (S16)sprite, 30000, -1, blend, 0);
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/

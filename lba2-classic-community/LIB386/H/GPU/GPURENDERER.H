@@ -93,6 +93,8 @@ void GpuRenderer_ReadbackDepthBuffer(void);
 
 // Colour readback of the offscreen target into a top-down 0x00RRGGBB buffer
 // of size width x height (engine pixels). Flushes the pending batch first.
+// During a nonlinear room flash, replay the intact present including its
+// overlay so the capture includes the tone curve and any modal shade.
 // Returns FALSE when no backend is active or the backend cannot read colour,
 // so the caller can fall back to the software Log frame. Used by --screenshot
 // so a GPU run captures the 3D the player sees, not only the Log overlay.
@@ -323,7 +325,8 @@ S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot);
 // walk's sampling and Screen* publication; the backend uploads the walk's
 // source indices beside the live Log index, copies the scene colour rect
 // (alpha byte = destination palette index) and draws a quad whose shader
-// performs the table lookup per texel — chained sprites see the previous
+// performs the table lookup per texel. Over a room picture the table sets
+// only alpha and RGB mixes at target resolution. Chained sprites see the previous
 // result as their destination, as composing into Log would. factorx/factory
 // are 16.16; unlike DrawSprite the scaled walk is supported. The sprite
 // footprint in Log is punched to palette index 0 so the present shows the
