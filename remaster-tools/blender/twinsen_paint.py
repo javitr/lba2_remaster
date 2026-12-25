@@ -115,17 +115,21 @@ def elastic(p):
     return mix(rgb("C4482C"), rgb("DE6A3C"), clouds(p, 30, 51))
 
 
-def paint(p, part, opening, names):
+LOOK = dict(jersey=wool, trousers=cotton, belt=lambda p: leather(p, "6A4414", "A87A2C"),
+            shoe=lambda p: leather(p, "A93A22", "DD6442"), sole=lambda p: leather(p, "3A2117", "5A3626"),
+            head=skin, hand=skin, eye=eyes, hair=hair, lock=hair, tip=hair, band=elastic)
+FACE = ("head", "eye", "hair", "lock", "tip")          # where parts sink in, black would show as a line
+SHEET = dict(head=1.7, eye=2.2, hand=1.2, hair=1.2, lock=1.2, tip=1.2, sole=.5, belt=.9)    # share of the texture
+
+
+def paint(p, part, opening, names, look=LOOK, face=FACE, fair=()):
     """sRGB, 0 to 1, for texels at p of the numbered parts; opening is 1 where nothing is near."""
-    look = dict(jersey=wool, trousers=cotton, belt=lambda p: leather(p, "6A4414", "A87A2C"),
-                shoe=lambda p: leather(p, "A93A22", "DD6442"), sole=lambda p: leather(p, "3A2117", "5A3626"),
-                head=skin, hand=skin, eye=eyes, hair=hair, lock=hair, tip=hair, band=elastic)
     out = np.zeros(p.shape)
     for i, name in enumerate(names):
         at = part == i
         out[at] = look[name](p[at])
     # Creases are darker and a little warmer; the engine lights the rest.
     crease = step(opening, .05, .95)
-    face = np.isin(part, [names.index(n) for n in ("head", "eye", "hair", "lock", "tip")])  # where parts sink in, black would show as a line
-    crease = np.where(face, .7 + .3 * crease, crease)[..., None]
+    crease = np.where(np.isin(part, [names.index(n) for n in face]), .7 + .3 * crease, crease)
+    crease = np.where(np.isin(part, [names.index(n) for n in fair]), .94 + .06 * crease, crease)[..., None]
     return np.clip(out * (.42 + .58 * crease ** np.array([.85, 1, 1.05])), 0, 1)

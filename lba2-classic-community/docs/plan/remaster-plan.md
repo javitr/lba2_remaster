@@ -136,6 +136,7 @@ Built and proven with one lamp and one character before any mass production. New
   Round 4, same day: the hair no longer pinches, the waist bends as one and the dots on the trousers are gone. All six animations hold. It waits for the user to see him in a window.
 - [ ] **C1.5 · Zoé and doors** · L · needs C1.4
   Body 26 on 23 bones, and the two sprite actors (100, the bedroom door, and 101, the painting in the hall) as models. **Done when** dialogue and door movement match the original timing.
+  Zoé, 2026-12-25: a new model with her fair lock, green slippers and red one-piece stands, talks and walks in the engine, with the game's state unchanged. The two sprite actors remain.
 - [ ] **C1.6 · Lighting pass** · M · needs H4, C1.2 and C1.3
   Set lamp strengths for the bedroom, nursery, living room, library and stairs. **Done when** exits and items are as visible as in 1997 in side-by-side captures.
 - [ ] **C1.7 · Play it** · M · needs everything above and H5
@@ -146,6 +147,8 @@ Built and proven with one lamp and one character before any mass production. New
 ## Later scenarios
 
 Each reuses the previous kit and ends with the same playable check. Order follows the start of the game and the amount of reuse.
+
+From C2, the secret scene (room 1, behind the bedroom door) is done, 2026-12-25, brought forward at the user's request. `den.py` lays it out with the walls, furniture and bake that `house_parts.py` shares with the house. Its actors stay 1997.
 
 | Phase | Scenario | Contents | New work |
 |---|---|---|---|
@@ -190,4 +193,4 @@ The first version is archived in `remaster-work/remaster-plan-v1.md`. Its finish
 - Look at the result moving, at normal size, before calling art finished. A still from Blender is not proof.
 - Write the journal entry with task ID, evidence, open risks, rollback and next task. A checkbox means verified.
 
-**Next task:** C1.4 (Twinsen), a new model on the skeleton that H3 draws.
+**Next task:** the user's opinion on Twinsen and Zoé in a window (C1.4, C1.5), then H4 or the two sprite actors of C1.5.

@@ -1,4 +1,5 @@
-"""Draw the house's own textures: wallpapers, dado, lampshade metalwork, a book and a portrait.
+"""Draw the house's own textures: wallpapers, dado, lampshade metalwork, a book, a portrait,
+a poster and the marks on a carton.
 
   py look_textures.py OUT_DIR
 
@@ -229,6 +230,82 @@ def portrait():
     im.filter(ImageFilter.GaussianBlur(1.2)).save(out / "portrait.png")
 
 
+def poster():
+    """The Dino-Fly, saddled and in full stride, as someone fond of it would print it."""
+    k = 3
+    W, H = 600 * k, 800 * k
+    im = Image.new("RGB", (W, H), (238, 234, 222))
+    d = ImageDraw.Draw(im)
+
+    def curve(pts, n=14):
+        p, o = [pts[-1], *pts, pts[0], pts[1]], []
+        for i in range(1, len(p) - 2):
+            for t in (j / n for j in range(n)):
+                o.append(tuple(k * .5 * (2 * p[i][c] + (p[i + 1][c] - p[i - 1][c]) * t + (2 * p[i - 1][c] - 5 * p[i][c] + 4 * p[i + 1][c] - p[i + 2][c]) * t * t
+                                         + (3 * p[i][c] - p[i - 1][c] - 3 * p[i + 1][c] + p[i + 2][c]) * t ** 3) for c in (0, 1)))
+        return o
+    g = lambda pts, c: d.polygon(curve(pts), fill=c)
+    e = lambda x, y, rx, ry, c: d.ellipse(((x - rx) * k, (y - ry) * k, (x + rx) * k, (y + ry) * k), fill=c)
+    teal, deep, light, belly = (38, 128, 136), (20, 78, 92), (88, 178, 176), (190, 212, 190)
+    e(300, 330, 225, 225, (240, 196, 112)); e(300, 330, 200, 200, (246, 214, 142))
+    d.rectangle((0, 640 * k, W, H), fill=(206, 198, 214))
+    e(330, 668, 190, 22, (160, 150, 176))
+    g([(330, 300), (430, 210), (520, 190), (470, 262), (510, 300), (440, 322), (450, 372), (376, 362)], deep)             # far wing
+    g([(318, 560), (352, 540), (380, 596), (420, 630), (400, 652), (344, 640)], deep)                                    # far leg
+    g([(392, 430), (452, 486), (504, 560), (566, 610), (590, 648), (520, 624), (440, 580), (372, 520)], teal)             # tail
+    g([(178, 210), (222, 196), (246, 262), (300, 320), (380, 370), (424, 452), (394, 540), (318, 566), (246, 520), (212, 420), (196, 320)], teal)
+    g([(196, 300), (222, 330), (262, 430), (310, 530), (260, 520), (218, 430)], belly)
+    g([(90, 176), (118, 140), (170, 128), (226, 150), (240, 200), (206, 232), (150, 224), (104, 214)], teal)              # head
+    g([(92, 180), (130, 196), (190, 204), (206, 232), (150, 226), (104, 212)], belly)
+    d.line([(x * k, y * k) for x, y in ((98, 190), (136, 202), (184, 204))], fill=deep, width=4 * k)
+    e(168, 158, 19, 21, (250, 250, 244)); e(162, 160, 9, 11, (30, 26, 40)); e(108, 170, 5, 4, deep)
+    for x, y, r in ((238, 172, 15), (258, 222, 14), (276, 270, 13), (404, 452, 13), (452, 510, 12), (506, 574, 10)):     # crest
+        g([(x - r, y + r), (x + r * .4, y - r * 1.5), (x + r, y + r * .8)], light)
+    g([(238, 520), (290, 530), (296, 592), (250, 628), (196, 646), (176, 632), (230, 596)], teal)                         # near leg
+    for x in (180, 198, 216):
+        e(x, 640, 9, 6, belly)
+    g([(276, 372), (210, 380), (120, 440), (84, 520), (142, 492), (160, 540), (212, 480), (246, 510), (300, 440)], light)  # near wing
+    for a, b in (((276, 392), (96, 508)), ((284, 410), (164, 528)), ((294, 430), (240, 500))):
+        d.line([(a[0] * k, a[1] * k), (b[0] * k, b[1] * k)], fill=teal, width=4 * k)
+    g([(276, 296), (330, 306), (366, 356), (330, 384), (280, 352)], (150, 74, 40))                                        # saddle
+    g([(296, 300), (300, 226), (336, 206), (372, 232), (366, 330), (330, 340)], (86, 150, 204))                           # rider
+    g([(330, 326), (356, 330), (338, 398), (312, 404), (308, 390)], (60, 84, 140)); e(312, 402, 20, 10, (160, 58, 40))
+    g([(306, 238), (322, 246), (276, 286), (240, 292), (238, 280)], (76, 138, 192)); e(238, 286, 10, 9, (236, 192, 150))
+    e(334, 172, 32, 40, (236, 192, 150)); e(320, 168, 9, 12, (250, 250, 246)); e(317, 169, 4, 6, (30, 40, 90)); e(300, 182, 7, 7, (222, 170, 130))
+    g([(330, 134), (350, 100), (394, 96), (412, 128), (384, 124), (356, 144)], (96, 50, 26)); e(343, 137, 13, 6, (214, 92, 40))
+    d.line([(k * x, k * y) for x, y in ((240, 284), (200, 262), (150, 214))], fill=(120, 60, 36), width=4 * k)
+    d.rectangle((14 * k, 14 * k, W - 14 * k, H - 14 * k), outline=deep, width=5 * k)
+    im = im.resize((900, 1200), Image.LANCZOS)
+    random.seed(3)
+    px = im.load()
+    for _ in range(60000):                     # worn print
+        x, y, f = random.randrange(900), random.randrange(1200), random.uniform(.93, 1.05)
+        px[x, y] = tuple(min(255, int(c * f)) for c in px[x, y])
+    im.filter(ImageFilter.GaussianBlur(.8)).save(out / "poster.png")
+
+
+def carton():
+    """This way up, fragile, keep dry."""
+    k = 4
+    im = Image.new("RGB", (384 * k, 128 * k), (52, 36, 26))
+    d = ImageDraw.Draw(im)
+    ink, card = (52, 36, 26), (186, 138, 92)
+    for i in range(3):
+        d.rectangle(((8 + i * 126) * k, 8 * k, (124 + i * 126) * k, 120 * k), fill=card)
+    g = lambda pts: d.polygon([(x * k, y * k) for x, y in pts], fill=ink)
+    r = lambda *b: d.rectangle([v * k for v in b], fill=ink)
+    for x in (36, 76):                         # arrows
+        g([(x - 8, 54), (x + 10, 24), (x + 28, 54)]); r(x + 4, 52, x + 16, 92)
+    r(28, 98, 108, 106)
+    g([(166, 24), (218, 24), (212, 60), (198, 70), (198, 94), (214, 104), (170, 104), (186, 94), (186, 70), (172, 60)])
+    d.line([(196 * k, 24 * k), (188 * k, 40 * k), (198 * k, 48 * k), (190 * k, 60 * k)], fill=card, width=4 * k)
+    d.pieslice((276 * k, 24 * k, 360 * k, 104 * k), 180, 360, fill=ink)
+    for x in (290, 318, 346):
+        d.ellipse(((x - 14) * k, 56 * k, (x + 14) * k, 74 * k), fill=card)
+    r(315, 60, 321, 98); d.arc((315 * k, 88 * k, 337 * k, 108 * k), 0, 180, fill=ink, width=6 * k)
+    im.resize((768, 256), Image.LANCZOS).filter(ImageFilter.GaussianBlur(.7)).save(out / "carton.png")
+
+
 paper(0.25, "paper.png")
 paper(1.0, "paper_hand.png")
 dado(0.25, "dado.png")
@@ -236,3 +313,5 @@ filigree()
 stars()
 page()
 portrait()
+poster()
+carton()

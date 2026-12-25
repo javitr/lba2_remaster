@@ -1,9 +1,9 @@
-"""Twinsen from his shapes to a skinned, painted model.
+"""A character from its shapes to a skinned, painted model.
 
-  blender -b --factory-startup -P twinsen.py -- [--shapes FILE.npz] [--out DIR] [--size 2048]
+  blender -b --factory-startup -P figure.py -- twinsen|zoe [--shapes FILE.npz] [--out DIR] [--size 2048]
 
-Thins what assets/twinsen.py made, unwraps it, bakes where each texel is and how
-open it is, paints from that, and exports body_000.glb with one joint per group of
+Thins what assets/twinsen.py or zoe.py made, unwraps it, bakes where each texel is and how
+open it is, paints from that, and exports body_NNN.glb with one joint per group of
 the 1997 body. One metre is 512 world units, as in every export.
 """
 import argparse
@@ -16,12 +16,22 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 UNIT = 512.0
+BODY = dict(twinsen=0, zoe=26)
 ap = argparse.ArgumentParser()
-ap.add_argument("--shapes", type=Path, default=ROOT / "remaster-work/art/twinsen.npz")
-ap.add_argument("--skeleton", type=Path, default=ROOT / "remaster-work/reference/body_000.glb")
-ap.add_argument("--out", type=Path, default=ROOT / "remaster-work/art/twinsen")
+ap.add_argument("who", choices=BODY)
+ap.add_argument("--shapes", type=Path)
+ap.add_argument("--skeleton", type=Path)
+ap.add_argument("--out", type=Path)
 ap.add_argument("--size", type=int, default=2048)
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+number = f"{BODY[a.who]:03}"
+a.shapes = a.shapes or ROOT / f"remaster-work/art/{a.who}.npz"
+a.skeleton = a.skeleton or ROOT / f"remaster-work/reference/body_{number}.glb"
+a.out = a.out or ROOT / f"remaster-work/art/{a.who}"
+file = f"body_{number}.glb"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+look = __import__(a.who + "_paint")
 a.out.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -57,7 +67,7 @@ def tidy(me):
             break
         bmesh.ops.smooth_vert(bm, verts=list({w for v in bad for e in v.link_edges for w in e.verts}), factor=.5,
                               use_axis_x=True, use_axis_y=True, use_axis_z=True)
-    print("TWINSEN", me.name, "folds left", len(bad), "open edges", sum(len(e.link_faces) != 2 for e in bm.edges))
+    print("FIGURE", me.name, "folds left", len(bad), "open edges", sum(len(e.link_faces) != 2 for e in bm.edges))
     bm.to_mesh(me)
     bm.free()
 
@@ -125,7 +135,7 @@ for number, name in enumerate(names):
 select(*parts)
 bpy.ops.object.join()
 body = bpy.context.object
-body.name = body.data.name = "twinsen"
+body.name = body.data.name = a.who
 bpy.ops.object.shade_smooth()
 seams(body.data)
 bpy.ops.object.mode_set(mode="EDIT")
@@ -143,7 +153,7 @@ uv = np.empty(len(loops) * 2, "f")
 body.data.uv_layers.active.data.foreach_get("uv", uv)
 uv = uv.reshape(-1, 2)
 for i, name in enumerate(names):
-    uv[loops == i] *= dict(head=1.7, eye=2.2, hand=1.2, hair=1.2, lock=1.2, tip=1.2, sole=.5, belt=.9).get(name, 1)
+    uv[loops == i] *= look.SHEET.get(name, 1)
 body.data.uv_layers.active.data.foreach_set("uv", uv.ravel())
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.uv.select_all(action="SELECT")
@@ -199,9 +209,8 @@ stack[np.stack([np.roll(number, (y, x), (0, 1)) for y in range(-2, 3) for x in r
 opening = np.where(number >= 0, np.nanmedian(np.where(number >= 0, stack, 0), 0), 1)
 
 # ---------------------------------------------------------------- paint
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from twinsen_paint import paint  # noqa: E402
-rgb = paint(place, number, opening, names)
+rgb = paint(place, number, opening, names, look.LOOK, look.FACE, getattr(look, "FAIR", ()))
 
 
 def fill(c, w):
@@ -215,9 +224,9 @@ def fill(c, w):
 
 
 rgb = fill(rgb, (number >= 0)[..., None].astype(float))
-sheet = bpy.data.images.new("twinsen", a.size, a.size)
+sheet = bpy.data.images.new(a.who, a.size, a.size)
 sheet.pixels.foreach_set(np.dstack([rgb, np.ones(rgb.shape[:2])]).astype("f").ravel())
-sheet.filepath_raw, sheet.file_format = str(a.out / "twinsen.png"), "PNG"
+sheet.filepath_raw, sheet.file_format = str(a.out / f"{a.who}.png"), "PNG"
 sheet.save()
 
 tree.nodes.clear()
@@ -227,7 +236,7 @@ target.image = sheet
 skin.inputs["Roughness"].default_value = .8
 tree.links.new(target.outputs[0], skin.inputs["Base Color"])
 tree.links.new(skin.outputs[0], output.inputs[0])
-mat.name = "twinsen"
+mat.name = a.who
 
 # ---------------------------------------------------------------- skin and export
 select(body)
@@ -236,7 +245,7 @@ bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=F
 body.parent = rig
 body.modifiers.new("skin", "ARMATURE").object = rig
 select(body, rig)
-bpy.ops.wm.save_as_mainfile(filepath=str(a.out / "twinsen.blend"))
-bpy.ops.export_scene.gltf(filepath=str(a.out / "body_000.glb"), use_selection=True, export_format="GLB", export_yup=True,
+bpy.ops.wm.save_as_mainfile(filepath=str(a.out / f"{a.who}.blend"))
+bpy.ops.export_scene.gltf(filepath=str(a.out / file), use_selection=True, export_format="GLB", export_yup=True,
                           export_animations=False, export_rest_position_armature=True, export_all_influences=False)
-print("TWINSEN", len(body.data.polygons), "triangles", len(body.data.vertices), "vertices")
+print("FIGURE", len(body.data.polygons), "triangles", len(body.data.vertices), "vertices")

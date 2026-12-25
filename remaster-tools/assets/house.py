@@ -1,11 +1,14 @@
-"""Inventory of the house blocks, a contact sheet and the whole room as drawn in 1997."""
+"""Inventory of a room's blocks, a contact sheet and the whole room as drawn in 1997.
+
+  py house.py OUT [ROOM]
+"""
 import collections, sys
 import numpy as np
 from PIL import Image, ImageDraw
 import lba2data as L
 
 out = sys.argv[1]
-room = L.Room(0)
+room = L.Room(int(sys.argv[2]) if len(sys.argv) > 2 else 0)
 
 def instances(room):
     """Group cells into placed blocks: {(block, x0, y0, z0): cells present}."""
@@ -55,4 +58,4 @@ for i, b in enumerate(order):
         im.thumbnail((cw - 8, ch - 26)); sheet.paste(im, (x + 4, y + 16))
     d.text((x + 4, y + 2), f"#{b} {'x'.join(map(str, room.blocks[b-1][:3]))} n={len(by[b])}", fill=(255, 255, 0))
 sheet.save(out + "/blocks.png")
-Image.fromarray(L.palette()[room.draw((22, 0, 22), 1900, 1300)]).save(out + "/whole.png")
+Image.fromarray(L.palette()[room.draw(((xx.min() + xx.max()) // 2, 0, (zz.min() + zz.max()) // 2), 1900, 1300)]).save(out + "/whole.png")

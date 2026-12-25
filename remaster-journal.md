@@ -289,3 +289,17 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Evidence. `remaster-work/runs/20261225-h5-dialogue` (`dial2.py`, `cmp.py`, `other.py`). Rollback: revert the commit.
 
 **Next TODO.** The user's opinion on Twinsen in a window. Astra's second part of H5 at 22:20, to be reconciled with this change, then H4 or C1.5.
+
+## 2026-12-25 · C1.5 session, Zoé and the room behind the door
+
+- Started, at the user's request, while C1.4 waits for their opinion. Scope: (1) Zoé, body 26 on its 23 groups, made as Twinsen was; (2) the room behind the bedroom door, cube 1 ("secret scene": target, statue, workbench), modelled whole and baked as the house was. It belonged to phase C2 and is brought forward. The two sprite actors (door, painting) stay for later. By Claude; the art is not given to Astra, as it derives from the game.
+- **Both models done; C1.5 stays open** for the bedroom door and the painting, and for the user's opinion.
+- Zoé. `zoe.py` (shapes) and `zoe_paint.py` (colours) after the 1997 mesh and two of the game's own drawings: 28,664 triangles, 2048 texture. What she shares with Twinsen moved to `assets/figure.py`, and `blender/twinsen.py` became `blender/figure.py twinsen|zoe`. Twinsen rebuilt with them is byte for byte the installed file.
+- Room 1. `den.py`, with `gnome.py` and two new drawings in `look_textures.py` (poster, carton marks). Walls, furniture and bake moved from `house.py` to `house_parts.py`: the house's 935 objects and its depth are identical. The curved wall ends first bulged over the doorway and now follow 1997.
+- Engine: no change. It already loads any body or room by number.
+- Checks. Zoé in the introduction's dialogue and walking, at 1x and 4x: state differences 0 against 1997. Ten of her thirteen clips looked at in Blender from the front; the other three (214, 216 and 217) have 25 groups and were not. Room 1 with the hero in 16 places at 1x and 4x, plus 1997, and software: state differences 0, and he passes behind the same things. At 1144x480 only the camera differs, as the picture is wider. Out through the door to the bedroom, and in from it with the key from the cabinet: state differences 0.
+- Installed in `remaster-work/packs-twinsen`, so `Probar-Twinsen.cmd` shows both. The room's own actors (ball, jug, and what stands on the table) are still 1997's.
+- Not run: host tests and `review.py`, as no engine file changed. Not tried in a visible window, nor with SDL3 GPU.
+- Evidence. `remaster-work/runs/20261225-c15` (`zoe_close.png`, `habitacion.png`, `room_game.py`, `doorwalk.py`, `enter.py`). Rollback: delete `body_026.hdp` and `room_001.hdp` from the pack folder; revert the commit for the tools.
+
+**Next TODO.** The user's opinion on Twinsen, Zoé and room 1 in a window. Astra's second part of H5 at 22:20. Then H4 or the door and painting of C1.5.
