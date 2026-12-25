@@ -27,6 +27,7 @@ def options():
     ap.add_argument("--scale", type=int, default=4)
     ap.add_argument("--crop", type=int, nargs=4)
     ap.add_argument("--save")
+    ap.add_argument("--sprite", type=int, help="a sprite actor of the room alone, in the room's light")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     a.out = a.out.resolve()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -387,8 +388,9 @@ def fill(colour, strength):
 
 
 # -------------------------------------------------------------------- bake
-def bake(a, window, steps=(), proxy=()):
-    """The lit picture, then the x + z of every pixel. steps stand only in the first, proxy only in the second."""
+def bake(a, window, steps=(), proxy=(), at=(0, 0, 0)):
+    """The lit picture, then the x + z of every pixel. steps stand only in the first, proxy only in the second.
+    at: where a sprite's actor stands, in world units."""
     x0, y0, x1, y1 = a.crop or window
     W, H = x1 - x0, y1 - y0
     cam = gc.make_camera((0, 0, 0), W, H)
@@ -445,6 +447,6 @@ def bake(a, window, steps=(), proxy=()):
     px = px.reshape(im.size[1], im.size[0], 4)[::-1]
     xz = (px[..., 0] - px[..., 1]) * 512
     xz[np.abs(px[..., :3]).max(2) == 0] = np.nan           # nothing there
-    np.savez_compressed(a.out / "depth.npz", xz=xz.astype(np.float32), window=np.array(window), scale=a.scale)
+    np.savez_compressed(a.out / "depth.npz", xz=xz.astype(np.float32), window=np.array(window), scale=a.scale, at=np.array(at))
     exr.unlink()
     print("BAKED", xz.shape, "covered", float(np.isfinite(xz).mean()), "x+z", np.nanmin(xz), np.nanmax(xz))

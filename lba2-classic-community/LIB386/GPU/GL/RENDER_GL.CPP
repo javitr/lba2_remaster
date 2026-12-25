@@ -2418,12 +2418,13 @@ static const char *s_pictureFragSrc =
     "uniform sampler2D uIndex;\n"
     "uniform sampler2D uDepth;\n"
     "uniform vec4 uTint;\n"
+    "uniform float uMoved;\n"
     "void main() {\n"
     "    vec4 d = texture2D(uDepth, vTexCoord);\n"
     "    float xz = d.r * 255.0 + d.a * 65280.0;\n"
     "    if (xz < 0.5) discard;\n"
     /* aZ is 65535 - xz (IsoDepth_ZO), through the CLUT program's mapping. */
-    "    FRAG_DEPTH = xz / 65535.0;\n"
+    "    FRAG_DEPTH = clamp(xz + uMoved, 0.0, 65535.0) / 65535.0;\n"
     /* Alpha is the pixel's palette index, as every draw into the target records it. */
     "    gl_FragColor = vec4(texture2D(uColour, vTexCoord).rgb * uTint.rgb, texture2D(uIndex, vTexCoord).r);\n"
     "}\n";
@@ -2588,8 +2589,8 @@ static S32 GL_PictureProgram(void) {
     return s_pictureProgram != 0;
 }
 
-static S32 GL_DrawPicture(const GpuPicture *picture, float x, float y, float w, float h, const float tint[3],
-                          const GpuDrawParams *params) {
+static S32 GL_DrawPicture(const GpuPicture *picture, float x, float y, float w, float h, float xz,
+                          const float tint[3], const GpuDrawParams *params) {
     if (s_fbo == 0 || !Window_GLMakeCurrent() || !GL_PictureProgram()) {
         return FALSE;
     }
@@ -2604,6 +2605,7 @@ static S32 GL_DrawPicture(const GpuPicture *picture, float x, float y, float w, 
     glUseProgram(s_pictureProgram);
     glUniform2f(glGetUniformLocation(s_pictureProgram, "uScreenScale"), params->screenScale[0], params->screenScale[1]);
     glUniform4f(glGetUniformLocation(s_pictureProgram, "uRect"), x, y, w, h);
+    glUniform1f(glGetUniformLocation(s_pictureProgram, "uMoved"), xz);
     glUniform4f(glGetUniformLocation(s_pictureProgram, "uTint"), tint[0], tint[1], tint[2], 1.0f);
     glUniform1i(glGetUniformLocation(s_pictureProgram, "uColour"), 0);
     glUniform1i(glGetUniformLocation(s_pictureProgram, "uIndex"), 1);
@@ -2623,10 +2625,11 @@ static S32 GL_DrawPicture(const GpuPicture *picture, float x, float y, float w, 
     glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_GEQUAL);
-    glDepthMask(GL_TRUE);
+    glDepthMask(params->depthWrite ? GL_TRUE : GL_FALSE);
     GL_ScissorTo(params);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
+    glDepthMask(GL_TRUE);
     glDisable(GL_DEPTH_TEST);
     glDisableVertexAttribArray(aCorner);
     glBindBuffer(GL_ARRAY_BUFFER, 0);

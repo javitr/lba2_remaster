@@ -449,6 +449,102 @@ box("bristles", 5.42, 14.58, 18.44, 5.62, 14.82, 18.66, "cream", .02)
 
 bpy.context.view_layer.update()
 
+
+# ----------------------------------------------------------- sprite actors
+# Each returns where its actor stands at rest, in world units, and its window.
+def door_leaf():
+    """The bedroom's door, shut. It slides towards +z into the wall; the jambs and lintel cover its rim."""
+    x, z0, z1, y0, y1 = 4.86, 5.9, 8.1, 8.02, 14.04
+    box("leaf", x - .14, y0, z0, x, y1, z1, "door", .015, 2)
+    face = lambda n, za, ya, zb, yb, t, m="wood": box(n, x - .02, ya, za, x + t, yb, zb, m, .018)
+    a0, a1, foot, spring, rise = 6.14, 7.74, 8.62, 12.35, .85        # the arched panel
+    face("rail", z0, y0, z1, foot - .22, .05, "door")
+    face("stile", z0, foot - .24, a0 - .02, y1, .05, "door")
+    face("stile", a1 + .02, foot - .24, z1, y1, .05, "door")
+    mid, half = (a0 + a1) / 2, (a1 - a0) / 2
+    arch = lambda r, k: (mid + (half + r) * math.cos(k), spring + (rise + r * 2) * math.sin(k))
+    n = 28
+    for i in range(n):                                              # the head above it, cut to the arch
+        (p, q), (u, v) = arch(.02, math.pi * i / n), arch(.02, math.pi * (i + 1) / n)
+        ring = lambda d: [(d, q, p), (d, y1, p), (d, y1, u), (d, v, u)]
+        solid("spandrel", ring(x - .02), ring(x + .05), "door", 1, bevel=0, carve=False)
+    path = [(a0, foot), (a0, spring)] + [arch(0, math.pi - math.pi * i / n) for i in range(1, n)] + [(a1, spring), (a1, foot)]
+    spots = [path[0], *((a0, foot + (spring - foot) * i / 8) for i in range(1, 8)), *path[1:-1], *((a1, spring - (spring - foot) * i / 8) for i in range(1, 8)), path[-1]]
+    spots += [(a1 - (a1 - a0) * i / 8, foot) for i in range(1, 8)]   # and back along the sill
+    m = len(spots)
+
+    def round_bar(r, out, lift):                                    # one round bar all along, mitred where it turns
+        def at(u, v):
+            i = round(u * m) % m
+            (p0, q0), (p1, q1), (p2, q2) = spots[i - 1], spots[i], spots[(i + 1) % m]
+            na, nb = [((d - b) / 2 / (math.hypot(c - a, (d - b) / 2) or 1), -(c - a) / (math.hypot(c - a, (d - b) / 2) or 1)) for a, b, c, d in ((p0, q0, p1, q1), (p1, q1, p2, q2))]
+            nx, ny = na[0] + nb[0], na[1] + nb[1]
+            k = 2 / max(.5, nx * nx + ny * ny)
+            off = (out + r * math.cos(v * tau)) * k
+            return x + .05 + lift + r * math.sin(v * tau), q1 + ny * off * 2, p1 + nx * off
+        sheet("bead", at, m, 20, "wood", 14, .12, 0)
+    round_bar(.05, 0, .02)
+    round_bar(.028, .07, .005)
+    round_bar(.028, -.07, .005)
+    inner = .19
+    for k in range(4):                                              # boards inside, with their joints
+        za = a0 + inner + (a1 - a0 - 2 * inner) * k / 4
+        zb = a0 + inner + (a1 - a0 - 2 * inner) * (k + 1) / 4
+        top = spring + (rise - .3) * math.sqrt(max(0, 1 - (((za + zb) / 2 - mid) / (half - .1)) ** 2))
+        box("board", x - .02, foot + .3, za + .008, x + .035, top, zb - .008, "door", .02, 2)
+    c = 6.02                                                        # plate, knob and keyhole: they follow the leaf into the wall
+    box("plate", x + .05, 10.45, c - .055, x + .07, 11.35, c + .055, "brass", .02, 2, carve=False)
+    rod("spindle", (x + .06, 11.05, c), (x + .1, 11.05, c), .022, "brass")
+    lathe("knob", (x + .11, c), smooth_profile([(0, 10.94), (.036, 10.965), (.052, 11.05), (.036, 11.135), (0, 11.16)], 6), "brass", 32)
+    box("keyhole", x + .068, 10.6, c - .014, x + .074, 10.78, c + .014, "iron", 0, 2, carve=False)
+    return (2544, 2144, 3150), (-88, -90, 40, 38)
+
+
+HANG = (24.5, 26.12, 6.42, 9.92)                                    # the painting on the hall's wall
+
+
+def picture_sheet(x0, y0, x1, y1, z, mat):
+    bm = bmesh.new()
+    f = bm.faces.new([bm.verts.new(P(x, y, z)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))])
+    uv = bm.loops.layers.uv.verify()
+    for l, c in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        l[uv].uv = c
+    add("picture", bm, mat)
+
+
+def rim(inset, wide, z0, z1, mat, bevel):
+    """Four sides of a frame, inset and wide in bricks."""
+    x0, x1, y0, y1 = HANG
+    x0, x1, y0, y1 = x0 + inset, x1 - inset, y0 + inset * 2, y1 - inset * 2
+    for i, r in enumerate(((x0, y0, x1, y0 + wide * 2), (x0, y1 - wide * 2, x1, y1), (x0, y0, x0 + wide, y1), (x1 - wide, y0, x1, y1))):
+        box("rim", r[0], r[1], z0, r[2], r[3], z1, mat, bevel, 0 if i < 2 else 2)
+
+
+def painting_front():
+    x0, x1, y0, y1 = HANG
+    rim(0, .13, 13.0, 13.12, "gold", .04)
+    rim(.11, .13, 13.0, 13.09, "gold", .03)
+    rim(.22, .07, 13.0, 13.13, "gold", .03)
+    rim(.28, .05, 13.0, 13.07, "gold", .02)
+    picture_sheet(x0 + .3, y0 + .6, x1 - .3, y1 - .6, 13.04, "visitor")
+    return (12864, 1600, 6656), (264, 292, 328, 420)
+
+
+def painting_back():
+    x0, x1, y0, y1 = HANG
+    rim(0, .11, 13.0, 13.11, "gold", .02)
+    box("backing", x0 + .08, y0 + .16, 13.0, x1 - .08, y1 - .16, 13.06, "wood", .01, 2)
+    lift = lambda u, v: .012 * math.sin(u * 5 + v * 3) + .02 * abs(2 * v - 1) ** 6
+    e0, e1, f0, f1 = x0 + .1, x1 - .1, y0 + .22, y1 - .22
+    sheet("letter", lambda u, v: (e0 + (e1 - e0) * u, f0 + (f1 - f0) * v, 13.085 + lift(u, v)), 24, 24, "letter", 1, 1, 0)
+    for cx, cy, turn in ((e0 + .05, f1 - .1, 1), (e1 - .05, f1 - .1, -1), (e0 + .05, f0 + .1, -1), (e1 - .05, f0 + .1, 1)):   # tape across the corners
+        s, t, w = .14, .14 * turn, .045
+        ring = lambda z: [(cx - s - w * turn * .7, cy - 2 * t + 2 * w * .7, z), (cx + s - w * turn * .7, cy + 2 * t + 2 * w * .7, z),
+                          (cx + s + w * turn * .7, cy + 2 * t - 2 * w * .7, z), (cx - s + w * turn * .7, cy - 2 * t - 2 * w * .7, z)]
+        solid("tape", ring(13.12), ring(13.128), "tape", 0, bevel=0, carve=False)
+    return (12864, 1600, 6656), (264, 292, 328, 420)
+
+
 # ------------------------------------------------------------------- light
 key = light("SUN", "key", (13, 30, 17), "FFE9D2", 1.3, angle=math.radians(20))
 aim(key, (8, 9, 4))
@@ -458,4 +554,12 @@ moon = light("AREA", "window_light", (8.15, 13.2, 1.6), "8FC2E0", 14, size=2, si
 aim(moon, (8.6, 8, 5))
 moon.visible_camera = False
 fill("8AA2BC", .32)
-bake(a, WINDOW, STEPS, PROXY)
+if a.sprite is None:
+    bake(a, WINDOW, STEPS, PROXY)
+else:
+    # The actors the 1997 game draws as sprites: one alone in the picture, the rest only lights and shades it.
+    room = set(scene.objects)
+    at, window = {100: door_leaf, 101: painting_front, 102: painting_back}[a.sprite]()
+    for o in room:
+        o.visible_camera = False
+    bake(a, window, at=at)

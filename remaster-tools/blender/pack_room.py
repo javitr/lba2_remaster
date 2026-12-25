@@ -1,9 +1,11 @@
 """Turn a baked room into the engine's file for it.
 
   py pack_room.py --cube 0 [--baked DIR] [--out DIR]
+  py pack_room.py --sprite 100 ...
 
-Takes colour.png and depth.npz of house.py and writes room_nnn.hdp, whose layout
-is in SOURCES/HDPACK.H of the engine. The file holds game-derived positions and
+Takes colour.png and depth.npz of house.py and writes room_nnn.hdp, or
+sprite_nnn.hdp for what it baked with --sprite. Their layout is in
+SOURCES/HDPACK.H of the engine. The file holds game-derived positions and
 stays in remaster-work.
 """
 import argparse
@@ -20,6 +22,8 @@ Image.MAX_IMAGE_PIXELS = None
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "remaster-tools" / "assets"))
 import lba2data as L
+
+SPRITE_DEPTH = 16384                    # HDPACK_SPRITE_DEPTH
 
 
 def checksum(data):
@@ -42,14 +46,42 @@ def spans(size, scale):
     return out
 
 
+def write(path, grid, body, count):
+    light = L.palette()[1:].reshape(-1, 3).astype(float).sum(0)
+    body = struct.pack("<I3fI", grid, *light, count) + body
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"LBHD" + struct.pack("<2I", 2, checksum(body)) + body)
+    print(path, count, "pictures", path.stat().st_size, "bytes, grid", hex(grid))
+
+
+def sprite(a, data, baked):
+    """One picture, placed and as deep as seen from where the actor stands."""
+    xz, (x0, y0, x1, y1), (x, y, z), s = data["xz"], data["window"].tolist(), data["at"].tolist(), int(data["scale"])
+    rgba = np.asarray(Image.open(baked / "colour.png").convert("RGBA"))
+    solid = np.isfinite(xz) & (rgba[..., 3] > 127)
+    assert solid.any() and not (solid[0].any() or solid[-1].any() or solid[:, 0].any() or solid[:, -1].any()), "the window cuts it"
+    # No soft edge: the picture is not blended. The rest takes the nearest colour, for the filter.
+    near = ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True)
+    colour = rgba[tuple(near)].copy()
+    colour[..., 3] = 255
+    depth = np.where(solid, np.clip(np.round(np.nan_to_num(xz) - x - z + SPRITE_DEPTH), 1, 65535), 0).astype("<u2")
+    # As the engine rounds the actor's point; a room's corner is drawn a pixel right of where a point there projects.
+    left, top = x0 + 1 - ((x - z) * 3 >> 6), y0 - ((x + z) * 6 - y * 15 >> 8)
+    body = struct.pack("<2i4I", left, top, x1 - x0, y1 - y0, xz.shape[1], xz.shape[0]) + colour.tobytes() + depth.tobytes()
+    write(a.out / f"sprite_{a.sprite:03}.hdp", 0, body, 1)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cube", type=int, default=0)
+    ap.add_argument("--sprite", type=int)
     ap.add_argument("--baked", type=Path)
     ap.add_argument("--out", default=ROOT / "remaster-work/packs", type=Path)
     a = ap.parse_args()
-    baked = a.baked or ROOT / f"remaster-work/art/room_{a.cube:03}"
+    baked = a.baked or ROOT / "remaster-work/art" / (f"room_{a.cube:03}" if a.sprite is None else f"sprite_{a.sprite:03}")
     data = np.load(baked / "depth.npz")
+    if a.sprite is not None:
+        return sprite(a, data, baked)
     xz, (x0, y0, x1, y1), s = data["xz"], data["window"].tolist(), int(data["scale"])
     rgba = np.asarray(Image.open(baked / "colour.png").convert("RGBA")).astype(np.float32)
     assert rgba.shape[:2] == xz.shape == ((y1 - y0) * s, (x1 - x0) * s), "colour and depth are not of one bake"
@@ -71,12 +103,7 @@ def main():
                 body += struct.pack("<2i4I", x0 + left, y0 + top, w, h, w * s, h * s) + c.tobytes() + d.tobytes()
                 count += 1
     grid = L.Room(a.cube).cells
-    light = L.palette()[1:].reshape(-1, 3).astype(float).sum(0)
-    body = struct.pack("<I3fI", checksum(grid.tobytes()), *light, count) + body
-    a.out.mkdir(parents=True, exist_ok=True)
-    path = a.out / f"room_{a.cube:03}.hdp"
-    path.write_bytes(b"LBHD" + struct.pack("<2I", 2, checksum(body)) + body)
-    print(path, count, "pictures", path.stat().st_size, "bytes, grid", hex(checksum(grid.tobytes())))
+    write(a.out / f"room_{a.cube:03}.hdp", checksum(grid.tobytes()), body, count)
 
 
 main()

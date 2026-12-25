@@ -258,11 +258,11 @@ typedef struct GpuRendererBackend {
     (void *dst, U32 width, U32 height, S32 linear, S32 opaqueX0, S32 opaqueY0,
      S32 opaqueX1, S32 opaqueY1, S32 barsTop, S32 barsBottom);
 
-    // A picture of the room (GpuRenderer_DrawPicture): its own depth, tested
-    // (GEQUAL) and written, clipped to params' window. The textures are made on
+    // A picture of the room (GpuRenderer_DrawPicture): its own depth, plus xz, tested
+    // (GEQUAL) and written if params say so, clipped to params' window. The textures are made on
     // the first draw and again when a version changes; PictureForget drops them.
     // FALSE when it cannot be drawn. NULL in a backend without pictures.
-    S32 (*DrawPicture)(const struct GpuPicture *picture, float x, float y, float w, float h,
+    S32 (*DrawPicture)(const struct GpuPicture *picture, float x, float y, float w, float h, float xz,
                        const float tint[3], const GpuDrawParams *params);
     void (*PictureForget)(const struct GpuPicture *picture);
 

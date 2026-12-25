@@ -530,6 +530,17 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   keeps the pixels nearest there. Like any body it does not write the scene's
   depth. The static bodies of darts and extras (`BodyDisplay`) stay 1997.
 
+  *The sprite actors.* [`HDSPRITE.CPP`](../SOURCES/HDSPRITE.CPP). A door or a
+  painting that 1997 drew as a sprite comes from `sprite_NNN.hdp`, by the
+  sprite's number, when the room is drawn from its pack. It is one picture in
+  the room's own layout ([`HDPACK.H`](../SOURCES/HDPACK.H)), placed and as deep
+  as seen from its actor's point, so it moves with the actor and changes with
+  the actor's sprite. The room's depth hides a door that slides into its wall,
+  in place of the 1997 clip rectangle. `GpuRenderer_DrawPicture` tests it
+  against that depth and does not write it: the room is drawn once, and the
+  shut door's depth would stay to hide whoever walks through. No pack, or a
+  damaged one, leaves the 1997 sprite.
+
 - **`GpuScene` and HUD text.** With the flag on and a backend live, the
   `AffScene` incrust loop's text sites (`INCRUST_NUM`, `INCRUST_TEXT`'s
   shadow + colour, `INCRUST_SYS_TEXT`, `INCRUST_CMPT` in

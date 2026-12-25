@@ -1373,7 +1373,8 @@ static void PictureParams(GpuDrawParams *params, S32 depthWrite) {
     params->clipY1 = ClipYMax;
 }
 
-S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, const float light[3]) {
+S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, S32 room, S32 xz,
+                            const float light[3]) {
     GpuDrawParams params;
     float tint[3];
     if (!GpuRenderer_HasPictures()) {
@@ -1382,12 +1383,14 @@ S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 
     PictureTint(light, tint);
     /* After what was batched before it. */
     GpuRenderer_FlushBatch();
-    PictureParams(&params, 1);
+    PictureParams(&params, room ? 1 : 0);
     s_drawnSincePresent = TRUE;
-    if (!s_backend->DrawPicture(picture, (float)x, (float)y, (float)w, (float)h, tint, &params)) {
+    if (!s_backend->DrawPicture(picture, (float)x, (float)y, (float)w, (float)h, (float)xz, tint, &params)) {
         return FALSE;
     }
-    s_fboHasRoom = 1; /* as a brick does: bodies may join it */
+    if (room) {
+        s_fboHasRoom = 1; /* as a brick does: bodies may join it */
+    }
     return TRUE;
 }
 
@@ -3624,12 +3627,15 @@ S32 GpuRenderer_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertice
     (void)light;
     return FALSE;
 }
-S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, const float light[3]) {
+S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, S32 room, S32 xz,
+                            const float light[3]) {
     (void)picture;
     (void)x;
     (void)y;
     (void)w;
     (void)h;
+    (void)room;
+    (void)xz;
     (void)light;
     return FALSE;
 }

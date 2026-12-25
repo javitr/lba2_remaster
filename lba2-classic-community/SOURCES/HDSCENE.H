@@ -19,7 +19,8 @@
  *     front of it pasted back over it (DrawOverBrick), which would put 1997
  *     pixels over the new room.
  *
- *   - A body with a pack is drawn from it (HDBODY.H).
+ *   - A body with a pack is drawn from it (HDBODY.H), and a sprite actor
+ *     (HDSPRITE.H).
  *
  * The room is still the grid's: collisions, sounds, scripts and the software
  * plate never see any of this. Off, nothing here runs. A labyrinth's hidden

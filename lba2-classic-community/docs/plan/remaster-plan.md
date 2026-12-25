@@ -134,9 +134,10 @@ Built and proven with one lamp and one character before any mass production. New
   Round 2, same day: the face follows the user's pictures, without eyebrows and with heavy eyelids. It waits for the user's opinion.
   Round 3, same day: the user approved the face, and the eyes look ahead.
   Round 4, same day: the hair no longer pinches, the waist bends as one and the dots on the trousers are gone. All six animations hold. It waits for the user to see him in a window.
-- [ ] **C1.5 · Zoé and doors** · L · needs C1.4
+- [x] **C1.5 · Zoé and doors** · L · needs C1.4
   Body 26 on 23 bones, and the two sprite actors (100, the bedroom door, and 101, the painting in the hall) as models. **Done when** dialogue and door movement match the original timing.
-  Zoé, 2026-12-25: a new model with her fair lock, green slippers and red one-piece stands, talks and walks in the engine, with the game's state unchanged. The two sprite actors remain.
+  Zoé, 2026-12-25: a new model with her fair lock, green slippers and red one-piece stands, talks and walks in the engine, with the game's state unchanged.
+  Door and painting, same day: both are modelled and lit in the house, the painting with its two faces (101 and 102). The door slides and the painting turns with the 1997 timing, state unchanged.
 - [ ] **C1.6 · Lighting pass** · M · needs H4, C1.2 and C1.3
   Set lamp strengths for the bedroom, nursery, living room, library and stairs. **Done when** exits and items are as visible as in 1997 in side-by-side captures.
 - [ ] **C1.7 · Play it** · M · needs everything above and H5

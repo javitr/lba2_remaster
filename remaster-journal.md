@@ -322,3 +322,14 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Evidence. `remaster-work/runs/20261225-found` (`before.png`, `after.png`, `found.py`), `remaster-work/runs/20261225-203739-review`. Rollback: revert the commit and rebuild.
 
 **Next TODO.** Astra's second part of H5 changes `INVENT.CPP` and `MESSAGE.CPP` too: reconcile it with this. Then the door and painting of C1.5.
+
+## 2026-12-25 · C1.5, the bedroom door and the hall painting
+
+- Started. Scope: sprite actors 100 and 101 drawn in HD over the HD room, moving with the 1997 timing. Engine part, art and checks. By Claude.
+- **Done.** Engine: `HDSPRITE.CPP` draws a sprite actor from `sprite_NNN.hdp` in a room that comes from its pack. The picture stands and is as deep as seen from the actor's point, so it follows the actor, and `GpuRenderer_DrawPicture` can now shift a picture's depth and leave the room's alone. A first version wrote it, and the shut door's depth then hid the open door and Twinsen in the passage.
+- Art: the door's leaf (arched moulding, boards, brass knob) and the painting are in `house.py`, baked alone in the house's light with `--sprite 100|101|102`. The painting has two faces: the blue head, and the letter taped behind it that shows when Twinsen turns it. `look_textures.py` draws both; the writing is not readable, as in 1997. `pack_room.py --sprite` packs them; it still packs room 0 byte for byte.
+- Checks. The key from the cabinet, the door opening and Twinsen going through, in 16 captures at 4x; the painting turned with the action key; the introduction's dialogue. State equal to software in all, at 1x, 4x and 1144x480 (there only the render width differs). Switching HD off and on in play returns the same picture; its 20 extra ticks move the hero one animation frame. With HD off, pixel-identical to an earlier build. Damaged packs are refused with a warning and leave the 1997 sprites. `review.py --replay --self-test`: 45 of 45. Host tests: 140 of 142, the two known failures.
+- Not tested: a visible window, SDL3 GPU (it has no pictures), clang-format, the door closing behind the hero.
+- Evidence. `remaster-work/runs/20261225-door` (`zoom.png`, `painting.png`, `open.py`, `flip.py`, `more.py`), `remaster-work/runs/20261225-213314-review`. Installed in `packs-twinsen`. Rollback: delete `sprite_10?.hdp` there for the 1997 sprites; revert the commit and rebuild for the engine.
+
+**Next TODO.** Astra's second part of H5 at 22:20: reconcile it with the restore fix and with this. The user's opinion on Twinsen in a window (C1.4). Then H4.

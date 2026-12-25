@@ -235,11 +235,14 @@ typedef struct GpuPicture {
     U32 indexVersion;
 } GpuPicture;
 S32 GpuRenderer_HasPictures(void);
-// Its place on the screen in engine pixels. light is the red, green and blue
-// sums, entries 1 to 255, of the palette the picture was lit for: a fade moves
-// the palette, and the picture dims with it. FALSE when the backend cannot draw
-// it.
-S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, const float light[3]);
+// Its place on the screen in engine pixels. room: a part of the room, whose
+// depth stays for what is drawn later; FALSE for what moves in it, only tested
+// against that, or its depth would outlast it. xz is added to every texel's
+// x + z. light is the red, green and blue sums, entries 1 to 255, of the palette
+// the picture was lit for: a fade moves the palette, and the picture dims with
+// it. FALSE when the backend cannot draw it.
+S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, S32 room, S32 xz,
+                            const float light[3]);
 void GpuRenderer_ForgetPicture(const GpuPicture *picture);
 
 // A body in a room, posed by the caller: triangles, counterclockwise on the

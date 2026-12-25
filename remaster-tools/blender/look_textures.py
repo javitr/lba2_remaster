@@ -1,5 +1,5 @@
-"""Draw the house's own textures: wallpapers, dado, lampshade metalwork, a book, a portrait,
-a poster and the marks on a carton.
+"""Draw the house's own textures: wallpapers, dado, lampshade metalwork, a book, two portraits,
+a letter, a poster and the marks on a carton.
 
   py look_textures.py OUT_DIR
 
@@ -10,6 +10,7 @@ import random
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 out = Path(sys.argv[1])
@@ -230,6 +231,95 @@ def portrait():
     im.filter(ImageFilter.GaussianBlur(1.2)).save(out / "portrait.png")
 
 
+def visitor():
+    """The hall's painting: a bald blue head, large above and pointed below, on white."""
+    W, H = 900, 1150
+    y, x = np.mgrid[0:H, 0:W].astype(float)
+    img = np.empty((H, W, 3))
+    img[:] = (226, 226, 214)
+    img -= 26 * np.hypot((x - W / 2) / W, (y - H / 2) / H)[..., None]
+    light = np.array((-.5, -.55, .67))
+
+    def solid(u, v, nx, ny, colour, shine=.5):
+        """u, v in -1..1 inside the shape; nx, ny its slopes."""
+        nonlocal img
+        r2 = u * u + v * v
+        z = np.sqrt(np.clip(1 - r2, 0, 1))
+        n = np.stack((nx, ny, z), -1)
+        n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9
+        lam = np.clip(n @ light, 0, 1)[..., None]
+        shade = np.array(colour, float) * (.3 + .85 * lam) + 255 * shine * lam ** 22
+        shade += np.array((60, 52, 40)) * (np.clip(-(n @ light), 0, 1)[..., None])
+        cover = np.clip((1 - np.sqrt(r2)) * 90, 0, 1)[..., None]
+        img = img * (1 - cover) + shade * cover
+
+    blue = (112, 178, 206)
+    u, v = (x - 455) / 235, (y - 1130) / 170                          # shoulders and neck
+    solid(u, v, u, v, blue, .2)
+    u, v = (x - 455) / 74, (y - 985) / 150
+    solid(u, v, u, v * .2, blue, .1)
+    v = (y - 470) / np.where(y < 470, 440, 490)                       # the head: an egg, cheeks low, chin small
+    wide = 325 * (1 - .3 * np.clip(v, 0, 1) ** 1.6) + 30 * np.exp(-((y - 610) / 90) ** 2)
+    u = (x - 455) / wide
+    solid(u, v, u, v * .8, blue, .55)
+    im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    k = 3
+    big = im.resize((W * k, H * k), Image.LANCZOS)
+    soft = Image.new("L", big.size, 0)
+    d = ImageDraw.Draw(soft)
+    for cx in (345, 560):                                             # sockets
+        d.ellipse([k * v for v in (cx - 72, 572, cx + 72, 700)], fill=170)
+    big.paste((38, 66, 92), mask=soft.filter(ImageFilter.GaussianBlur(22 * k)))
+    d = ImageDraw.Draw(big)
+    e = lambda cx, cy, rx, ry, c: d.ellipse((k * (cx - rx), k * (cy - ry), k * (cx + rx), k * (cy + ry)), fill=c)
+    for cx in (345, 560):
+        e(cx, 638, 50, 40, (58, 40, 58)); e(cx, 640, 41, 32, (96, 60, 80)); e(cx + 2, 642, 22, 24, (20, 14, 24)); e(cx - 12, 630, 8, 8, (236, 238, 240))
+        d.arc([k * v for v in (cx - 58, 588, cx + 58, 690)], 195, 345, fill=(44, 84, 108), width=8 * k)
+    for cx in (440, 470):
+        e(cx, 752, 6, 9, (40, 74, 96))
+    d.arc([k * v for v in (395, 770, 515, 842)], 35, 145, fill=(38, 68, 90), width=7 * k)
+    im = big.resize((W, H), Image.LANCZOS)
+    a = np.asarray(im).astype(float)
+    r = np.random.default_rng(4)
+    grain = np.asarray(Image.fromarray((r.random((H // 3, W // 14)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)).astype(float)
+    a *= (1 + (grain / 255 - .5) * .11)[..., None]                     # brush marks
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(out / "visitor.png")
+
+
+def letter():
+    """Close handwriting on old paper: what is taped behind the hall's painting. It says nothing readable."""
+    random.seed(21)
+    k = 2
+    W, H = 900, 1100
+    im = Image.new("RGB", (W * k, H * k), (228, 218, 200))
+    d = ImageDraw.Draw(im)
+    ink = (78, 70, 84)
+    y = 105
+    line = 0
+    while y < H - 90:
+        x, end = 95 + (60 if line in (1, 9, 17) else 0), W - 95 - (random.randint(180, 420) if line in (0, 8, 16) else random.randint(0, 45))
+        while x < end:
+            for _ in range(random.randint(2, 9)):                     # letters: loops, stems and tails
+                w, h = random.uniform(9, 15), random.uniform(9, 14)
+                tall = random.choice((0, 0, 0, 0, 16, 18, -14))
+                pts = [(x + w * t + 2.5 * math.sin(t * math.tau), y - (h * math.sin(t * math.pi) ** .7 if not tall else (h + tall) * math.sin(t * math.pi))) for t in (i / 9 for i in range(10))]
+                d.line([(px * k, py * k) for px, py in pts], fill=ink, width=int(2.6 * k))
+                x += w * .82
+                if x > end:
+                    break
+            x += random.uniform(13, 22)
+        y += 38 + (22 if line in (0, 8, 16) else 0)
+        line += 1
+    a = np.asarray(im.resize((W, H), Image.LANCZOS)).astype(float)
+    r = np.random.default_rng(6)
+    for n, s in ((7, .1), (40, .05)):                                 # stains and fibres
+        a *= 1 + (np.asarray(Image.fromarray((r.random((n, n)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)).astype(float)[..., None] / 255 - .5) * s
+    for at in (H / 3, 2 * H / 3):                                      # folds
+        t = np.abs(np.arange(H) - at)
+        a *= (1 - .14 * np.exp(-(t / 5) ** 2))[:, None, None]
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(out / "letter.png")
+
+
 def poster():
     """The Dino-Fly, saddled and in full stride, as someone fond of it would print it."""
     k = 3
@@ -313,5 +403,7 @@ filigree()
 stars()
 page()
 portrait()
+visitor()
+letter()
 poster()
 carton()

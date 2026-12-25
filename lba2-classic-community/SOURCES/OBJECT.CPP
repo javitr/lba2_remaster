@@ -7,6 +7,7 @@
 #include "CINEMA_RESTORE.H"
 #include "DEMO_SEED.H"
 #include "HDSCENE.H" /* an interior's depth in place of the wall paste */
+#include "HDSPRITE.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
 #include "RETAILFIX.H" /* RetailFix_On (DoDir: the Super Jetpack's turn coming down) */
@@ -5691,7 +5692,9 @@ S32 AffOneObject(T_SORT *pt) {
                          ptrobj->Obj.Y,
                          ptrobj->Obj.Z, num);
 
-        if (ptrobj->Flags & SPRITE_CLIP) {
+        if (HdSprite_Draw(num, ptrobj->Obj.X, ptrobj->Obj.Y, ptrobj->Obj.Z)) {
+            SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
+        } else if (ptrobj->Flags & SPRITE_CLIP) {
             /* 1997 pixels from the room's origin: at the interior view's scale. */
             /* The max edges are inclusive: the last screen pixel of that 1997 one. */
             SetClip(ISO_PX(ptrobj->Info) + XpOrgw, ISO_PX(ptrobj->Info1) + YpOrgw,

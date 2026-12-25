@@ -316,6 +316,7 @@ M = dict(
     leather_tan=paint("leather_tan", "9C7449", .55, bump=.35), leather_blue=paint("leather_blue", "24485A", .5, bump=.35),
     leaves=paint("leaves", "3F6B34", .6, bump=.3), petal=paint("petal", "F0C24A", .65, bump=.3, dirt=.1), heart=paint("heart", "A8641C", .8),
     page=picture_material("page", "page.png", .8), portrait=picture_material("portrait", "portrait.png", .5),
+    visitor=picture_material("visitor", "visitor.png", .5), letter=picture_material("letter", "letter.png", .85), tape=paint("tape", "17626B", .45, bump=.1, dirt=.1),
 )
 
 # ----------------------------------------------------------------- geometry

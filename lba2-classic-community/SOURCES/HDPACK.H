@@ -22,7 +22,12 @@
  *     texW x texH x 4 bytes   RGBA
  *     texW x texH x U16       x + z of what each texel shows, in world units;
  *                             0, nothing there
+ *
+ * A sprite's (HDSPRITE.H) is the same with one picture: grid is 0, left and top
+ * count from the point its actor stands at, and x + z does too, plus
+ * HDPACK_SPRITE_DEPTH.
  */
+#define HDPACK_SPRITE_DEPTH 16384
 #define HDPACK_VERSION 2
 #define HDPACK_HEADER 32
 #define HDPACK_PICTURE 24
