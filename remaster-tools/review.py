@@ -37,6 +37,9 @@ VARIANTS = {
     "OpenGL": (HD, "--headless-gpu", {"Renderer": 1, "GpuScene": 0}),
     "OpenGL scene": (HD, "--headless-gpu", {"Renderer": 1, "GpuScene": 1}),
     "OpenGL scene 4x": (HD, "--headless-gpu", {"Renderer": 1, "GpuScene": 1, "RenderQuality": 4}),
+    # The HD models of remaster-work/packs, and depth in place of the 1997 wall paste.
+    "HD scene": (HD, "--headless-gpu", {"Renderer": 1, "GpuScene": 1, "HdScene": 1}),
+    "HD scene 4x": (HD, "--headless-gpu", {"Renderer": 1, "GpuScene": 1, "HdScene": 1, "RenderQuality": 4}),
 }
 
 
@@ -48,7 +51,8 @@ def run(folder, binary, screen, settings, options, ticks):
     command = [str(binary), "--game-dir", GAME, "--user-dir", str(profile), screen, "--no-autoexec", "--no-autosave",
                "--resolution", "640x480", "--fixed-dt", "16", *options, "--tick", str(ticks),
                "--dump-state", str(folder / "state.json"), "--screenshot", str(folder / "frame.png"), "--exit"]
-    env = dict(os.environ, LBA2_CAPTURE_SCALE=str(settings.get("RenderQuality", 1)))
+    env = dict(os.environ, LBA2_CAPTURE_SCALE=str(settings.get("RenderQuality", 1)),
+               LBA2_HD_PACKS=os.environ.get("LBA2_HD_PACKS", str(WORK / "packs")))
     for name in ("LBA2_GPU_RENDERER", "LBA2_TEXFILTER", "LBA2_SOFT_SHADOW"):
         env.pop(name, None)
     p = subprocess.run(command, cwd=folder, capture_output=True, timeout=90, env=env)

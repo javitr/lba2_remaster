@@ -138,3 +138,25 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Risk. Still a Blender still. How the baked version looks in the game is the open question for H1. Rollback is to choose another `--style`. No engine or save files were touched.
 
 **Next TODO.** H1: bake and export the floor lamp (`L00_block_030`), then draw it in the engine.
+
+## 2026-12-25 · H1 and H2 session
+
+- Started H1. Bake the floor lamp to textures with its light, load it in the engine and draw it in the house with correct depth, behind a setting that is off by default. H2 follows, then stop.
+
+**Started H2** (2026-12-25): per-pixel depth in place of the 1997 wall paste, for bodies, sprites, doors, extras, flows, darts and shadows. Written in the same change as H1, since the lamp needs the same depth.
+
+- **H1 completed.** The floor lamp is drawn in all four places from a pack, with its light baked in. New: `bake_model.py` and `pack_models.py` in `remaster-tools/blender`; in the engine `SOURCES/HDSCENE.CPP`, `HDPACK.H`, `LIB386/H/3D/ISODEPTH.H`, a mesh draw in the OpenGL backend, setting `HdScene` (cvar `hdscene`, off by default). Pack: `remaster-work/packs/blocks_000.hdp`, 12,528 triangles, private.
+- **H2 completed.** With `HdScene` on, bodies, sprites, doors, extras, flows, darts and shadows are hidden by depth. The 1997 paste runs only for an object that fell back to the software picture.
+- Checks.
+  - `review.py --replay --self-test`: 45 of 45, now with two HD variants. State dumps, hashes and views match in the three scenes and both replays. An earlier run the same day compared the existing variants with the review from before this work: 0 pixels changed with the setting off.
+  - Depth against paste, bricks only, at 1x. House: 198 standable places, 184 identical, 191 under 20 pixels. All interiors, eight frames each while walking or throwing: 137 compared, 127 within 25 pixels in every frame in the last full run; interior 159 only finished when run alone and was not compared. State the same in every one compared. Eleven interiors (10, 29, 30, 41, 80, 93, 128, 136, 141, 142, 143) stop on a dialogue and were left out; nearly all of them stop with the setting off too.
+  - The largest differences were viewed. Most are 1997 cutting a neck, foot or head that nothing covered, or shadows climbing walls. Two small ones are not clearly better: a ponytail tip over a pillar (interior 5) and a platform seen through a railing (186).
+  - Lamp: its pixels are identical in the camera positions where the test patch is uncovered. Twinsen was viewed around each lamp, the bed, the nightstand, the staircase and three walls at 4x.
+  - Missing, cut, altered, empty, wrong-version and foreign packs: one log line and the 1997 picture, 0 pixels different. Switching live gives the same picture as starting with it.
+  - Host tests 138 of 140, the two known failures (`test_console_script`, `test_crash_report`). New tests `iso_depth` and `hd_pack`. Menu baseline test passes; its More options references were regenerated for the added row and match the rows written by hand first. Settings, architecture, docs and whitespace checks clean. 11 of 11 protected files unchanged.
+- Evidence. `remaster-work/runs/20261225-h1-h2` (pictures, interiors.txt, packs.txt, review.txt, scripts).
+- Risks. Not tested: a live window, sound, frame time, the fade to black with the lamp (only a lightning flash), and SDL3 GPU, which draws no models and keeps the paste. Slopes are approximated by the back of their cell. Modals that shade the software plate would still show the 1997 lamp there. One bake serves four places, so its light is the bedroom's.
+- Rollback. `hdscene 0`, or revert the engine commit. No save, launcher or original build was touched.
+- Gate 1, for the user. Depth works. The lamp clashes with the bricks around it, so the recommendation is to finish the house before showing HD.
+
+**Next TODO.** Stopped here as asked. After the Gate 1 decision: H3, or the rest of the house's models.
