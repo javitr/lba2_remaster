@@ -109,3 +109,13 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Started E2. Commit the shadow work and plan on a local branch in the checkout, and create a separate local repository for tools, plan pointers and journal. No pushes.
 - Started E4. Build SDL3 with OpenGL in its own folder. Existing builds, launchers and toolchain stay untouched.
 - Started E3. Portable Blender with the game's camera matched to the engine projection.
+- **E2 completed.** Checkout branch `remaster` holds the shadow work, the plan and the capture change below. The project folder is its own repository on `main`. No remotes added and nothing pushed.
+- **E4 completed.** `Build.ps1 -Hd` builds SDL3 with OpenGL into `remaster-work/hd-win64` in under a minute. Call it with `powershell -File`. Redirecting its output inside PowerShell 5.1 turns CMake warnings into errors. No GLSL compiler is installed, so only the OpenGL backend works, not the SDL3 GPU one.
+- **E5 completed.** `py remaster-tools/review.py --replay --self-test` passed 35 of 35 checks in `remaster-work/runs/20261225-131629-review`. Open its index.html for the slider page, and closeup.png for 1997 beside 4x. An earlier version of its OpenGL check also accepted the fallback warning. That is fixed and covered by a self-test.
+- Differences from software at 1x, in pixels of 307,200: house 1,211 with GpuScene and 0 without, street 160,680, harbor 154,167. The outdoor figures come with a mean step of 12 to 13 levels and look like the same picture. This is the visual baseline for OpenGL.
+- Engine change. `LBA2_CAPTURE_SCALE` (1 to 4, default 1) enlarges development captures on OpenGL. Files are CONTROL.CPP, GPURENDERER.CPP, RENDER_GL.CPP, two headers and RENDERER.md.
+- **E3 completed.** Evidence in `remaster-work/runs/20261225-blender-camera`. The working scene is `remaster-work/art/house.blend`. One of the 81 visible blocks has no face toward the camera, so the reference room holds 80 meshes.
+- Checks. Host tests 136 passed of 138. test_console_script cannot build (mkdtemp) and test_crash_report fails, both as in A3. Add the SDL3 bin folder to PATH before ctest. Architecture, docs symbols and whitespace pass. All 11 protected files unchanged. clang-format 18 and Docker's assembly tests remain unavailable. No sound, live window or frame pacing was tested in the HD build.
+- Rollback. Ignore `hd-win64`, or switch the checkout to `main`. The original launchers do not use any of this.
+
+**Next TODO.** H1 (one HD floor lamp in the engine) and C1.1 (three looks for the bedroom corner, for the user to choose). They share no files. S3, I1, I2 and I4 stay closed.
