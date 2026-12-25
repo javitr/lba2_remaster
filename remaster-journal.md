@@ -74,3 +74,15 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Evidence: `remaster-work/runs/20261225-h4` (`antes-despues.png`, `b.png`, `walk.png`, `speed.py`). Installed in `packs-twinsen`. Rollback: copy `room_00?.hdp` from `packs-c15` there for the old light; revert the commit and rebuild for the engine.
 
 **Next TODO.** The user's opinion on the light and the characters in a window (C1.4, C1.5). Then C1.6, the lighting pass.
+
+## 2026-12-26 · C1.6, the light of the house, and jumping to a place
+
+- The user likes the light and the characters and has played the house (C1.4, C1.7). They want to leave the house as it is and go outdoors, on Twinsen's island.
+- **C1.6 done.** More key and fill light, and two soft warm lights for the study and the entrance, which have no lamp (`house.py`). Median brightness against 1997: 83 of 85, 75 of 76 and 80 of 85 in three views; before 75, 65 and 71. Same state in software, HD 1x and 4x. Installed in `packs-twinsen`; the old bake is in `art/*_h4` and `packs-c15`. Evidence: `remaster-work/runs/20261226-c16/cmp2.png`.
+- **Places.** `py go.py` or `remaster-work/Ir-a.cmd` opens the game at a place of `places.txt`, with sun or storm; in the game, F12 and `exec faro`. `play.py` understands `goto faro`. Weather is the chapter, `vargame 253`: 2 is sun (`CITABAU.ILE`), 1 storm (`CITADEL.ILE`). Tests: `test_go.py`, 3 of 3. Not tested: the window itself.
+
+## 2026-12-26 · C3, Twinsen's island outdoors
+
+- Started. Design: one pack an island, `isle_NAME.hdp`, with shared materials, models by body and the nine cubes; the engine draws it in true colour with sun, shadow, water, sky and wind. What has no model yet stays 1997's shape in the new materials.
+- Who: GPT-6.3 Astra (high), the engine side (`isle`); GPT-6.2 Sol, textures (`texg`, `texo`); Opus modelers, plants and street furniture; Claude, the pack (`assets/isle.py`, `pack_isle.py`), the kit (`blender/isle_kit.py`), checks.
+- `assets/shared.py`: 879 scenery bodies on 14 islands, 734 different; 126 are in more than one, and make up 853 of the 2493 placed.

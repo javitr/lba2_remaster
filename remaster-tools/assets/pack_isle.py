@@ -1,0 +1,537 @@
+"""Build the HD pack of an island: ground, plants, scenery and the light of its weather.
+
+  py pack_isle.py CITABAU [--out DIR] [--layer 1024] [--preview FILE.png]
+
+The layout is in SOURCES/HDISLEPACK.H. The ground keeps the original's heights and takes its
+materials from what each texel of the 1997 page shows. Scenery comes from art/isle/models/*.npz
+(see blender/isle_kit.py) where there is one, and else from the 1997 body in the new materials.
+Textures are art/isle/textures/NAME.png.
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFilter
+from scipy import ndimage as nd
+
+import isle as I
+import lba2data as L
+import models as M
+import shared
+from pack_body import checksum
+
+ROOT = Path(__file__).resolve().parents[2]
+ART = ROOT / "remaster-work/art/isle"
+T = 512                         # world units a tile
+SEA = -50
+SPLAT, AUX, FINE = 1024, 256, 32            # texels a cube: weights, occlusion and depth; texels a tile when read from 1997
+CUTOUT, LEAF, GLOW, SWAY = 1, 2, 4, 8
+
+# name: how many metres (tiles) one repeat covers, how deep its relief is, how rough it is
+GROUND = dict(grass=(3, 1.0, .95), dirt=(3.5, .8, .95), rock=(6, 2.2, .85), mossrock=(6, 2.0, .9), paving=(4, 1.6, .75),
+              pavingx=(4, 1.6, .75), cobbles=(3, 1.8, .75), sand=(4, .7, .95), slab=(4, 1.0, .8), seabed=(6, .7, .95), soil=(2.5, 1.0, .95),
+              rubble=(3, 2.0, .85))
+SOLID = dict(ashlar=(3, 1.5, .8), plaster=(3, .6, .9), shingles=(3, 1.6, .8), slates=(3, 1.6, .6), planks=(2, 1.3, .8), bark=(1, 1.8, .95),
+             palmbark=(1, 1.4, .95), marble=(2, .5, .6), iron=(1, .4, .45), plain=(1, .1, .6))
+CUT = ("leaves", "leaves2", "frond", "tufts", "flowers", "fern", "ivy")
+
+# The 1997 ground page in squares of 32 texels, by row: what is there apart from grass, which its green gives away.
+_ = None
+PAGE = [["paving", "seabed", "rock", "cobbles", "paving", "seabed", "grass", "grass"],
+        ["slab", "slab", "rock", "cobbles", "rock", "rock", "paving", "paving"],
+        ["slab", "slab", "rock", "slab", "rock", "rock", "paving", "paving"],
+        ["rock", "grass", "rock", "rock", "rock", "rock", "rock", "rock"],
+        ["soil", "rock", "rock", "cobbles", "slab", "slab", "slab", "rubble"],
+        ["cobbles", "slab", "slab", "slab", "rock", "paving", "slab", "slab"],
+        ["rock", "rock", "rock", "rock", "mossrock", "mossrock", "rock", "rock"],
+        ["rock", "rock", "rock", "rock", "mossrock", "mossrock", "rock", "rock"]]
+BANK = {1: "dirt", 6: "sand", 14: "slab", 4: "slab"}         # flat colours: earth, beach, walls, the dome's floor
+
+# The scenery page (256 texels): x0, y0, x1, y1 of the walls and boards that repeat, and the new material for them.
+OBJECT = [((0, 0, 32, 32), "rubble"), ((88, 0, 128, 64), "planks"), ((128, 0, 160, 64), "slates"), ((0, 64, 32, 96), "slates"),
+          ((32, 64, 48, 80), "planks"), ((0, 96, 48, 160), "marble"), ((32, 192 - 32, 48, 192), "marble"), ((128, 96, 160, 128), "plaster"),
+          ((128, 128, 160, 192), "ashlar"), ((103, 192, 128, 224), "rubble"), ((32, 224, 64, 256), "marble"), ((64, 224, 98, 256), "ashlar")]
+
+WEATHER = dict(
+    citabau=dict(sun=(-.45, .62, .5), light=(3.3, 2.85, 2.2), up=(.42, .56, .82), down=(.24, .21, .15), fog=(.50, .66, .80), far=(22000, 90000),
+                 zenith=(.09, .25, .62), horizon=(.55, .72, .86), cloud=(1.0, .97, .92), cover=.42, shallow=(.10, .42, .44), deep=(.012, .09, .17),
+                 depth=1400, waves=.5, wind=(.32, .18), wet=0, exposure=.85),
+    citadel=dict(sun=(-.45, .72, .4), light=(.34, .40, .55), up=(.11, .14, .21), down=(.045, .05, .06), fog=(.045, .06, .09), far=(6000, 42000),
+                 zenith=(.02, .03, .05), horizon=(.055, .075, .11), cloud=(.10, .12, .16), cover=1, shallow=(.03, .075, .085), deep=(.006, .018, .03),
+                 depth=1100, waves=1, wind=(.75, .4), wet=.85, exposure=1.35))
+
+
+# ------------------------------------------------------------------ materials
+def texture(name, size, relief, rough):
+    """Albedo with height or opacity, and normal with roughness and occlusion."""
+    path = ART / "textures" / f"{'paving' if name == 'pavingx' else name}.png"
+    if name == "plain" or not path.exists():
+        if name != "plain":
+            print("no texture yet:", name)
+        n = nd.gaussian_filter(np.random.default_rng(1).normal(size=(size, size)), 3, mode="wrap")
+        rgb = np.repeat((244 + 40 * n)[..., None], 3, 2)
+    else:
+        rgb = np.asarray(Image.open(path).convert("RGB").resize((size, size), Image.LANCZOS), float)
+    if name == "pavingx":
+        rgb = rgb.transpose(1, 0, 2)
+    if name in CUT:
+        r, g, b = rgb.transpose(2, 0, 1)
+        alpha = np.clip(1.25 - (np.minimum(r, b) - g) / 90, 0, 1)
+        spill = np.minimum(np.maximum(np.minimum(r, b) - g, 0), 255)
+        rgb[..., 0] -= spill * .9
+        rgb[..., 2] -= spill * .9
+        solid = alpha > .6                          # colour runs on under the edge, so mipmaps do not darken it
+        near = nd.distance_transform_edt(~solid, return_distances=False, return_indices=True)
+        rgb = rgb[near[0], near[1]]
+    lum = rgb @ (.3, .59, .11) / 255
+    high = lum - nd.gaussian_filter(lum, size / 12, mode="wrap")
+    high = nd.gaussian_filter(high, size / 900, mode="wrap")
+    high = np.clip(.5 + high / (high.std() * 5 + 1e-6), 0, 1)
+    gx = (np.roll(high, -1, 1) - np.roll(high, 1, 1)) * relief * size / 256
+    gy = (np.roll(high, -1, 0) - np.roll(high, 1, 0)) * relief * size / 256
+    k = 1 / np.sqrt(gx * gx + gy * gy + 1)
+    cavity = np.clip(1 + (high - nd.gaussian_filter(high, size / 60, mode="wrap")) * 1.1 * min(relief, 1.5), .45, 1)
+    a = np.concatenate([rgb, (alpha if name in CUT else high)[..., None] * 255], -1)
+    b = np.stack([128 - gx * k * 127, 128 - gy * k * 127, np.full_like(k, rough * 255), cavity * 255], -1)
+    return np.clip(a, 0, 255).astype(np.uint8), np.clip(b, 0, 255).astype(np.uint8)
+
+
+def old_page(page, size):
+    """The 1997 scenery page, enlarged without its steps: for signs, doors and windows until each has its own."""
+    rgb, solid = L.palette()[page].astype(np.uint8), page > 0
+    near = nd.distance_transform_edt(~solid, return_distances=False, return_indices=True)
+    im = Image.fromarray(rgb[near[0], near[1]])
+    for step in (512, size):
+        im = im.resize((step, step), Image.BICUBIC).filter(ImageFilter.MedianFilter(3))
+    a = np.asarray(im.filter(ImageFilter.UnsharpMask(3, 90, 2)))
+    o = np.asarray(Image.fromarray(solid.astype(np.uint8) * 255).resize((size, size), Image.BICUBIC), float) / 255
+    b = np.full((size, size, 4), (128, 128, 200, 255), np.uint8)
+    return np.dstack([a, np.clip(o * 255 * 1.0, 0, 255).astype(np.uint8)]), b
+
+
+# --------------------------------------------------------------------- ground
+def mosaic(isle):
+    """The cubes side by side, so what is blurred or measured crosses their edges."""
+    ox, oy = isle.origin
+    return ox, oy, max(c.x for c in isle.cubes) - ox + 1, max(c.y for c in isle.cubes) - oy + 1
+
+
+def materials(isle):
+    """Weights (names, H, W) at half of SPLAT, where flowers grow with their colour, and where there is ground."""
+    pal, names = L.palette().astype(float), list(GROUND)
+    rgb = pal[isle.ground.ravel()]
+    label = np.repeat(np.repeat(np.array([[names.index(n) for n in row] for row in PAGE]), 32, 0), 32, 1).ravel()
+    r, g, b = rgb.T
+    green = (g > r * 1.02) & (g > b * 1.18) & ~np.isin(label, [names.index("seabed")])
+    label = np.where(green & (label != names.index("mossrock")), names.index("grass"), label)
+    ox, oy, nx, ny = mosaic(isle)
+    S = SPLAT // 2
+    full = np.full((ny * 64 * FINE // 2, nx * 64 * FINE // 2), -1, np.int8)
+    bloom = np.zeros(full.shape + (3,), np.uint8)
+    rock, grass = names.index("rock"), names.index("grass")
+    flowerbed = np.zeros((256, 256), bool)
+    flowerbed[0:32, 192:224] = flowerbed[32:96, 224:256] = True
+    vivid = (rgb.max(1) - rgb.min(1) > 70) & ~green & flowerbed.ravel()
+    label[(flowerbed.ravel()) & (label != names.index("paving"))] = grass
+    label[vivid] = grass
+    for c in isle.cubes:
+        texel, bank = c.painted(isle.ground, FINE)
+        out = np.full(texel.shape, -1, np.int8)
+        for k, n in BANK.items():
+            out[bank == k] = names.index(n)
+        out[(bank >= 0) & (out < 0)] = names.index("dirt")
+        out[texel >= 0] = label[texel[texel >= 0]]
+        # Slabs laid the other way: the street's courses follow the picture's u.
+        for z, x, h in np.argwhere(c.tex > 0):
+            uv, i = c.uv[c.index[z, x, h]], names.index("paving")
+            corner = ((0, 1, 3), (1, 2, 3)) if c.turn[z, x] else ((0, 1, 2), (2, 3, 0))
+            P = np.array([((0, 0), (0, 1), (1, 1), (1, 0))[k] for k in corner[h]], float)
+            e = np.linalg.solve(np.c_[P, np.ones(3)], uv)           # d(uv)/dx, d(uv)/dz
+            if abs(e[0, 1]) > abs(e[0, 0]):
+                s = np.s_[z * FINE:(z + 1) * FINE, x * FINE:(x + 1) * FINE]
+                gz, gx = np.mgrid[:FINE, :FINE] / FINE
+                side = (gx + gz < 1) == (h == 0) if c.turn[z, x] else (gz >= gx) == (h == 0)
+                out[s][side & (out[s] == i)] = names.index("pavingx")
+        at = np.s_[(c.y - oy) * 64 * FINE // 2:(c.y - oy + 1) * 64 * FINE // 2, (c.x - ox) * 64 * FINE // 2:(c.x - ox + 1) * 64 * FINE // 2]
+        full[at] = out[::2, ::2]
+        hit = (texel >= 0) & vivid[np.maximum(texel, 0)]
+        bloom[at] = np.where(hit, 1, 0)[::2, ::2, None] * rgb[np.maximum(texel, 0)][::2, ::2].astype(np.uint8)
+    return names, full, bloom
+
+
+def lift(isle):
+    """Heights over the whole mosaic, (tiles + 1) each way; NaN where there is no cube."""
+    ox, oy, nx, ny = mosaic(isle)
+    H = np.full((ny * 64 + 1, nx * 64 + 1), np.nan)
+    solid = np.zeros((ny * 64, nx * 64), bool)
+    wet = np.zeros_like(solid)
+    for c in isle.cubes:
+        z, x = (c.y - oy) * 64, (c.x - ox) * 64
+        H[z:z + 65, x:x + 65] = c.height
+        solid[z:z + 64, x:x + 64] = ((c.tex + c.poly) > 0).any(2)
+        water = np.zeros((64, 64), bool)
+        for h in (0, 1):
+            uv = c.uv[np.minimum(c.index[..., h], len(c.uv) - 1)]
+            u, v = uv[..., 0].mean(-1), uv[..., 1].mean(-1)
+            water |= (c.tex[..., h] > 0) & (v < 32) & ((u >= 32) & (u < 64) | (u >= 160) & (u < 192))
+            water |= (c.tex[..., h] > 0) & (v >= 160) & (v < 192) & (u >= 64) & (u < 112)
+        wet[z:z + 64, x:x + 64] = water
+    return H, solid, wet
+
+
+def smooth_normals(H):
+    h = np.where(np.isnan(H), 0, H)
+    gz, gx = np.gradient(h, T)
+    n = np.dstack([-gx, np.ones_like(gx), -gz])
+    return n / np.linalg.norm(n, axis=-1, keepdims=True)
+
+
+class Mesh:
+    """Vertices and indices of the whole pack, in the order of the file."""
+
+    def __init__(self):
+        self.parts, self.index, self.nv, self.ni = [], [], 0, 0
+
+    def add(self, pos, normal, uv, tint, layer, flags, sway, index):
+        n = len(pos)
+        v = np.zeros(n, [("p", "<f4", 3), ("n", "i1", 4), ("uv", "<f4", 2), ("c", "u1", 4), ("m", "u1", 4)])
+        v["p"], v["uv"], v["c"] = pos, uv, tint
+        v["n"][:, :3] = np.clip(np.round(np.asarray(normal) * 127), -127, 127)
+        v["m"][:, 0], v["m"][:, 1], v["m"][:, 2] = layer, flags, sway
+        first = self.ni
+        self.parts.append(v)
+        self.index.append((np.asarray(index).ravel() + self.nv).astype("<u4"))
+        self.nv, self.ni = self.nv + n, self.ni + np.size(index)
+        return first, np.size(index)
+
+
+def ground(mesh, c, isle, H, solid, wet, normals, shade):
+    """The cube's triangles; those of the painted sea go under the water, and where the land ends it goes on down."""
+    ox, oy, *_ = mosaic(isle)
+    oz, oxx = (c.y - oy) * 64, (c.x - ox) * 64
+    P, N, A, idx = [], [], [], []
+
+    def corner(x, z):
+        gx, gz = x + oxx, z + oz
+        y = H[gz, gx]
+        near = [(a, b) for a in (gz - 1, gz) for b in (gx - 1, gx) if 0 <= a < solid.shape[0] and 0 <= b < solid.shape[1]]
+        if y <= 60 and near and any(wet[a, b] for a, b in near):
+            y = -60 if any(solid[a, b] and not wet[a, b] for a, b in near) else -330
+        P.append((x * T, y, z * T)); N.append(normals[gz, gx]); A.append(shade[gz, gx])
+        return len(P) - 1
+
+    at = {}
+    get = lambda x, z: at.get((x, z)) if (x, z) in at else at.setdefault((x, z), corner(x, z))
+    for z, x, h, tri in c.triangles():
+        if c.tex[z, x, h] or c.poly[z, x, h]:
+            idx += [get(*k) for k in tri]
+    # Skirts, two steps down and out, for the shore's shallows.
+    for z in range(64):
+        for x in range(64):
+            if not solid[z + oz, x + oxx]:
+                continue
+            for dz, dx, a, b in ((-1, 0, (x + 1, z), (x, z)), (1, 0, (x, z + 1), (x + 1, z + 1)), (0, -1, (x, z), (x, z + 1)), (0, 1, (x + 1, z + 1), (x + 1, z))):
+                q, r = z + oz + dz, x + oxx + dx
+                if 0 <= q < solid.shape[0] and 0 <= r < solid.shape[1] and solid[q, r]:
+                    continue
+                if max(H[a[1] + oz, a[0] + oxx], H[b[1] + oz, b[0] + oxx]) > 200:
+                    continue
+                row = []
+                for out, down in ((0, None), (260, -260), (1100, -900)):
+                    for k in (a, b):
+                        if down is None:
+                            row.append(get(*k)); continue
+                        P.append((k[0] * T + dx * out, down, k[1] * T + dz * out)); N.append((dx * .5, .8, dz * .5)); A.append(.8)
+                        row.append(len(P) - 1)
+                for i in (0, 2):
+                    a0, b0, a1, b1 = row[i:i + 4]
+                    idx += [a0, a1, b0, b0, a1, b1]
+    if not idx:
+        return 0, 0
+    P = np.array(P, float)
+    tint = np.full((len(P), 4), 255, np.uint8)
+    tint[:, 3] = np.clip(np.array(A) * 255, 0, 255)
+    return mesh.add(P, np.array(N), np.zeros((len(P), 2)), tint, 0, 0, 0, idx)
+
+
+def height_at(c, x, z):
+    """The ground's height at points in tiles, on the same triangles the game walks on."""
+    i, j = np.clip(x.astype(int), 0, 63), np.clip(z.astype(int), 0, 63)
+    fx, fz, h = x - i, z - j, c.height
+    y0, y1, y2, y3 = h[j, i], h[j + 1, i], h[j + 1, i + 1], h[j, i + 1]
+    a = np.where(fz >= fx, y0 + (y1 - y0) * fz + (y2 - y1) * fx, y0 + (y3 - y0) * fx + (y2 - y3) * fz)
+    b = np.where(fx + fz < 1, y0 + (y3 - y0) * fx + (y1 - y0) * fz, y2 + (y1 - y2) * (1 - fx) + (y3 - y2) * (1 - fz))
+    return np.where(c.turn[j, i], b, a)
+
+
+def plants(mesh, c, grassy, bloom, normals, at, layers, rng):
+    """Tufts of grass and wild flowers as crossed cards, in groups the engine can fade by distance."""
+    def cards(x, z, wide, high, cell, layer, tint, blades=2):
+        n = len(x)
+        if not n:
+            return
+        y = height_at(c, x, z)
+        turn = rng.uniform(0, np.pi, n)
+        P, N, U, C, W, F = [], [], [], [], [], []
+        up = normals[at[0] + np.clip(z.round().astype(int), 0, 64), at[1] + np.clip(x.round().astype(int), 0, 64)]
+        for k in range(blades):
+            t = turn + k * np.pi / blades
+            d = np.stack([np.cos(t), np.zeros(n), np.sin(t)], 1) * wide[:, None] / 2
+            root = np.stack([x * T, y - 12, z * T], 1)
+            lean = rng.uniform(-.25, .25, (n, 3)) * high[:, None] * (1, 0, 1)
+            top = root + (0, 1, 0) * high[:, None] + lean
+            P.append(np.stack([root - d, root + d, top + d, top - d], 1))
+            u0 = cell / 4 + .004
+            U.append(np.stack([np.stack([u0, np.full(n, .995)], 1), np.stack([u0 + .242, np.full(n, .995)], 1),
+                               np.stack([u0 + .242, np.full(n, .01)], 1), np.stack([u0, np.full(n, .01)], 1)], 1))
+            N.append(np.repeat(up[:, None], 4, 1))
+            C.append(np.repeat(tint[:, None], 4, 1) * np.array([1, 1, 1, 1])[None, :, None])
+            W.append(np.tile([0, 0, 255, 255], (n, 1)))
+        P, N, U, C, W = (np.concatenate(v).reshape(-1, *np.shape(v[0])[2:]) for v in (P, N, U, C, W))
+        C = C.copy()
+        C[W == 0, 3] = C[W == 0, 3] * .45                           # dark at the root
+        q = np.arange(len(P) // 4)[:, None] * 4
+        mesh.add(P, N, U, C, layers.index(layer), CUTOUT | LEAF | SWAY, W, (q + [0, 1, 2, 0, 2, 3]))
+
+    first = mesh.ni
+    S = grassy.shape[0]
+    n = 64 * 64 * 11
+    x, z = rng.uniform(0, 64, n), rng.uniform(0, 64, n)
+    w = grassy[(z / 64 * S).astype(int), (x / 64 * S).astype(int)]
+    patch = nd.zoom(rng.uniform(0, 1, (22, 22)), 64 / 22 * 4, order=3)
+    thick = patch[np.clip((z * 4).astype(int), 0, patch.shape[0] - 1), np.clip((x * 4).astype(int), 0, patch.shape[1] - 1)]
+    keep = (w > .62) & (rng.uniform(0, 1, n) < .35 + .75 * thick)
+    x, z, thick = x[keep], z[keep], thick[keep]
+    n = len(x)
+    dry = rng.uniform(.75, 1.05, (n, 1)) * np.array([[1.0, 1.0, .9]]) + rng.uniform(-.06, .06, (n, 3))
+    tint = np.c_[np.clip(dry, 0, 1) * 255, np.full(n, 255)].astype(np.uint8)
+    cards(x, z, rng.uniform(260, 430, n), rng.uniform(110, 210, n) + 110 * np.clip(thick, 0, 1), rng.integers(0, 4, n), "tufts", tint)
+    # Flowers: where 1997 painted them, in the nearest of the four colours, and a few loose ones in the meadows.
+    spots = np.argwhere(bloom.any(-1))
+    if len(spots):
+        spots = spots[rng.permutation(len(spots))[:len(spots) // 9]]
+        col = bloom[spots[:, 0], spots[:, 1]].astype(float)
+        kind = np.where(col[:, 2] > col[:, 0] * 1.05, 2, np.where(col[:, 1] < col[:, 0] * .62, 0, np.where(col[:, 2] > 150, 3, 1)))
+        fx, fz = (spots[:, 1] + rng.uniform(0, 1, len(spots))) * 64 / S, (spots[:, 0] + rng.uniform(0, 1, len(spots))) * 64 / S
+    else:
+        kind, fx, fz = np.zeros(0, int), np.zeros(0), np.zeros(0)
+    m = min(len(x) // 26, 700)
+    if m:
+        pick, group = rng.integers(0, len(x), m), rng.integers(0, 4, m)
+        fx, fz, kind = np.r_[fx, x[pick] + rng.uniform(-.2, .2, m)], np.r_[fz, z[pick] + rng.uniform(-.2, .2, m)], np.r_[kind, group]
+        fx, fz = np.clip(fx, 0, 63.99), np.clip(fz, 0, 63.99)
+    n = len(fx)
+    cards(fx, fz, rng.uniform(120, 180, n), rng.uniform(190, 330, n), kind, "flowers", np.full((n, 4), 255, np.uint8))
+    return first, mesh.ni - first
+
+
+# -------------------------------------------------------------------- scenery
+def old_body(mesh, data, layers, tall):
+    """A 1997 body in the new materials: walls and boards by what the page shows there, the rest its own picture or colour."""
+    b, pal = M.Body(data), L.palette().astype(float)
+    p, _ = b.pose(None)
+    lo, hi = p[:, 1].min(), max(p[:, 1].max(), p[:, 1].min() + 1)
+    P, N, U, C, Y, F, idx = [], [], [], [], [], [], []
+    for f, colour, uv, kind in b.faces:
+        q = p[list(f)]
+        n = np.cross(q[1] - q[0], q[2] - q[0])
+        if len(f) == 4 and np.linalg.norm(n) < 1:
+            n = np.cross(q[2] - q[0], q[3] - q[0])
+        n = n / (np.linalg.norm(n) or 1)
+        flags, tint = 0, (255, 255, 255)
+        layer, box = "plain", None
+        if uv is None:
+            tint = pal[(colour & 0xf0) + min(11, 11)]
+            u = np.zeros((len(f), 2)); box = 1.0
+        else:
+            mid, u = uv.mean(0), uv / 256
+            layer, flags = "page", CUTOUT
+            for (x0, y0, x1, y1), name in OBJECT:
+                if x0 <= mid[0] < x1 and y0 <= mid[1] < y1:
+                    layer, flags, box = name, 0, SOLID.get(name, GROUND.get(name))[0]
+        if box:                                             # laid on the face at true size, courses level
+            side = np.cross((0, 1, 0), n)
+            if np.linalg.norm(side) < .2:
+                side = np.array([1.0, 0, 0])
+            side /= np.linalg.norm(side)
+            down = np.cross(n, side)
+            down = down if down[1] <= 0 else -down
+            u = np.stack([q @ side, q @ down], 1) / (box * T)
+        k = len(P)
+        P += list(q); N += [n] * len(f); U += list(u); Y += [layers.index(layer)] * len(f); F += [flags] * len(f)
+        ao = 120 + 135 * np.clip((q[:, 1] - lo) / (min(hi - lo, 700)), 0, 1) if tall else np.full(len(f), 235)
+        C += [(*tint, a) for a in ao]
+        idx += [k, k + 1, k + 2] + ([k, k + 2, k + 3] if len(f) == 4 else [])
+    if not P:
+        return 0, 0
+    P, N = np.array(P, float), np.array(N, float)
+    # Rounded things shade round: corners that meet within 40 degrees share their normal.
+    _, same = np.unique(np.round(P), axis=0, return_inverse=True)
+    order = np.argsort(same.ravel())
+    out = N.copy()
+    for g in np.split(order, np.flatnonzero(np.diff(same.ravel()[order])) + 1):
+        near = N[g] @ N[g].T > .72
+        s = near @ N[g]
+        out[g] = s / np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-6)
+    return mesh.add(P, out, np.array(U), np.array(C).clip(0, 255).astype(np.uint8), np.array(Y), np.array(F), 0, idx)
+
+
+def new_model(mesh, path, layers):
+    d = np.load(path, allow_pickle=False)
+    layer = np.array([layers.index(str(n)) for n in d["names"]])[d["layer"]]
+    return mesh.add(d["pos"], d["normal"], d["uv"], d["tint"], layer, d["flags"], d["sway"], d["index"])
+
+
+# ----------------------------------------------------------------------- file
+def total_sum(data, step=1 << 22):
+    words, h = np.frombuffer(data, "<u4"), 2166136261
+    for i in range(0, len(words), step):
+        h = checksum(words[i:i + step], h)
+    return h
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("isle")
+    ap.add_argument("--out", type=Path, default=ROOT / "remaster-work/packs-isle")
+    ap.add_argument("--layer", type=int, default=1024)
+    ap.add_argument("--preview", type=Path, help="the ground's materials from above")
+    a = ap.parse_args()
+    isle, rng = I.Isle(a.isle), np.random.default_rng(7)
+    w = WEATHER[isle.name]
+    layers = [*GROUND, *SOLID, *CUT, "page"]
+    colour, detail, repeat = [], [], []
+    for n in layers:
+        if n == "page":
+            t = old_page(isle.page, a.layer)
+        else:
+            t = texture(n, a.layer, *(GROUND | SOLID).get(n, (1, .5, .8))[1:])
+        colour.append(t[0]); detail.append(t[1]); repeat.append((GROUND.get(n) or (1,))[0] * T)
+
+    names, full, bloom = materials(isle)
+    H, solid, wet = lift(isle)
+    normals = smooth_normals(H)
+    ox, oy, nx, ny = mosaic(isle)
+    # Occlusion of the ground: lower than what is round it, near and far.
+    h = np.where(np.isnan(H), 0, H)
+    hollow = sum(k * np.clip((nd.gaussian_filter(h, s) - h) / (s * T), 0, 1) for s, k in ((1, .9), (3, 1.0), (7, .8)))
+    shade = np.clip(1 - hollow, .35, 1)
+    land = nd.binary_dilation(solid & ~wet)
+    deep = nd.zoom(np.clip(nd.distance_transform_edt(~land) / 11, 0, 1) ** 1.2, AUX // 64, order=1)
+    # Weights: a little noise bends the pixel steps of 1997 into natural edges, and a blur joins them.
+    size = full.shape
+    warp = [nd.zoom(rng.normal(size=(size[0] // 10 + 1, size[1] // 10 + 1)), 10, order=3)[:size[0], :size[1]] * 2.6 for _ in range(2)]
+    gz, gx = np.mgrid[:size[0], :size[1]]
+    paved = np.isin(full, [names.index(n) for n in ("paving", "pavingx", "slab", "cobbles", "rubble")])
+    calm = nd.gaussian_filter((~nd.binary_dilation(paved, iterations=10)).astype(np.float32), 4)
+    near = nd.distance_transform_edt(full < 0, return_distances=False, return_indices=True)
+    full = full[near[0], near[1]]                                   # holes and shores take the nearest material
+    qz, qx = np.clip(gz + warp[0] * calm, 0, size[0] - 1).astype(int), np.clip(gx + warp[1] * calm, 0, size[1] - 1).astype(int)
+    full = full[qz, qx]
+    weights = np.zeros((len(names),) + size, np.float32)
+    for i in range(len(names)):
+        if (full == i).any():
+            weights[i] = nd.gaussian_filter((full == i).astype(np.float32), 1.7)
+    # Steep earth is rock, and rock near grass that lies flat is mossy.
+    steep = nd.zoom(normals[:-1, :-1, 1], FINE // 2, order=1)
+    cliff = np.clip((.80 - steep) / .14, 0, 1)
+    rock, moss, grass = (names.index(n) for n in ("rock", "mossrock", "grass"))
+    for n in ("dirt", "grass", "sand"):
+        i = names.index(n)
+        weights[rock] += weights[i] * cliff * .9
+        weights[i] *= 1 - cliff * .9
+    green = nd.gaussian_filter(weights[grass], 26)
+    patches = np.clip(nd.zoom(rng.normal(size=(size[0] // 24 + 1, size[1] // 24 + 1)), 24, order=3)[:size[0], :size[1]] * .5 + .5, 0, 1)
+    m = np.clip(green * 2.2 * patches, 0, .9)
+    weights[moss] += weights[rock] * m
+    weights[rock] *= 1 - m
+    # A shore: sand under water everywhere near it.
+    under = np.clip(nd.zoom(nd.gaussian_filter(wet.astype(np.float32), .6), FINE // 2, order=1) * 1.6, 0, 1)
+    for i in range(len(names)):
+        if i != names.index("seabed"):
+            weights[i] *= 1 - under
+    weights[names.index("seabed")] += under
+    weights /= weights.sum(0) + 1e-6
+    if a.preview:
+        mean = np.array([colour[layers.index(n)][..., :3].mean((0, 1)) for n in names])
+        im = np.tensordot(weights[:, ::4, ::4], mean, (0, 0)) * (solid.repeat(4, 0).repeat(4, 1)[..., None] * .85 + .15)
+        a.preview.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(im.clip(0, 255).astype(np.uint8)).save(a.preview)
+
+    mesh, cubes = Mesh(), []
+    for c in isle.cubes:
+        z, x = (c.y - oy) * 64, (c.x - ox) * 64
+        S = 64 * FINE // 2
+        s = np.s_[z // 64 * S:(z // 64 + 1) * S, x // 64 * S:(x // 64 + 1) * S]
+        local = weights[(slice(None),) + s]
+        order = np.argsort(-local.sum((1, 2)))[:8]
+        order = [int(i) for i in order if local[i].sum() > 4]
+        g = ground(mesh, c, isle, H, solid, wet, normals, shade)
+        free = nd.binary_erosion(solid[z:z + 64, x:x + 64]).repeat(S // 64, 0).repeat(S // 64, 1)
+        steepness = steep[s] > .78
+        p = plants(mesh, c, local[grass] * free * steepness, bloom[s], normals, (z, x), layers, rng)
+        maps = np.zeros((2, SPLAT, SPLAT, 4), np.uint8)
+        for k, i in enumerate(order):
+            maps[k // 4, ..., k % 4] = np.round(nd.zoom(local[i], SPLAT // S, order=1).clip(0, 1) * 255) if SPLAT != S else np.round(local[i] * 255)
+        aux = np.zeros((AUX, AUX, 4), np.uint8)
+        k = AUX // 64
+        aux[..., 0] = 255 * nd.zoom(shade[z:z + 64, x:x + 64], k, order=1).clip(0, 1)
+        aux[..., 1] = 255 * deep[z * k:(z + 64) * k, x * k:(x + 64) * k].clip(0, 1)
+        lamps = lights(isle, c)
+        cubes.append(np.array([c.x, c.y, *g, *p, *order, *[0xffffffff] * (8 - len(order)), len(lamps)], "<u4").tobytes()
+                     + np.array(lamps, "<f4").tobytes() + maps.tobytes() + aux.tobytes())
+        print(f"cube {c.number} at {c.x},{c.y}: ground {g[1] // 3} plants {p[1] // 3} triangles, {', '.join(names[i] for i in order)}, {len(lamps)} lamps")
+
+    made, table = {}, []
+    for path in sorted((ART / "models").glob("*.npz")):
+        for k in str(np.load(path)["keys"]).split():
+            made[k] = path
+    done = {}
+    for i in range(isle.objects.count):
+        data = isle.objects.entry(i)
+        if not data:
+            continue
+        k = shared.key(data)
+        if k in made:
+            if made[k] not in done:
+                done[made[k]] = new_model(mesh, made[k], layers)
+            table.append((i, *done[made[k]], 0))
+        else:
+            r = old_body(mesh, data, layers, M.Body(data).bbox[3] > 600)
+            if r[1]:
+                table.append((i, *r, 0))
+    print(f"{len(table)} models, {sum(shared.key(isle.objects.entry(t[0])) in made for t in table)} of them new")
+
+    sun = np.array(w["sun"]) / np.linalg.norm(w["sun"])
+    env = [*sun, *w["light"], *w["up"], *w["down"], *w["fog"], *w["far"], *w["zenith"], *w["horizon"], *w["cloud"], w["cover"],
+           *w["shallow"], *w["deep"], w["depth"], w["waves"], *w["wind"], w["wet"], w["exposure"], 0]
+    assert len(env) == 40
+    body = b"".join([np.array(env, "<f4").tobytes(),
+                     np.array([a.layer, len(layers), SPLAT, AUX, mesh.nv, mesh.ni, len(table), len(cubes)], "<u4").tobytes(),
+                     *(t.tobytes() for t in colour), *(t.tobytes() for t in detail), np.array(repeat, "<f4").tobytes(),
+                     *(v.tobytes() for v in mesh.parts), *(i.tobytes() for i in mesh.index), np.array(table, "<u4").tobytes(), *cubes])
+    total = np.array([16 + len(body)], "<u4").tobytes()
+    a.out.mkdir(parents=True, exist_ok=True)
+    path = a.out / f"isle_{isle.name}.hdp"
+    path.write_bytes(b"LBHI" + np.array([1, total_sum(total + body)], "<u4").tobytes() + total + body)
+    print(f"{path} {(16 + len(body)) / 1e6:.0f} MB, {mesh.nv} vertices, {mesh.ni // 3} triangles, {len(layers)} layers")
+
+
+def lights(isle, c):
+    """Street lamps shine in bad weather and at dusk: (x, y, z, radius, r, g, b, 0)."""
+    out = []
+    if WEATHER[isle.name]["cover"] < .9:
+        return out
+    for d in c.decors:
+        data = isle.objects.entry(int(d[0]) & 0xffff)
+        if shared.key(data) in LAMP_KEYS:
+            out.append((d[1], d[2] + LAMP_KEYS[shared.key(data)], d[3], 5200, 3.4, 2.1, .9, 0))
+    return out
+
+
+LAMP_KEYS = {"cd15fa156db1": 2300, "74094338298d": 2300}        # shared.key of a street lamp: how high its light is
+
+if __name__ == "__main__":
+    main()

@@ -546,14 +546,18 @@ def painting_back():
 
 
 # ------------------------------------------------------------------- light
-key = light("SUN", "key", (13, 30, 17), "FFE9D2", 1.3, angle=math.radians(20))
+key = light("SUN", "key", (13, 30, 17), "FFE9D2", 1.5, angle=math.radians(20))
 aim(key, (8, 9, 4))
 for at, k, size in LAMPS:
     light("POINT", "lamp", at, "FFB060", 125 * k, shadow_soft_size=size)
+# The study and the entrance have no lamp of their own: a soft warm light, as if it came from the next room.
+for at, power in (((3.5, 9.5, 20), 45), ((21, 7.5, 17.5), 45)):
+    glow = light("POINT", "glow", at, "FFC890", power, shadow_soft_size=1.2)
+    glow.visible_camera = False
 moon = light("AREA", "window_light", (8.15, 13.2, 1.6), "8FC2E0", 14, size=2, size_y=1.6, shape="RECTANGLE")
 aim(moon, (8.6, 8, 5))
 moon.visible_camera = False
-fill("8AA2BC", .32)
+fill("8AA2BC", .42)
 if a.sprite is None:
     bake(a, WINDOW, STEPS, PROXY)
 else:

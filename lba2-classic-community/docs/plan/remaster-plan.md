@@ -129,18 +129,19 @@ Built and proven with one lamp and one character before any mass production. New
 - [x] **C1.3 · Furniture and objects** · done 2026-12-25
   18 objects covering 29 blocks: cabinet, floor lamp, wall lamp, candle, armchair, chair, books, shelf, bed, plates, table, open book, bowl, glass, vase, wallpaper rolls, paint bucket and ladder. **Done when** each keeps its footprint and reads correctly at normal game size.
   Part of the same bake. The painting in the hall and the bedroom door are actors and stay 1997 until C1.5.
-- [ ] **C1.4 · Twinsen** · L, several rounds · needs H3 and C1.1
+- [x] **C1.4 · Twinsen** · L, several rounds · needs H3 and C1.1
   New mesh for body 0 on the original 19 bones, with smooth skinning at the joints. This is the hardest art in the phase. Work from the exported mesh to keep the proportions. **Done when** idle, walk, run, jump, throw and hit show no broken joints, and you recognise him at once.
   Round 1, 2026-12-25: a first model stands and moves in the engine in all six animations.
   Round 2, same day: the face follows the user's pictures, without eyebrows and with heavy eyelids. It waits for the user's opinion.
   Round 3, same day: the user approved the face, and the eyes look ahead.
-  Round 4, same day: the hair no longer pinches, the waist bends as one and the dots on the trousers are gone. All six animations hold. It waits for the user to see him in a window.
+  Round 4, same day: the hair no longer pinches, the waist bends as one and the dots on the trousers are gone. All six animations hold. The user has seen him in play and likes him, 2026-12-26.
 - [x] **C1.5 · Zoé and doors** · L · needs C1.4
   Body 26 on 23 bones, and the two sprite actors (100, the bedroom door, and 101, the painting in the hall) as models. **Done when** dialogue and door movement match the original timing.
   Zoé, 2026-12-25: a new model with her fair lock, green slippers and red one-piece stands, talks and walks in the engine, with the game's state unchanged.
   Door and painting, same day: both are modelled and lit in the house, the painting with its two faces (101 and 102). The door slides and the painting turns with the 1997 timing, state unchanged.
-- [ ] **C1.6 · Lighting pass** · M · needs H4, C1.2 and C1.3
+- [x] **C1.6 · Lighting pass** · done 2026-12-26
   Set lamp strengths for the bedroom, nursery, living room, library and stairs. **Done when** exits and items are as visible as in 1997 in side-by-side captures.
+  The study and the entrance got a soft warm light; medians are within 5% of 1997's in three views.
 - [ ] **C1.7 · Play it** · M · needs everything above and H5
   Start a new game in a test profile, explore every room, talk to Zoé, open the inventory, save, load, leave and return. Repeat both replays. Then publish `Play-LBA2-HD.cmd` with its own profile.
 

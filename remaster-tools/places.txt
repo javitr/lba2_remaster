@@ -1,0 +1,26 @@
+# Places to jump to: name | scene | x y z angle, or nothing for the scene's own start | what it is
+casa       | 0  | | Casa de Twinsen
+secreta    | 1  | | Casa de Twinsen, la habitación secreta
+taberna    | 42 | | Ciudadela: la calle de la taberna y el parque
+puerto     | 43 | | Ciudadela: el puerto
+cupula     | 44 | | Islote de la Cúpula de la Pizarra
+mago       | 45 | | Acantilados, junto a la tienda del Mago del Clima
+faro       | 46 | | El faro y la playa
+sendell    | 47 | | La señal de Sendell, con las flores
+alcantarilla | 48 | | La reja de las alcantarillas, junto a la casa
+dinofly    | 49 | | Los acantilados de Dino-Fly
+puente     | 50 | | El puente de madera
+bar        | 3  | | Interior de la taberna
+vecino     | 9  | | Casa del vecino
+paul       | 7  | | Casa del señor Paul
+museo      | 15 | | Museo de la señorita Bloop
+tienda     | 14 | | La tienda
+farmacia   | 22 | | La farmacia
+escuela    | 37 | | La escuela
+tralu      | 2  | | Cueva del Tralu
+desierto   | 55 | | Desierto de la Hoja Blanca, con Dino-Fly
+baldino    | 60 | | Desierto: la casa de Baldino
+bu         | 67 | | Desierto: el Templo de Bu
+luna       | 75 | | Luna Esmeralda
+otringal   | 89 | | Otringal, la ciudad baja
+celebracion | 95 | | Isla de Celebración

@@ -9,6 +9,7 @@ import os
 import re
 from pathlib import Path
 from PIL import Image, ImageDraw
+import go
 import review as R
 
 MODES = {"soft": (0, 0, 0, 1), "off": (1, 1, 0, 1), "hd": (1, 1, 1, 1),
@@ -22,6 +23,11 @@ def expand(source, folder):
         if not line:
             continue
         verb, *args = line.split()
+        if verb == "goto":                      # a place of places.txt
+            scene, at, _ = go.places((Path(__file__).parent / "places.txt").read_text("utf-8"))[args[0]]
+            commands += go.script(scene, at).splitlines()
+            ticks += 3 if at else 0
+            continue
         if verb == "shot":
             if len(args) != 1 or not re.fullmatch(r"[\w.-]+", args[0]):
                 raise ValueError("expected shot NAME with a single filename")
