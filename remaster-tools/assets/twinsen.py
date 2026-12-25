@@ -89,8 +89,11 @@ def mirror(p):
 
 # ---------------------------------------------------------------- the figure
 ARM = [(131, 886, 35, 46), (172, 795, 34, 45), (199, 680, 44, 38), (212, 600, 57, 34), (219, 548, 65, 30)]
-HAIR = [(0, 1238, -14, 31), (0, 1280, -32, 41), (0, 1306, -66, 45), (0, 1282, -110, 40),
-        (0, 1226, -138, 29), (0, 1162, -144, 16), (0, 1118, -136, 4)]
+# The lock turns up to 136 degrees at its first joint and 75 at its second, which would
+# pinch one bending skin flat. So it is three solids, round where they meet at the joints.
+HAIR = [(0, 1236, -14, 31), (0, 1270, -30, 41), (0, 1290, -60, 45), (0, 1264, -88, 44), (0, 1244, -82, 42)]
+LOCK = [(0, 1262, -89, 43.5), (0, 1234, -115, 40), (0, 1199, -133, 34)]
+TIP = [(0, 1199, -133, 34), (0, 1160, -150, 26), (0, 1116, -152, 14), (0, 1084, -142, 3)]
 
 
 def torso(p):
@@ -196,6 +199,14 @@ def hair(p):
     return tube(p, HAIR)[0]
 
 
+def lock(p):
+    return tube(p, LOCK)[0]
+
+
+def tip(p):
+    return tube(p, TIP)[0]
+
+
 def band(p):
     return ring(p, (0, 1244, -16), 33, 10, (0, .90, -.43))
 
@@ -217,10 +228,15 @@ def sides(p, right, left, v):
     return [(right, v * (p[:, 0] >= 0)), (left, v * (p[:, 0] < 0))]
 
 
+def waist(p):
+    """How much goes with the chest. Trousers, belt and jersey share it, so they bend as one."""
+    return step(p[:, 1], 540, 735)
+
+
 def jersey_bones(p):
     arm = step(torso(p) - sleeve(p), -26, 34) * step(mirror(p)[:, 0], 92, 150)
     fore = step(-p[:, 1], -714, -622)
-    low = step(-p[:, 1], -742, -640)      # the hem stays with the belt
+    low = 1 - waist(p)
     return blend(p, [(3, (1 - arm) * (1 - low)), (2, (1 - arm) * low), *sides(p, 4, 6, arm * (1 - fore)), *sides(p, 5, 7, arm * fore)])
 
 
@@ -228,21 +244,19 @@ def trousers_bones(p):
     down = step(-p[:, 1], -575, -455)
     shin = step(-p[:, 1], -392, -276)
     half = step(p[:, 0], -14, 14) * (p[:, 1] > 440) + (p[:, 0] >= 0) * (p[:, 1] <= 440)
-    out = [(2, 1 - down)]
+    out = [(2, (1 - down) * (1 - waist(p))), (3, (1 - down) * waist(p))]
     for a, b, s in ((8, 9, half), (11, 12, 1 - half)):
         out += [(a, down * (1 - shin) * s), (b, down * shin * s)]
     return blend(p, out)
 
 
+def belt_bones(p):
+    return blend(p, [(2, 1 - waist(p)), (3, waist(p))])
+
+
 def head_bones(p):
     up = step(p[:, 1], 985, 1046)
     return blend(p, [(3, 1 - up), (14, up)])
-
-
-def hair_bones(p):
-    t = tube(p, HAIR)[1]
-    a, b = step(t, 1.1, 2.5), step(t, 2.7, 4.1)
-    return blend(p, [(14, 1 - a), (15, a * (1 - b)), (16, a * b)])
 
 
 def rigid(*g):
@@ -253,13 +267,15 @@ def rigid(*g):
 PARTS = dict(
     jersey=(jersey, jersey_bones, 4, (-280, 520, -100, 280, 1030, 190), 5200),
     trousers=(trousers, trousers_bones, 4, (-164, 10, -150, 164, 670, 170), 3000),
-    belt=(belt, rigid(2), 3.5, (-140, 576, -90, 140, 640, 162), 500),
+    belt=(belt, belt_bones, 3.5, (-140, 576, -90, 140, 640, 162), 500),
     shoe=(shoe, rigid(10, 13), 3.5, (-160, -4, -110, 160, 116, 160), 1300),
     sole=(sole, rigid(10, 13), 3.5, (-170, -6, -120, 170, 24, 170), 700),
     head=(head, head_bones, 2.6, (-126, 890, -60, 126, 1268, 216), 7500),
     eye=(eye, rigid(14), 2.4, (-90, 1118, 70, 90, 1218, 156), 1000),
     hand=(hand, rigid(5, 7), 2.2, (-256, 430, 14, 256, 594, 126), 2400),
-    hair=(hair, hair_bones, 2.8, (-70, 1100, -210, 70, 1372, 40), 1700),
+    hair=(hair, rigid(14), 2.8, (-70, 1160, -160, 70, 1360, 40), 1100),
+    lock=(lock, rigid(15), 2.8, (-60, 1140, -190, 60, 1300, 0), 700),
+    tip=(tip, rigid(16), 2.8, (-50, 1070, -200, 50, 1250, -80), 700),
     band=(band, rigid(14), 2.6, (-60, 1200, -76, 60, 1288, 44), 500),
 )
 

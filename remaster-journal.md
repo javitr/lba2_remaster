@@ -236,3 +236,16 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Evidence. `remaster-work/runs/20261225-c14-round3`. `remaster-work/packs-twinsen` has the new pack. Rollback: revert the commit and rebuild. Known faults are those of round 2.
 
 **Next TODO.** Polish C1.4: hair crease, belly in the run, trouser pixels, then 1x and a live window.
+
+## 2026-12-25 · C1.4, round 4
+
+- Started. Scope: the hair's crease, the belly in the run, the dots on the trousers, then 1x and a live window.
+- **Round 4 done; C1.4 stays open** until the user has seen him in a window.
+- Changes. The hair is three solids that meet round at the joints, as its first joint turns up to 136 degrees and one bending skin pinched flat. Trousers, belt and jersey share one blend between hips and chest, so the belly no longer swells or hides the belt. The dots were texels half off their piece, painted from an averaged place; they now count as empty and are filled from their neighbours. The texture is 2048 with narrower margins. 23,865 triangles, 17.5 MB pack.
+- Checks. Six animations, front and behind at 4x, next to 1997: no open joints. Eight turns: no dots left; what a dark-dot counter still finds is the side seam. The gaps a hole counter finds were viewed in four samples and are the space between arm and body. In the first frame of the hit, scenery hides part of a leg, and it does so with the 1997 body too. In the house, the state equals 1997's at 4x and 1x (0 differences). At 1x he is recognisable.
+- Window. A visible window ran a 1,180-tick session in real time at 60 fps, with no sound, and the engine's own capture is right. Nobody has seen it: the PC was locked, so pictures of the screen were black or refused. `remaster-work/Probar-Twinsen.cmd` opens it with its own profile.
+- Found. The top and bottom 40 rows of the house keep the 1997 picture after the start, probably from the cutscene bars. Noted in H5, not investigated.
+- Not done. `review.py` and the host tests, as the engine is unchanged. Sound was not tested.
+- Evidence. `remaster-work/runs/20261225-c14-round4`, with the scripts. Rollback: revert the commit and rebuild with `--size 1024`.
+
+**Next TODO.** The user's opinion in a window. Then tick C1.4 and start C1.5 (Zoé and doors), or H4 for the lamps' light on characters.

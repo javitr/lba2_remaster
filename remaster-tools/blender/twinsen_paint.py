@@ -119,13 +119,13 @@ def paint(p, part, opening, names):
     """sRGB, 0 to 1, for texels at p of the numbered parts; opening is 1 where nothing is near."""
     look = dict(jersey=wool, trousers=cotton, belt=lambda p: leather(p, "6A4414", "A87A2C"),
                 shoe=lambda p: leather(p, "A93A22", "DD6442"), sole=lambda p: leather(p, "3A2117", "5A3626"),
-                head=skin, hand=skin, eye=eyes, hair=hair, band=elastic)
+                head=skin, hand=skin, eye=eyes, hair=hair, lock=hair, tip=hair, band=elastic)
     out = np.zeros(p.shape)
     for i, name in enumerate(names):
         at = part == i
         out[at] = look[name](p[at])
     # Creases are darker and a little warmer; the engine lights the rest.
     crease = step(opening, .05, .95)
-    face = np.isin(part, [names.index("head"), names.index("eye")])         # where the eyes sink in, black would show as a line
+    face = np.isin(part, [names.index(n) for n in ("head", "eye", "hair", "lock", "tip")])  # where parts sink in, black would show as a line
     crease = np.where(face, .7 + .3 * crease, crease)[..., None]
     return np.clip(out * (.42 + .58 * crease ** np.array([.85, 1, 1.05])), 0, 1)

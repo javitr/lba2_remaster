@@ -1,6 +1,6 @@
 """Twinsen from his shapes to a skinned, painted model.
 
-  blender -b --factory-startup -P twinsen.py -- [--shapes FILE.npz] [--out DIR] [--size 1024]
+  blender -b --factory-startup -P twinsen.py -- [--shapes FILE.npz] [--out DIR] [--size 2048]
 
 Thins what assets/twinsen.py made, unwraps it, bakes where each texel is and how
 open it is, paints from that, and exports body_000.glb with one joint per group of
@@ -20,7 +20,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--shapes", type=Path, default=ROOT / "remaster-work/art/twinsen.npz")
 ap.add_argument("--skeleton", type=Path, default=ROOT / "remaster-work/reference/body_000.glb")
 ap.add_argument("--out", type=Path, default=ROOT / "remaster-work/art/twinsen")
-ap.add_argument("--size", type=int, default=1024)
+ap.add_argument("--size", type=int, default=2048)
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 a.out.mkdir(parents=True, exist_ok=True)
 
@@ -143,11 +143,11 @@ uv = np.empty(len(loops) * 2, "f")
 body.data.uv_layers.active.data.foreach_get("uv", uv)
 uv = uv.reshape(-1, 2)
 for i, name in enumerate(names):
-    uv[loops == i] *= dict(head=1.7, eye=2.2, hand=1.2, hair=1.2, sole=.5, belt=.9).get(name, 1)
+    uv[loops == i] *= dict(head=1.7, eye=2.2, hand=1.2, hair=1.2, lock=1.2, tip=1.2, sole=.5, belt=.9).get(name, 1)
 body.data.uv_layers.active.data.foreach_set("uv", uv.ravel())
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.uv.select_all(action="SELECT")
-bpy.ops.uv.pack_islands(margin=.02, margin_method="FRACTION", rotate=True)      # wide: the engine draws steep sides from small copies
+bpy.ops.uv.pack_islands(margin=.012, margin_method="FRACTION", rotate=True)      # wide: the engine draws steep sides from small copies
 bpy.ops.object.mode_set(mode="OBJECT")
 
 # ---------------------------------------------------------------- bakes
@@ -185,8 +185,13 @@ shade = tree.nodes.new("ShaderNodeAmbientOcclusion")
 shade.inputs["Distance"].default_value = .14
 place = bake("place", geometry.outputs["Position"], 1)
 place = np.stack([place[..., 0], place[..., 2], -place[..., 1]], -1) * UNIT
-number = np.rint(bake("part", which.outputs["Fac"], 1)[..., 0]).astype(int) - 1       # -1 where no triangle lies
-opening = bake("open", shade.outputs["Color"], 48)[..., 0]
+both = tree.nodes.new("ShaderNodeCombineXYZ")
+both.inputs[1].default_value = 1
+tree.links.new(which.outputs["Fac"], both.inputs[0])
+seen = bake("part", both.outputs[0], 1)
+# -1 where no triangle lies. A texel half off its piece is an average with nothing, so its place and part are wrong.
+number = np.where(seen[..., 1] > .999, np.rint(seen[..., 0]).astype(int), 0) - 1
+opening = bake("open", shade.outputs["Color"], 24)[..., 0]
 
 # Shade is soft; a lone dark texel is a nick in the mesh.
 stack = np.stack([np.roll(opening, (y, x), (0, 1)) for y in range(-2, 3) for x in range(-2, 3)])

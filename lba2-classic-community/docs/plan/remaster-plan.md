@@ -109,7 +109,7 @@ Built and proven with one lamp and one character before any mass production. New
 - [ ] **H4 · Light and shadow** · L · needs H1
   Linear colour, one soft main light, warm lamps placed from block positions, shadow maps, contact shading and antialiasing. Replaces the old lamp and contact shading tasks. **Done when** a walking character casts and receives shadows, nothing accumulates between frames, and frame time is measured on the desktop at 3440×1440.
 - [ ] **H5 · Everything that covers the scene** · M · needs H2 and H3
-  Fades, lightning palettes, dialogue, inventory, behaviour menu, cutscene bars, transparent sprites and pause. HD pixels have no palette index, so any effect that reads one needs its own handling or a clean fallback. **Done when** each is captured in the house and none shows stale or missing pixels.
+  Fades, lightning palettes, dialogue, inventory, behaviour menu, cutscene bars, transparent sprites and pause. Known already: the top and bottom 40 rows of the house keep their 1997 picture after the start. HD pixels have no palette index, so any effect that reads one needs its own handling or a clean fallback. **Done when** each is captured in the house and none shows stale or missing pixels.
 - [ ] **H6 · Instant switch** · S · needs H2
   A key and a setting toggle 1997 and HD in play. **Done when** switching mid-walk changes only the picture and both launchers still work.
 
@@ -131,6 +131,8 @@ Built and proven with one lamp and one character before any mass production. New
   New mesh for body 0 on the original 19 bones, with smooth skinning at the joints. This is the hardest art in the phase. Work from the exported mesh to keep the proportions. **Done when** idle, walk, run, jump, throw and hit show no broken joints, and you recognise him at once.
   Round 1, 2026-12-25: a first model stands and moves in the engine in all six animations.
   Round 2, same day: the face follows the user's pictures, without eyebrows and with heavy eyelids. It waits for the user's opinion.
+  Round 3, same day: the user approved the face, and the eyes look ahead.
+  Round 4, same day: the hair no longer pinches, the waist bends as one and the dots on the trousers are gone. All six animations hold. It waits for the user to see him in a window.
 - [ ] **C1.5 · Zoé and doors** · L · needs C1.4
   Body 26 on 23 bones, and the two sprite actors (100, the bedroom door, and 101, the painting in the hall) as models. **Done when** dialogue and door movement match the original timing.
 - [ ] **C1.6 · Lighting pass** · M · needs H4, C1.2 and C1.3
