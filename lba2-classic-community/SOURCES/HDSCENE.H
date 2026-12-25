@@ -73,12 +73,12 @@ extern U16 HdScene_DotDepth(S32 x, S32 y, S32 z);
 
 /* A file of the hd folder, whole, for the caller to free. NULL with *why NULL:
    there is no such file. NULL with *why: it cannot be used. */
-extern U8 *HdScene_ReadPack(const char *name, U32 *size, const char **why);
+extern U8 *HdScene_ReadPack(const char *name, U32 *size, const char **why, U32 limit = 0x20000000u);
 
 /* The palette index nearest each texel, which the target keeps under every pixel
    for the blends and the menus' copy of the scene. done is the palette it was
    last worked out for: FALSE, with nothing touched, when that is still the
    scene's. */
-extern S32 HdScene_IndexColours(U8 done[768], const U8 *rgba, U8 *index, U32 texels);
+extern S32 HdScene_IndexColours(U8 done[768], const U8 *rgba, U8 *index, U32 texels, const U8 *palette = NULL);
 
 #endif /* HDSCENE_H */

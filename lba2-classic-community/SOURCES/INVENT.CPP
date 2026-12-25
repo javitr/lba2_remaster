@@ -2764,7 +2764,7 @@ void RestoreScreenCopies(void) {
        itself is in the target: Log opens onto it whole, or the plate stays
        over it until something redraws the room. Inside another modal the
        backup is that one's copy of the scene, which Log keeps. */
-    if (GpuRenderer_IsSceneInterior() && !GpuRenderer_IsFlattened())
+    if ((GpuRenderer_IsSceneInterior() || GpuRenderer_HasRoomPicture()) && !GpuRenderer_IsFlattened())
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
     else
         CopyScreen(ScreenAux, Log);

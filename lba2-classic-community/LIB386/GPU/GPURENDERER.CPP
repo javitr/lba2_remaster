@@ -114,7 +114,7 @@ static S32 s_fboHasTerrain = 0;
    frames). The intake accepts non-Z body / NZW polys when either half is
    set: exterior needs terrain depth, interior needs room colour. */
 static S32 s_fboHasRoom = 0;
-enum { ROOM_BRICKS = 1, ROOM_PICTURE = 2 };
+enum { ROOM_BRICKS = 1, ROOM_PICTURE = 2, ISLE_PICTURE = 3 };
 
 /* Scene space (CubeMode) for draw-param resolution: set beside the scene
    clear index at the terrain pass. Interior bricks write iso depth; body
@@ -2599,7 +2599,8 @@ S32 GpuRenderer_IsSceneInterior(void) {
 }
 
 S32 GpuRenderer_HasRoomPicture(void) {
-    return s_fboHasRoom == ROOM_PICTURE && GpuRenderer_IsSceneInterior();
+    return (s_fboHasRoom == ROOM_PICTURE && GpuRenderer_IsSceneInterior()) ||
+           (s_active && !s_sceneInterior && s_fboHasRoom == ISLE_PICTURE);
 }
 
 void GpuRenderer_SetSoftwarePolys(S32 enabled) {
@@ -3190,6 +3191,38 @@ static bool Common_ModalActive(void) {
            s_flatW == ModeDesiredX && s_flatH == ModeDesiredY;
 }
 
+S32 GpuRenderer_IsleReady(const GpuIsle *isle, const U8 *palette, const U8 *lookup) {
+    if (!s_active || s_backend != &GpuRendererBackendGL || !GL_IsleReady(isle, lookup))
+        return FALSE;
+    for (S32 i = 0; i < 256; i++)
+        s_roomPalette[i] = 0xff000000u | ((U32)palette[3*i] << 16) | ((U32)palette[3*i+1] << 8) | palette[3*i+2];
+    s_fboHasRoom = ISLE_PICTURE;
+    return TRUE;
+}
+
+void GpuRenderer_IsleFree(void) {
+    if (s_active && s_backend == &GpuRendererBackendGL)
+        GL_IsleFree();
+}
+
+void GpuRenderer_IslePass(const GpuIsleView *view, S32 shadow) {
+    GpuDrawParams params;
+    GpuRenderer_FlushBatch();
+    PictureParams(&params, TRUE);
+    params.rowShift = GPU_POLY_ROW_SHIFT;
+    GL_IslePass(view, shadow, &params, Common_ModalActive());
+    s_drawnSincePresent = TRUE;
+}
+
+S32 GpuRenderer_IsleBody(const GpuPicture *texture, const GpuBodyVertex *vertices, U32 count,
+                         const U16 *indices, U32 elements, S32 shadow) {
+    GpuDrawParams params;
+    GpuRenderer_FlushBatch();
+    PictureParams(&params, TRUE);
+    params.rowShift = GPU_POLY_ROW_SHIFT;
+    return GL_IsleBody(texture, vertices, count, indices, elements, shadow, &params);
+}
+
 GpuModalPixel *GpuRenderer_ModalShade(S32 level, const U8 **copy, U8 *alpha) {
     if (!Common_ModalActive())
         return NULL;
@@ -3578,6 +3611,10 @@ void GpuRenderer_SetSceneClearIndex(U8 index) { (void)index; }
 void GpuRenderer_SetSceneInterior(S32 interior) { (void)interior; }
 S32 GpuRenderer_IsSceneInterior(void) { return FALSE; }
 S32 GpuRenderer_HasRoomPicture(void) { return FALSE; }
+S32 GpuRenderer_IsleReady(const GpuIsle *, const U8 *, const U8 *) { return FALSE; }
+void GpuRenderer_IsleFree(void) {}
+void GpuRenderer_IslePass(const GpuIsleView *, S32) {}
+S32 GpuRenderer_IsleBody(const GpuPicture *, const GpuBodyVertex *, U32, const U16 *, U32, S32) { return FALSE; }
 GpuModalPixel *GpuRenderer_ModalShade(S32, const U8 **, U8 *) { return NULL; }
 void GpuRenderer_SetSoftwarePolys(S32 enabled) { (void)enabled; }
 S32 GpuRenderer_GetSoftwarePolys(void) { return FALSE; }

@@ -8,6 +8,7 @@
  *══════════════════════════════════════════════════════════════════════════*/
 
 #include "C_EXTERN.H"
+#include "HDISLE.H"
 #include "DIRECTORIES.H"
 #include "INPUT.H"
 
@@ -91,6 +92,7 @@ void Init3DExt() {
 // Restaure buffers alloués pour la 3D Extérieur: appelé en quittant le
 // programme (PERSO.C)
 void Clear3dExt() {
+    HdIsle_End();
     // libere memoire
     ClearExternalView();
 }
@@ -334,6 +336,7 @@ void AffGrilleExt() {
     ClearAniPoly();
 
     ClsTerrainZBuf();
+    HdIsle_Begin();
 
     ManageSystem(); // for streaming
 
@@ -348,15 +351,18 @@ void AffGrilleExt() {
 
     ManageSystem(); // for streaming
 
+    HdIsle_Cell(CurrentCubeX, CurrentCubeY);
     AffichageTerrainZBuf();
 
     ManageSystem(); // for streaming
 
-    DrawSkySeaZBuf();
+    if (!HdIsle_Active())
+        DrawSkySeaZBuf();
 
     ManageSystem(); // for streaming
 
-    FiltreAnimatedPolys();
+    if (!HdIsle_Active())
+        FiltreAnimatedPolys();
 
     Switch_Fillers(FILL_POLY_TEXTURES);
 

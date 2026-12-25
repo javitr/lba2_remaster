@@ -43,7 +43,7 @@ T_BODY_HEADER *lBody = NULL;
 S32 *Off_Sort = NULL; // Current offset in sort list
 U32 Nb_Sort = 0;      // Nb entries in sort list
 
-T_GROUP_INFO *ListGroupAnim = NULL;    // Current frame anim info
+const T_GROUP_INFO *ListGroupAnim = NULL;    // Current frame anim info
 TYPE_VT16 *PtrPoints = NULL;           // Current point pointer
 TYPE_VT16 *PtrNormales = NULL;         // Current normals pointer
 TYPE_VT16 *PtrNormFaces = NULL;        // Current norm-faces pointer
@@ -278,6 +278,7 @@ static void SetEnvMappedQuadUvs(Struc_Point *points, const STRUC_POLY4_ENV *poly
 
 T_OBJ_ISO_DEPTH Obj_IsoDepth = {0, 0, 0, 0, 0};
 Func_DrawBody *Obj_DrawBody = NULL;
+S32 Obj_BoundsOnly = FALSE;
 
 /* An interior body's point (see T_OBJ_ISO_DEPTH). ProjectListIso leaves half of
    x + z in Z, for the sort; X and Y stay the point's own. nearer is how far in
@@ -1243,6 +1244,8 @@ S32 Sphere(U32 typePoly, void *poly) {
         ScreenXMax = rightX;
     }
 
+    if (Obj_BoundsOnly)
+        return 1;
     S32 z = 0;
 
     if (Fill_Flag_ZBuffer && TypeProj == TYPE_3D) {
@@ -1314,6 +1317,8 @@ S32 Sphere_Transp(U32 typePoly, void *poly) {
         ScreenXMax = rightX;
     }
 
+    if (Obj_BoundsOnly)
+        return 1;
     S32 z = 0;
     if (Fill_Flag_ZBuffer && TypeProj == TYPE_3D) {
         T_OBJ_POINT rotatedP1 = Obj_ListRotatedPoints[sphere->P1];
@@ -1666,56 +1671,16 @@ S32 EntityCreation(T_BODY_HEADER *body) {
         S32 offset = info & 0xFFFFFF;
 
         void *poly = (void *)((U8 *)lBody + offset);
-        Poly_Jump[type](type, poly);
+        /* Spheres enlarge the projected box during display. */
+        if (!Obj_BoundsOnly || type >= MAX_POLYS_TYPE * 4 + MAX_LINES_TYPE)
+            Poly_Jump[type](type, poly);
         // @@Return_Display:
     }
 
     return 1;
 }
 
-S32 ObjectDisplay(T_OBJ_3D *obj) {
-    LIB386_TRACE_CPP("ObjectDisplay", "1", "obj=%p", (void *)obj);
-    // Must we change the texture pointer ?
-    if (obj->Texture != NULL && obj->Texture != (void *)-1) {
-        ObjPtrMap = (U8 *)obj->Texture;
-    }
-
-    // Init 2D box
-    ScreenXMin = 0x7FFFFFFF;
-    ScreenYMin = 0x7FFFFFFF;
-
-    ScreenXMax = 0x80000000;
-    ScreenYMax = 0x80000000;
-
-    S32 x = obj->X;
-    S32 y = obj->Y;
-    S32 z = obj->Z;
-
-    if (TypeProj == TYPE_3D) {
-        LongRotatePoint(&MatriceWorld, x, y, z);
-
-        x = X0;
-        y = Y0;
-        z = Z0;
-    }
-
-    x -= CameraXr;
-    y -= CameraYr;
-    z -= CameraZr;
-
-    // Object world position
-    PosXWr = x;
-    PosYWr = y;
-    PosZWr = z;
-
-    // Get either body's number or body's ptr
-    void *body = obj->Body.Ptr;
-
-    // Convert it to a ptr
-    if (TransFctBody != NULL) {
-        body = TransFctBody(obj->Body.Num);
-    }
-
+const TYPE_MAT *Obj_Pose(const T_OBJ_3D *obj, T_BODY_HEADER *body) {
     // ┌─────────────────────────────────────────────────────────────────┐
     // │                                                                 │
     // │                          GEOMETRY                               │
@@ -1845,6 +1810,54 @@ S32 ObjectDisplay(T_OBJ_3D *obj) {
         }
     }
 
+    return TabMat;
+}
+
+S32 ObjectDisplay(T_OBJ_3D *obj) {
+    LIB386_TRACE_CPP("ObjectDisplay", "1", "obj=%p", (void *)obj);
+    // Must we change the texture pointer ?
+    if (obj->Texture != NULL && obj->Texture != (void *)-1) {
+        ObjPtrMap = (U8 *)obj->Texture;
+    }
+
+    // Init 2D box
+    ScreenXMin = 0x7FFFFFFF;
+    ScreenYMin = 0x7FFFFFFF;
+
+    ScreenXMax = 0x80000000;
+    ScreenYMax = 0x80000000;
+
+    S32 x = obj->X;
+    S32 y = obj->Y;
+    S32 z = obj->Z;
+
+    if (TypeProj == TYPE_3D) {
+        LongRotatePoint(&MatriceWorld, x, y, z);
+
+        x = X0;
+        y = Y0;
+        z = Z0;
+    }
+
+    x -= CameraXr;
+    y -= CameraYr;
+    z -= CameraZr;
+
+    // Object world position
+    PosXWr = x;
+    PosYWr = y;
+    PosZWr = z;
+
+    // Get either body's number or body's ptr
+    void *body = obj->Body.Ptr;
+
+    // Convert it to a ptr
+    if (TransFctBody != NULL) {
+        body = TransFctBody(obj->Body.Num);
+    }
+
+    Obj_Pose(obj, (T_BODY_HEADER *)body);
+
     // ******************
     // *** PROJECTION ***
     // ******************
@@ -1859,6 +1872,12 @@ S32 ObjectDisplay(T_OBJ_3D *obj) {
     }
 
     if (Obj_DrawBody != NULL && Fill_Flag_3DPass && Obj_DrawBody(obj, lBody, TabMat)) {
+        if (TypeProj == TYPE_3D) {
+            Obj_BoundsOnly = TRUE;
+            S32 visible = EntityCreation(lBody);
+            Obj_BoundsOnly = FALSE;
+            return visible;
+        }
         return 1;
     }
 

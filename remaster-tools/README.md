@@ -56,6 +56,20 @@ Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` o
 
 Try packs in `packs-c15` first and copy them to `packs-twinsen` when they are good.
 
+## The island outdoors
+
+```
+py go.py faro [--storm]                    # open the game at a place of places.txt; remaster-work/Ir-a.cmd is the menu
+cd assets; py pack_isle.py CITABAU         # sun; CITADEL is the storm. 30 s each, both at once is fine
+py shared.py                               # which scenery bodies the islands share, by key
+```
+
+- Light, sky, sea, fog and exposure of each weather are in `WEATHER` of `pack_isle.py`; ground materials in `PAGE`, their colours in `MEAN`; walls and boards of what is still 1997's in `OBJECT`.
+- Models are Blender scripts on `blender/isle_kit.py`: `isle_plants.py`, `isle_street.py`, `isle_houses.py`. Each names the body keys it replaces, so a model serves every island that has that body.
+- Packs come out in `remaster-work/packs-isle`; copy them to `packs-twinsen` to play them. Format and engine side: "isle" in the engine's `docs/RENDERER.md`.
+- Comparing states outdoors in the storm: add `hide rain 1`. A drop that lands draws a random number, and where it lands is read from the picture, so 1997 itself changes with the width of the window.
+- `ui dialog` and `ui found-object` need `skipmodals 0` before them.
+
 ## Delegate to ChatGPT's models
 
 ```sh

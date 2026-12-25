@@ -1,6 +1,7 @@
 #include "DEFINES.H"
 
 #include <SYSTEM/QSORT.H>
+#include "../HDISLE.H"
 
 /*══════════════════════════════════════════════════════════════════════════*
 		      █▀▀▀▄ █▀▀▀▀ █▀▀▀▀ █▀▀▀█ █▀▀▀█ ██▀▀▀
@@ -380,6 +381,8 @@ void AffichageObjetDecorsZBuf(void) {
                                      clipzstart,
                                      ptrtri->Zrot - StartZFog));
 
+        Obj_BoundsOnly = HdIsle_Decor(ptrobj->Body & 0xFFFF, ptrobj->Xworld, ptrobj->Yworld,
+                                     ptrobj->Zworld, ptrobj->Beta);
         if (BodyDisplay(ptrobj->Xworld,
                         ptrobj->Yworld,
                         ptrobj->Zworld,
@@ -392,6 +395,7 @@ void AffichageObjetDecorsZBuf(void) {
                 ptrobj->Body |= DEC_DRAWN;
             }
         }
+        Obj_BoundsOnly = FALSE;
     }
 
     //	Switch_Fillers( FILL_TEXTURES_ON );

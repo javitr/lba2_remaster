@@ -5,7 +5,7 @@
 #include <OBJECT/AFF_OBJ.H>
 
 /* HD bodies: a skinned model in place of a 1997 body's polygons, under HdScene
- * and in its rooms (HDSCENE.H).
+ * in rooms and on islands (HDSCENE.H, HDISLE.H).
  *
  * The engine still poses the 1997 body: its groups' matrices, its points, its box
  * and everything that reads them are as they were. The model hangs from those
@@ -16,6 +16,7 @@
 
 /* Check before sorting a separate shadow. Enable only around ObjectDisplay. */
 extern S32 HdBody_PrepareLight(const T_OBJ_3D *obj);
+extern void HdBody_CastIsle(const T_OBJ_3D *obj);
 extern void HdBody_SetLight(S32 lit, S32 cast);
 /* For Obj_DrawBody (AFF_OBJ.H): TRUE when the model was drawn. */
 extern S32 HdBody_Draw(const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *groups);

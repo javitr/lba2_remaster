@@ -648,6 +648,53 @@ asked just before `AffScene`): the scene drawn so far went with the backend
 that drew it. The switch can run inside a present, in the middle of
 `AffScene`, whose caller then resets `FirstTime`, so it is not set there.
 
+### HD islands
+
+With `GpuScene` and `HdScene` enabled, desktop OpenGL 3.3 compatibility or newer can
+draw `isle_<IslandName>.hdp` from the same directory as the room packs.
+[HDISLE.CPP](../SOURCES/HDISLE.CPP) checks the island before replacing any
+polygons and caches a failed lookup until the island changes or HD is toggled.
+A missing or invalid pack, an incomplete island, insufficient GPU resources or
+an unavailable GL feature leaves the 1997 exterior in place. Software, GLES
+and SDL3 GPU keep their existing paths.
+
+[HDISLEPACK.H](../SOURCES/HDISLEPACK.H) reads LBHI v1 in little-endian words.
+The 16-byte header contains the magic, version, `HdPack_Sum` starting at byte
+12 and total length. The 40 environment floats and eight counts occupy the
+next 192 bytes. Then come the sRGB albedo and linear material arrays, layer
+repeats, 32-byte vertices, absolute U32 indices, OBL ranges and variable-size
+cube records. Each cube has 15 words, eight floats per point light and three
+RGBA maps in increasing x then z order. The first two maps weight layers 0–3
+and 4–7. The last holds occlusion, normalized water depth, foam bias and zero.
+Use one record per occupied `IsleMapIndex` cell and positive repeats for ground
+layers. All-ones denotes an unused layer. The reader accepts up to 256 layers,
+4096 per texture dimension, 16 million vertices, 48 million indices, 65536
+unique body IDs, 256 cells and 64 lights per cell. The U32 file length must be under 4 GiB.
+
+The ordinary horizon walk still loads the neighbouring cells. Scenery keeps
+its game-variable checks, sort, original projection, sphere bounds and
+`DEC_DRAWN` calculation. Only the paint step is suppressed for a matching
+model. Unmatched scenery goes into the terrain snapshot. On objects-only
+frames the island restores its depth as well as colour. Each displayed
+scene uses one read of the platform clock for the waves, clouds and wind.
+
+[ISLE_GL.CPP](../LIB386/GPU/GL/ISLE_GL.CPP) shares the GL target and picture
+cache with the room renderer. Its opening constants tune the look. The sun
+pass uses a texel-aligned 40000-unit orthographic box, a 4096-square depth
+map when available and filtered comparisons. The same pose routine supplies
+animated casters and the colour pass. Only bodies with HD replacements skip
+the original blob. The forward pass shades in linear RGB, writes display
+colour and a palette index, and uses a separate opacity output for water.
+The picture flag selects the room renderer's modal, blend and fade handling.
+
+[HDISLE.H](../SOURCES/HDISLE.H) captures the live float camera before the
+horizon walk. It projects the 65 by 65 lattice once per background change,
+including both x87 rounding steps. The shader uses homogeneous near clipping,
+the polygon row offset and the target's engine-pixel scale. It writes reversed
+16-bit `GET_ZO` depth before the normal exterior depth readback. The sky leaves
+far depth. Run `test_hd_isle` for malformed pack cases and comparison against
+the engine cameras.
+
 ## Matching the software fillers
 
 The GPU path draws each polygon the way the software filler for its type

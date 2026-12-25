@@ -1,5 +1,6 @@
 #include "C_EXTERN.H"
 #include "HDBODY.H"
+#include "HDISLE.H"
 #include "HDLIGHT.H"
 #include "HDSCENE.H"
 #include "HDSKIN.H"
@@ -152,11 +153,14 @@ static void IndexBody(HdBody *b) {
 /* A flying actor's shadow can precede its body in the sort. Check the
    skeleton and all GL resources before giving up either kind of blob. */
 S32 HdBody_PrepareLight(const T_OBJ_3D *obj) {
-    if (TypeProj != TYPE_ISO || !HdScene_Light(NULL))
+    const S32 outside = TypeProj == TYPE_3D && HdIsle_Active();
+    if (!outside && (TypeProj != TYPE_ISO || !HdScene_Light(NULL)))
         return FALSE;
     HdBody *b = FindBody((S32)obj->Body.Num, TransFctBody ? NULL : (const T_BODY_HEADER *)obj->Body.Ptr);
     if (!b->data)
         return FALSE;
+    if (outside)
+        return TRUE;
     IndexBody(b);
     return GpuRenderer_PrepareBodyLight(&b->texture);
 }
@@ -195,6 +199,41 @@ static void PoseBones(const T_BODY_HEADER *body, const TYPE_MAT *groups, HdBone 
     }
 }
 
+/* The perspective skeleton already includes the camera rotation. Undo it
+   before projecting into the sun's view or lighting in island coordinates. */
+static S32 IsleBody(HdBody *b, const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *groups, S32 cast) {
+    HdBone bones[HDSKIN_MAX_GROUPS];
+    PoseBones(body, groups, bones);
+    const float *m = &MatriceWorld.F.M11;
+    for (U32 i = 0; i < b->skin.vertices; i++) {
+        float p[3], n[3];
+        GpuBodyVertex *v = b->posed + i;
+        HdSkin_Pose(b->skin.vertex + i * HDSKIN_VERTEX, bones, p, n);
+        for (S32 j = 0; j < 3; j++) {
+            v->world[j] = m[j] * p[0] + m[j + 3] * p[1] + m[j + 6] * p[2];
+            v->normal[j] = m[j] * n[0] + m[j + 3] * n[1] + m[j + 6] * n[2];
+        }
+        v->world[0] += obj->X;
+        v->world[1] += obj->Y;
+        v->world[2] += obj->Z;
+    }
+    return GpuRenderer_IsleBody(&b->texture, b->posed, b->skin.vertices, b->triangles, b->skin.indices, cast);
+}
+
+void HdBody_CastIsle(const T_OBJ_3D *obj) {
+    if (!HdIsle_Active())
+        return;
+    T_BODY_HEADER *body = (T_BODY_HEADER *)(TransFctBody ? TransFctBody(obj->Body.Num) : obj->Body.Ptr);
+    HdBody *b = FindBody((S32)obj->Body.Num, body);
+    if (body && b->data && b->skin.groups == (U32)body->NbGroupes) {
+        S32 x = X0, y = Y0, z = Z0;
+        IsleBody(b, obj, body, Obj_Pose(obj, body), TRUE);
+        X0 = x;
+        Y0 = y;
+        Z0 = z;
+    }
+}
+
 /* IsoDepth_Point, unrounded: x + z from the body's origin, moved in front of the
    back of the cell it stands in. */
 static float PointDepth(const float p[3]) {
@@ -221,6 +260,10 @@ S32 HdBody_Draw(const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *
                 lz = (float)CameraZLight / LIB_NORMAL_UNIT;
     U32 i;
 
+    if (TypeProj == TYPE_3D && BodyLit && HdIsle_Active()) {
+        b = FindBody((S32)obj->Body.Num, body);
+        return b->data && (U32)body->NbGroupes == b->skin.groups && IsleBody(b, obj, body, groups, FALSE);
+    }
     if (!Obj_IsoDepth.On || TypeProj != TYPE_ISO || !GpuRenderer_HasBodies())
         return FALSE;
     b = FindBody((S32)obj->Body.Num, body);

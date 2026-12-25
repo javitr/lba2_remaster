@@ -8,6 +8,7 @@
 #include "DEMO_SEED.H"
 #include "HDSCENE.H" /* an interior's depth in place of the wall paste */
 #include "HDSPRITE.H"
+#include "HDISLE.H"
 #include "HDBODY.H"
 #include "FOLLOWCAM.H" /* FollowCamera: camera zones re-aim the Auto camera; the interior follow's cuts */
 #include "RECORD.H"    /* Record_SeedHook: the boot scene load's seed on a replay */
@@ -5389,7 +5390,7 @@ void FixeCinemaMode(S32 flagflip) {
 void RestoreCinemaMode(void) {
     if (!CinemaMode
             AND(ClipWindowYMin > 0 OR ClipWindowYMin != LastYCinema)) {
-        Cinema_RestoreBands(HdScene_HasRoomPicture(), GpuRenderer_IsFlattened());
+        Cinema_RestoreBands(HdScene_HasRoomPicture() || HdIsle_Active(), GpuRenderer_IsFlattened());
     }
 }
 
@@ -6305,6 +6306,14 @@ startaffscene:
            includes the baked actors, which must not get an extra update. */
         flagflip = FlagFlip = AFF_OBJETS_FLIP;
         BoxReset();
+        if (CubeMode == CUBE_EXTERIEUR && GpuRenderer_IsActive() && (HdIsle_Active() || HdScene)) {
+            RefreshGrille();
+            if (!HdIsle_Active())
+                GpuRenderer_ReadbackDepthBuffer();
+            GpuRenderer_SnapshotTerrain();
+            BoxStaticAdd(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1);
+            break;
+        }
         if (GpuRenderer_IsSceneInterior()) {
             /* Bars on their way out uncover rows that no later frame paints
                (see AFF_ALL_FLIP): paint behind them now. */
@@ -6352,7 +6361,7 @@ startaffscene:
             GpuRenderer_FlattenObjects(Log, ClipWindowXMin, ClipWindowYMin, ClipWindowXMax, ClipWindowYMax, TRUE);
         if (!FlagAnimWhoSpeak) {
             RestoreCinemaMode(); // Scrolle les bandes noires
-            if (CubeMode == CUBE_EXTERIEUR)
+            if (CubeMode == CUBE_EXTERIEUR && !HdIsle_Active())
                 DrawAnimatedPolys();
         }
         break;
@@ -6403,7 +6412,8 @@ startaffscene:
            (and the bodies that follow) live in the FBO, so the room is
            snapshotted for AFF_OBJETS the same way exterior terrain is. */
         if (GpuRenderer_IsActive() AND CubeMode == CUBE_EXTERIEUR) {
-            GpuRenderer_ReadbackDepthBuffer();
+            if (!HdIsle_Active())
+                GpuRenderer_ReadbackDepthBuffer();
             /* Static-camera frames (AFF_OBJETS) redraw the flagged objects but
                never the terrain, so the offscreen target would keep each
                frame's shadows and washed animated polys and smear them into
@@ -6444,6 +6454,7 @@ startaffscene:
 
     NbTriObj = 0;
     memset(LightEntry, 0, sizeof LightEntry);
+    HdIsle_Shadow();
 
     /*------------------------------------------------------------------------*/
 
@@ -6559,8 +6570,10 @@ startaffscene:
 
         if (Shadow AND !SceneHide_Is(SCENE_HIDE_SHADOW, 0)) {
             if (!(ptrobj->Flags & NO_SHADOW)) {
-                if (lit)
+                if (lit) {
                     LightEntry[entry] |= LIGHT_CAST;
+                    HdBody_CastIsle(&ptrobj->Obj);
+                }
                 if ((ptrobj->CarryBy != -1)
                         OR((ptrobj->CodeJeu >> 4) == CJ_FOOT_WATER)) {
                     ptrobj->WorkFlags |= DRAW_SHADOW;
@@ -6592,6 +6605,8 @@ startaffscene:
     }
 
     /*------------------------------------------------------------------------*/
+    HdIsle_Colour();
+
     /* objet temporaires (throw, bonus...) */
 
     ptrextra = ListExtra;

@@ -65,8 +65,44 @@ void GpuRenderer_SetSceneInterior(S32 interior);
 // Screen) and rebuild the Screen re-blit plate AffGraph/CopyMask expect on
 // AFF_ALL frames. Always false with the flag off or no backend.
 S32 GpuRenderer_IsSceneInterior(void);
-// The target itself holds a room picture, even while a menu changes settings.
+// The target holds a room or island picture, even while a menu changes settings.
 S32 GpuRenderer_HasRoomPicture(void);
+
+/* Outdoor geometry stays resident across camera cuts. Offsets and lights
+   are relative to the current cube, including the horizon's instances. */
+typedef struct GpuIsleRange {
+    U32 first, count;
+    float centre[3], radius;
+} GpuIsleRange;
+typedef struct GpuIsleCube {
+    U32 x, z, layer[8], lights;
+    const U8 *maps[3];
+    float light[64][8];
+    GpuIsleRange ground, plants;
+} GpuIsleCube;
+typedef struct GpuIsle {
+    float env[40], repeat[256];
+    U32 size, layers, splat, aux, vertices, indices, cubes;
+    const U8 *vertex, *index, *albedo, *material;
+    GpuIsleCube cube[256];
+} GpuIsle;
+typedef struct GpuIsleDraw {
+    const GpuIsleRange *range;
+    S32 cube; /* map slice, -1 for open sea */
+    float x, y, z, cosine, sine;
+    U32 water, grid;
+} GpuIsleDraw;
+typedef struct GpuIsleView {
+    float rotation[9], eye[3], rotated[3], centre[2], ratio[2], nearZ, factor;
+    float origin[2], sea, time;
+    U32 count;
+    GpuIsleDraw draw[2048];
+    U32 grids;
+    float corner[9][65 * 65][4]; /* screen x/y, camera depth, pack elevation */
+} GpuIsleView;
+S32 GpuRenderer_IsleReady(const GpuIsle *isle, const U8 *palette, const U8 *lookup);
+void GpuRenderer_IsleFree(void);
+void GpuRenderer_IslePass(const GpuIsleView *view, S32 shadow);
 // Force subsequent Fill_Poly calls onto the software rasterizer while the
 // backend stays active. Used for one-shot Screen-plate passes that must leave
 // palette indices in Log (the inventory shade maps those indices through the
@@ -271,6 +307,8 @@ typedef struct GpuBodyVertex {
     float light;
     float world[3], normal[3], ambient[4]; /* linear RGB, key visibility */
 } GpuBodyVertex;
+S32 GpuRenderer_IsleBody(const GpuPicture *texture, const GpuBodyVertex *vertices, U32 count,
+                         const U16 *indices, U32 elements, S32 shadow);
 typedef struct GpuLightTile {
     const GpuPicture *picture;
     float x, y, w, h;

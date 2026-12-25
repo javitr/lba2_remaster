@@ -48,23 +48,23 @@ PAGE = [["paving", "seabed", "rock", "cobbles", "paving", "seabed", "grass", "gr
         ["rock", "rock", "rock", "rock", "mossrock", "mossrock", "rock", "rock"],
         ["rock", "rock", "rock", "rock", "mossrock", "mossrock", "rock", "rock"]]
 # The mean colour each new texture is brought to: 1997's in daylight, a little richer.
-MEAN = dict(grass=(100, 124, 52), dirt=(146, 104, 72), rock=(146, 138, 142), mossrock=(134, 134, 120), paving=(152, 146, 134), cobbles=(138, 130, 134),
-            sand=(226, 198, 146), slab=(204, 196, 180), seabed=(196, 194, 150), soil=(82, 62, 48), rubble=(160, 148, 130), ashlar=(170, 168, 162),
+MEAN = dict(grass=(92, 120, 50), dirt=(132, 101, 73), rock=(122, 116, 122), mossrock=(108, 112, 94), paving=(142, 136, 124), cobbles=(126, 118, 124),
+            sand=(214, 188, 142), slab=(186, 178, 162), seabed=(196, 194, 150), soil=(82, 62, 48), rubble=(160, 148, 130), ashlar=(170, 168, 162),
             plaster=(222, 214, 198), shingles=(150, 88, 62), slates=(112, 104, 136), planks=(146, 104, 70), bark=(120, 88, 62), palmbark=(140, 106, 72),
             marble=(206, 204, 198), iron=(70, 80, 88))
 BANK = {1: "dirt", 6: "sand", 14: "slab", 4: "slab"}         # flat colours: earth, beach, walls, the dome's floor
 
 # The scenery page (256 texels): x0, y0, x1, y1 of the walls and boards that repeat, and the new material for them.
 OBJECT = [((0, 0, 32, 32), "rubble"), ((88, 0, 128, 64), "planks"), ((128, 0, 160, 64), "slates"), ((0, 64, 32, 96), "slates"),
-          ((32, 64, 48, 80), "planks"), ((0, 96, 48, 160), "marble"), ((32, 192 - 32, 48, 192), "marble"), ((128, 96, 160, 128), "plaster"),
+          ((32, 64, 48, 80), "planks"), ((0, 96, 32, 160), "marble"), ((128, 96, 160, 128), "plaster"),
           ((128, 128, 160, 192), "ashlar"), ((103, 192, 128, 224), "rubble"), ((32, 224, 64, 256), "marble"), ((64, 224, 98, 256), "ashlar")]
 
 WEATHER = dict(
     citabau=dict(sun=(-.45, .62, .5), light=(3.3, 2.85, 2.2), up=(.42, .56, .82), down=(.24, .21, .15), fog=(.50, .66, .80), far=(22000, 90000),
-                 zenith=(.09, .25, .62), horizon=(.55, .72, .86), cloud=(1.0, .97, .92), cover=.42, shallow=(.10, .42, .44), deep=(.012, .09, .17),
-                 depth=1400, waves=.5, wind=(.32, .18), wet=0, exposure=.85),
-    citadel=dict(sun=(-.45, .72, .4), light=(.34, .40, .55), up=(.11, .14, .21), down=(.045, .05, .06), fog=(.045, .06, .09), far=(6000, 42000),
-                 zenith=(.02, .03, .05), horizon=(.055, .075, .11), cloud=(.10, .12, .16), cover=1, shallow=(.03, .075, .085), deep=(.006, .018, .03),
+                 zenith=(.09, .25, .62), horizon=(.55, .72, .86), cloud=(1.0, .97, .92), cover=.42, shallow=(.08, .46, .47), deep=(.008, .105, .19),
+                 depth=1400, waves=.5, wind=(.32, .18), wet=0, exposure=.68),
+    citadel=dict(sun=(-.45, .72, .4), light=(.25, .33, .50), up=(.060, .085, .145), down=(.026, .030, .040), fog=(.020, .030, .050), far=(6000, 42000),
+                 zenith=(.010, .016, .030), horizon=(.028, .042, .068), cloud=(.055, .070, .105), cover=1, shallow=(.018, .052, .062), deep=(.004, .013, .024),
                  depth=1100, waves=1, wind=(.75, .4), wet=.85, exposure=1.35))
 
 
@@ -80,7 +80,7 @@ def texture(name, size, relief, rough):
     else:
         rgb = np.asarray(Image.open(path).convert("RGB").resize((size, size), Image.LANCZOS), float)
     if (want := MEAN.get("paving" if name == "pavingx" else name)) and path.exists():
-        rgb = np.clip(rgb * (np.array(want) / rgb.mean((0, 1))) ** .8, 0, 255)
+        rgb = np.clip(rgb * (np.array(want) / rgb.mean((0, 1))) ** .92, 0, 255)
     if name == "pavingx":
         rgb = rgb.transpose(1, 0, 2)
     if name in CUT:
@@ -92,6 +92,9 @@ def texture(name, size, relief, rough):
         solid = alpha > .6                          # colour runs on under the edge, so mipmaps do not darken it
         near = nd.distance_transform_edt(~solid, return_distances=False, return_indices=True)
         rgb = rgb[near[0], near[1]]
+        if name == "turf":                               # the blades take the lawn's colour
+            rgb = np.clip(rgb * (np.array((112, 142, 58)) / rgb[solid].mean(0)), 0, 255)
+            rgb = rgb.mean((0, 1)) + (rgb - rgb.mean((0, 1))) * .7
     lum = rgb @ (.3, .59, .11) / 255
     high = lum - nd.gaussian_filter(lum, size / 12, mode="wrap")
     high = nd.gaussian_filter(high, size / 900, mode="wrap")
@@ -206,6 +209,7 @@ class Mesh:
         v = np.zeros(n, [("p", "<f4", 3), ("n", "i1", 4), ("uv", "<f4", 2), ("c", "u1", 4), ("m", "u1", 4)])
         v["p"], v["uv"], v["c"] = pos, uv, tint
         v["n"][:, :3] = np.clip(np.round(np.asarray(normal) * 127), -127, 127)
+        v["n"][~v["n"].any(1), 1] = 127                 # a face without area has no side
         v["m"][:, 0], v["m"][:, 1], v["m"][:, 2] = layer, flags, sway
         first = self.ni
         self.parts.append(v)
@@ -298,7 +302,7 @@ def plants(mesh, c, grassy, bloom, normals, at, layers, rng):
             W.append(np.tile([0, 0, 255, 255], (n, 1)))
         P, N, U, C, W = (np.concatenate(v).reshape(-1, *np.shape(v[0])[2:]) for v in (P, N, U, C, W))
         C = C.copy()
-        C[W == 0, 3] = C[W == 0, 3] * .45                           # dark at the root
+        C[W == 0, 3] = C[W == 0, 3] * .7                           # dark at the root
         q = np.arange(len(P) // 4)[:, None] * 4
         mesh.add(P, N, U, C, layers.index(layer), CUTOUT | LEAF | SWAY, W, (q + [0, 1, 2, 0, 2, 3]))
 
@@ -314,7 +318,7 @@ def plants(mesh, c, grassy, bloom, normals, at, layers, rng):
     n = len(x)
     dry = rng.uniform(.75, 1.05, (n, 1)) * np.array([[1.0, 1.0, .9]]) + rng.uniform(-.06, .06, (n, 3))
     tint = np.c_[np.clip(dry, 0, 1) * 255, np.full(n, 255)].astype(np.uint8)
-    cards(x, z, rng.uniform(260, 430, n), rng.uniform(110, 210, n) + 110 * np.clip(thick, 0, 1), rng.integers(0, 4, n), "turf", tint)
+    cards(x, z, rng.uniform(190, 330, n), rng.uniform(80, 150, n) + 90 * np.clip(thick, 0, 1), rng.integers(0, 4, n), "turf", tint)
     # Flowers: where 1997 painted them, in the nearest of the four colours, and a few loose ones in the meadows.
     spots = np.argwhere(bloom.any(-1))
     if len(spots):
@@ -335,13 +339,35 @@ def plants(mesh, c, grassy, bloom, normals, at, layers, rng):
 
 
 # -------------------------------------------------------------------- scenery
+def tiles(q, raw, w, h):
+    """A face whose picture repeats, cut where it starts again: polygons of (point, uv inside the window)."""
+    for t in ((0, 1, 2), (0, 2, 3))[:len(q) - 2]:
+        full = np.c_[q[list(t)], raw[list(t)]]
+        lo, hi = np.floor(full[:, 3:].min(0) / (w, h) + 1e-6), np.ceil(full[:, 3:].max(0) / (w, h) - 1e-6)
+        for j in range(int(lo[1]), max(int(hi[1]), int(lo[1]) + 1)):
+            for i in range(int(lo[0]), max(int(hi[0]), int(lo[0]) + 1)):
+                part = full
+                for axis, at, sign in ((3, i * w, 1), (3, i * w + w, -1), (4, j * h, 1), (4, j * h + h, -1)):
+                    d = (part[:, axis] - at) * sign if len(part) else []
+                    out = []
+                    for a in range(len(part)):
+                        b = (a + 1) % len(part)
+                        if d[a] >= 0:
+                            out.append(part[a])
+                        if (d[a] > 0 > d[b]) or (d[a] < 0 < d[b]):
+                            out.append(part[a] + (part[b] - part[a]) * d[a] / (d[a] - d[b]))
+                    part = np.array(out)
+                if len(part) > 2:
+                    yield part[:, :3], np.clip(part[:, 3:] - (i * w, j * h), .3, (w - .3, h - .3))
+
+
 def old_body(mesh, data, layers, tall):
     """A 1997 body in the new materials: walls and boards by what the page shows there, the rest its own picture or colour."""
     b, pal = M.Body(data), L.palette().astype(float)
     p, _ = b.pose(None)
     lo, hi = p[:, 1].min(), max(p[:, 1].max(), p[:, 1].min() + 1)
     P, N, U, C, Y, F, idx = [], [], [], [], [], [], []
-    for f, colour, uv, kind in b.faces:
+    for (f, colour, uv, kind), window in zip(b.faces, b.windows):
         q = p[list(f)]
         n = np.cross(q[1] - q[0], q[2] - q[0])
         if len(f) == 4 and np.linalg.norm(n) < 1:
@@ -354,6 +380,10 @@ def old_body(mesh, data, layers, tall):
             u = np.zeros((len(f), 2)); box = 1.0
         else:
             mid, u = uv.mean(0), uv / 256
+            (wx, wy, ww, wh), raw = window
+            again = (raw.max(0) > (ww + 1, wh + 1)).any()
+            if again:
+                mid = np.array([wx + ww / 2, wy + wh / 2])
             layer, flags = "page", CUTOUT
             for (x0, y0, x1, y1), name in OBJECT:
                 if x0 <= mid[0] < x1 and y0 <= mid[1] < y1:
@@ -366,6 +396,13 @@ def old_body(mesh, data, layers, tall):
             down = np.cross(n, side)
             down = down if down[1] <= 0 else -down
             u = np.stack([q @ side, q @ down], 1) / (box * T)
+        elif uv is not None and again:
+            for part, inside in tiles(q, raw, ww, wh):
+                k, m = len(P), len(part)
+                P += list(part); N += [n] * m; U += list((inside + (wx, wy)) / 256); Y += [layers.index("page")] * m; F += [CUTOUT] * m
+                C += [(255, 255, 255, 120 + 135 * np.clip((y - lo) / min(hi - lo, 700), 0, 1) if tall else 235) for y in part[:, 1]]
+                idx += [v for i in range(1, m - 1) for v in (k, k + i, k + i + 1)]
+            continue
         k = len(P)
         P += list(q); N += [n] * len(f); U += list(u); Y += [layers.index(layer)] * len(f); F += [flags] * len(f)
         ao = 120 + 135 * np.clip((q[:, 1] - lo) / (min(hi - lo, 700)), 0, 1) if tall else np.full(len(f), 235)
@@ -426,7 +463,13 @@ def main():
     hollow = sum(k * np.clip((nd.gaussian_filter(h, s) - h) / (s * T), 0, 1) for s, k in ((1, .9), (3, 1.0), (7, .8)))
     shade = np.clip(1 - hollow, .35, 1)
     land = nd.binary_dilation(solid & ~wet)
-    deep = nd.zoom(np.clip(nd.distance_transform_edt(~land) / 11, 0, 1) ** 1.2, AUX // 64, order=1)
+    deep = np.clip(nd.distance_transform_edt(~land) / 11, 0, 1) ** 1.2
+    charted = np.zeros_like(solid)                                  # beyond the island's cubes the sea is deep: arrive there deep
+    for c in isle.cubes:
+        charted[(c.y - oy) * 64:(c.y - oy + 1) * 64, (c.x - ox) * 64:(c.x - ox + 1) * 64] = True
+    edge = nd.distance_transform_edt(np.pad(charted, 1))[1:-1, 1:-1] - 1
+    deep = np.where(land, deep, np.maximum(deep, np.clip(1 - edge / 9, 0, 1)))
+    deep = nd.zoom(deep, AUX // 64, order=1)
     # Weights: a little noise bends the pixel steps of 1997 into natural edges, and a blur joins them.
     size = full.shape
     warp = [nd.zoom(rng.normal(size=(size[0] // 10 + 1, size[1] // 10 + 1)), 10, order=3)[:size[0], :size[1]] * 2.6 for _ in range(2)]
@@ -463,6 +506,7 @@ def main():
     weights[rock] *= 1 - m
     # A shore: sand under water everywhere near it.
     under = np.clip(nd.zoom(nd.gaussian_filter(wet.astype(np.float32), .6), FINE // 2, order=1) * 1.6, 0, 1)
+    under *= np.clip((330 - nd.zoom(h[:-1, :-1], FINE // 2, order=1)) / 260, 0, 1)          # not up the rocks that stand in it
     for i in range(len(names)):
         if i != names.index("seabed"):
             weights[i] *= 1 - under

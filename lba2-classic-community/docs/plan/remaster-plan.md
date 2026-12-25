@@ -162,7 +162,17 @@ From C2, the secret scene (room 1, behind the bedroom door) is done, 2026-12-25,
 | C6 | Emerald Moon and Esmer bases | Bases, shuttles, moon surface | Libraries 4 and 6 (198 block types), 30 to 60 objects |
 | C7 | Zeelich | Otringal, palace, casino, islands, mines, Mosquibees, finale | The remaining libraries and more than half of the exterior objects |
 
-C3 needs its own design step. Outdoors uses a perspective camera, terrain height data and [another depth path](GPU_SCENE_PLAN.md). Exterior objects can use the H3 route, since they are drawn by the same function.
+**C3, brought forward on 2026-12-26 at the user's request.** Both weathers of the island are drawn from `isle_NAME.hdp`.
+
+- [x] **C3.1 · Engine** · terrain, scenery, sea, sky, wind, sun shadows and street lamps in true colour, with the same switch as the house.
+- [x] **C3.2 · Ground and sea** · new materials for all nine cubes, lawn and flowers where 1997 painted them.
+- [x] **C3.3 · First models** · 7 plants, 18 pieces of street furniture, 27 house bodies: 47 of the island's 86 bodies in the storm.
+- [ ] **C3.4 · The other bodies** · the statue, the spaceship, the tent, the dome, the barriers and the party's props still have 1997's shape in new materials.
+- [ ] **C3.5 · Townspeople and the Dino-Fly** · they look flat beside the new ground.
+- [ ] **C3.6 · Cliffs, seabed and storm** · hard polygon edges on cliffs and under shallow water; crowns of the round trees a little dark.
+- [ ] **C3.7 · Play it** · the start of the game outdoors, on foot, in both weathers.
+
+The next island is cheapest where bodies repeat: 126 are in more than one island.
 
 ## Risks
 

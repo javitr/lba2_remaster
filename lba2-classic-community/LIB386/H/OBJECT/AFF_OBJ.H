@@ -172,6 +172,8 @@ extern T_OBJ_ISO_DEPTH Obj_IsoDepth;
 // drew; FALSE, or no function, and the body's own polygons are drawn.
 typedef S32(Func_DrawBody)(const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *groups);
 extern Func_DrawBody *Obj_DrawBody;
+extern S32 Obj_BoundsOnly;
+extern const TYPE_MAT *Obj_Pose(const T_OBJ_3D *obj, T_BODY_HEADER *body);
 
 extern Func_TransNumPtr *TransFctBody; // Pointer to a conversion fct that converts a body number into its address
 

@@ -16,6 +16,7 @@
 #include "FOLLOWCAM.H" /* FollowCamForgetLoan: a recentre ends a scripted shot's loan */
 #include "HDSCENE.H" /* an interior's models and depth */
 #include "INTEXT.H"
+#include "HDISLE.H"
 
 #include <GPU/GPURENDERER.H> // ClearFBO + scene interior mark: terrain-pass frame boundary
 
@@ -171,6 +172,7 @@ void RefreshGrille() {
 #endif
         switch (CubeMode) {
         case CUBE_INTERIEUR:
+            HdIsle_End();
             HdScene_BeginRoom(ModeLabyrinthe);
             if (ModeLabyrinthe) {
                 AffGrilleOnly();       // Pour recalculer le Z-Buffer

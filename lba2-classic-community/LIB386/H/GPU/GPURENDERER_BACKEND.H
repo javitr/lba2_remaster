@@ -284,6 +284,13 @@ typedef struct GpuRendererBackend {
 // symbols in the binaries the engine links when hard dependencies are built
 // out) so the common layer can build a fallback table.
 extern const GpuRendererBackend GpuRendererBackendGL;
+struct GpuIsle;
+struct GpuIsleView;
+S32 GL_IsleReady(const struct GpuIsle *, const U8 *);
+void GL_IsleFree(void);
+void GL_IslePass(const struct GpuIsleView *, S32, const GpuDrawParams *, S32);
+S32 GL_IsleBody(const struct GpuPicture *, const struct GpuBodyVertex *, U32, const U16 *, U32, S32,
+                const GpuDrawParams *);
 extern const GpuRendererBackend GpuRendererBackendSDL3GPU;
 
 #ifdef __cplusplus

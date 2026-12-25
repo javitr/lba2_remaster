@@ -1,5 +1,6 @@
 #include "DEFINES.H"
 #include "../PERSO.H"
+#include "../HDISLE.H"
 #include "../RETAILFIX.H"
 
 #include <SVGA/SCREEN.H>
@@ -787,9 +788,10 @@ void DrawHorizon2ZBuf() {
                     SetPosCamera(cx - OffPosCamera[TerrainTri->x + 1] + TerrainTri->x * Reglage, cy, cz - OffPosCamera[TerrainTri->y + 1] + TerrainTri->y * Reglage);
 #endif
                     if (LoadCube(x, y)) {
+                        HdIsle_Cell(x, y);
                         AffichageTerrainZBuf();
                         flag = TRUE;
-                    } else
+                    } else if (!HdIsle_Active())
                         DrawOneSea(Y_SEA);
                 }
             }
@@ -804,7 +806,8 @@ void DrawHorizon2ZBuf() {
         if (!LoadCube(CurrentCubeX, CurrentCubeY)) {
             // on est dans un cube phantom !!!!!!!
             InitSeaCube();
-            DrawOneSea(Y_SEA);
+            if (!HdIsle_Active())
+                DrawOneSea(Y_SEA);
         }
     }
 }
@@ -844,6 +847,8 @@ void AffichageTerrainZBuf(void) {
 
     // affichage des objets du decors
     AffichageObjetDecorsZBuf();
+    if (HdIsle_Active())
+        return;
 
     // calcul les coordonnées 2D de chaque points
     PickTerrainPath();

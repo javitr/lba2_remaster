@@ -696,9 +696,8 @@ static U32 s_fboHeight = 0;
 /* Terrain snapshot (see GpuRenderer_SnapshotTerrain/RestoreTerrain): colour +
    depth textures the size of the FBO. The colour is copied back over the FBO
    at the head of each AFF_OBJETS exterior frame so the static camera scrubs
-   the previous frame's shadow/animated-poly paint; the depth texture keeps the
-   stored copy a faithful post-terrain-pass state, even though restore never
-   reads it back (the FBO's own depth is unwritten between the two calls). */
+   the previous frame's shadow/animated-poly paint. Only an HD island also
+   restores depth, since its moving geometry writes to the depth buffer. */
 static GLuint s_terrainColorTex = 0;
 static GLuint s_terrainDepthTex = 0;
 
@@ -861,7 +860,7 @@ static void GL_CreateFBO(U32 width, U32 height) {
 #ifndef USE_GLES2
     /* GLES 2.0 has no depth copy — glCopyTexSubImage2D reads the colour
        attachment there — so a depth texture would be allocated and never
-       written. Nothing samples it (restore paints colour only), so the
+       written. Only desktop HD islands restore the depth, so the
        dialect simply skips it; the s_terrainDepthTex test in the snapshot
        keeps the copy out. */
     glGenTextures(1, &s_terrainDepthTex);
@@ -1154,6 +1153,7 @@ static void GL_DestroyContext(void) {
         return;
     }
 
+    GL_IsleFree();
     GL_DestroyCapture();
     GL_DestroyPictures();
     GL_DestroyBodies();
@@ -2913,6 +2913,8 @@ static S32 GL_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices,
 }
 
 /* ── Backend vtable ─────────────────────────────────────────────────────── */
+
+#include "ISLE_GL.CPP"
 
 const GpuRendererBackend GpuRendererBackendGL = {
     "opengl",

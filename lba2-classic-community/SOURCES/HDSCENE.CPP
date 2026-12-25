@@ -1,6 +1,7 @@
 #include "C_EXTERN.H"
 #include "HDSCENE.H"
 #include "HDBODY.H"
+#include "HDISLE.H"
 #include "HDPACK.H"
 #include "HDLIGHT.H"
 #include "DIRECTORIES.H"
@@ -49,12 +50,12 @@ static void FreePack(void) {
     PackData = PackIndex = NULL;
 }
 
-U8 *HdScene_ReadPack(const char *name, U32 *size, const char **why) {
+U8 *HdScene_ReadPack(const char *name, U32 *size, const char **why, U32 limit) {
     char path[ADELINE_MAX_PATH];
     const char *dir = getenv("LBA2_HD_PACKS");
     U8 *data = NULL;
     FILE *f;
-    long length;
+    S64 length;
 
     *why = NULL;
     if (dir != NULL && dir[0] != 0) {
@@ -68,16 +69,23 @@ U8 *HdScene_ReadPack(const char *name, U32 *size, const char **why) {
     f = fopen(path, "rb");
     if (f == NULL)
         return NULL;
-    fseek(f, 0, SEEK_END);
-    length = ftell(f);
+    length = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    /* A 32-bit long cannot report the end of a large material array.
+       Measure from 2 GiB before EOF, still within the U32 file format. */
+    if (limit > 0x80000000u && length < 0 && fseek(f, -2147483647L - 1, SEEK_END) == 0) {
+        length = ftell(f);
+        if (length >= 0)
+            length += 0x80000000u;
+    }
     fseek(f, 0, SEEK_SET);
-    if (length > 0 && length < 0x20000000L)
+    if (length > 0 && length < limit)
         data = (U8 *)malloc((size_t)length);
     if (length <= 0) {
         *why = "empty";
     } else if (data == NULL) {
         *why = "does not fit in memory";
-    } else if (fread(data, 1, (size_t)length, f) != (size_t)length) {
+    } else if (fread(data, 1, (size_t)length, f) != (size_t)length ||
+               (limit > 0x80000000u && fgetc(f) != EOF)) {
         *why = "cannot be read";
         free(data);
         data = NULL;
@@ -147,17 +155,19 @@ static S32 SameGrid(void) {
 }
 
 /* By 32 levels a colour. */
-S32 HdScene_IndexColours(U8 done[768], const U8 *rgba, U8 *index, U32 texels) {
+S32 HdScene_IndexColours(U8 done[768], const U8 *rgba, U8 *index, U32 texels, const U8 *palette) {
     static S16 nearest[32768];
     static U8 nearestPalette[768];
     U32 i;
     S32 c;
 
-    if (PtrPal == NULL || PtrPal == PtrPalBlack || memcmp(done, PtrPal, 768) == 0)
+    if (!palette)
+        palette = PtrPal;
+    if (palette == NULL || palette == PtrPalBlack || memcmp(done, palette, 768) == 0)
         return FALSE;
-    memcpy(done, PtrPal, 768);
-    if (memcmp(nearestPalette, PtrPal, 768) != 0) {
-        memcpy(nearestPalette, PtrPal, 768);
+    memcpy(done, palette, 768);
+    if (memcmp(nearestPalette, palette, 768) != 0) {
+        memcpy(nearestPalette, palette, 768);
         memset(nearest, 0xFF, sizeof nearest);
     }
     for (i = 0; i < texels; i++) {
@@ -166,8 +176,8 @@ S32 HdScene_IndexColours(U8 done[768], const U8 *rgba, U8 *index, U32 texels) {
         if (*slot < 0) {
             S32 best = 0x7FFFFFFF;
             for (c = 1; c < 256; c++) { /* 0 is the hole */
-                const S32 r = (S32)PtrPal[c * 3] - t[0], g = (S32)PtrPal[c * 3 + 1] - t[1],
-                          b = (S32)PtrPal[c * 3 + 2] - t[2];
+                const S32 r = (S32)palette[c * 3] - t[0], g = (S32)palette[c * 3 + 1] - t[1],
+                          b = (S32)palette[c * 3 + 2] - t[2];
                 const S32 d = 3 * r * r + 6 * g * g + b * b;
                 if (d < best) {
                     best = d;
@@ -307,6 +317,10 @@ void HdScene_Cover(S32 x, S32 y, S32 z) {
 }
 
 void HdScene_CoverBody(S32 xo, S32 yo, S32 zo, S32 x, S32 y, S32 z) {
+    if (HdIsle_Active()) {
+        Obj_DrawBody = HdBody_Draw;
+        return;
+    }
     if (!DepthOn())
         return;
     HdScene_Cover(x, y, z);

@@ -39,6 +39,7 @@ class Body:
         self.textures = struct.unpack_from(f"<{n_tex}I", data, o_tex)
         self.point_group = np.repeat(np.arange(n_grp), self.groups[:, 2])
         self.faces = []                          # (points, colour, uv or None, type)
+        self.windows = []                        # per face: the part of the page that repeats (x, y, width, height) and the raw uv, or None
         p = o_poly
         while p < o_line:
             kind, count = struct.unpack_from("<HH", data, p)
@@ -48,13 +49,15 @@ class Body:
             for _ in range(count):
                 r = struct.unpack_from(f"<{size // 2}H", data, p)
                 p += size
-                uv = None
+                uv = window = None
                 if not env and base > 7:
                     tex = self.textures[r[14] if quad else r[3]]
                     ox, oy, mu, mv = tex & 255, tex >> 8 & 255, tex >> 16 & 255, tex >> 24
                     raw = np.array(r[6:14] if quad else r[6:12]).reshape(-1, 2) / 256
                     uv = np.stack([ox + np.minimum(raw[:, 0], mu + 1), oy + np.minimum(raw[:, 1], mv + 1)], 1)
+                    window = (ox, oy, mu + 1, mv + 1), raw
                 self.faces.append((r[:4] if quad else r[:3], r[4] & 255, uv, base))
+                self.windows.append(window)
 
     def pose(self, frame=None, beta=0):
         """World-relative points for one keyframe (rows of type, alpha, beta, gamma)."""
