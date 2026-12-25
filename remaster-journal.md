@@ -119,3 +119,15 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Rollback. Ignore `hd-win64`, or switch the checkout to `main`. The original launchers do not use any of this.
 
 **Next TODO.** H1 (one HD floor lamp in the engine) and C1.1 (three looks for the bedroom corner, for the user to choose). They share no files. S3, I1, I2 and I4 stay closed.
+
+## 2026-12-25 · Look test session
+
+- Started C1.1. The user asked to continue with the look tests. Model the bedroom corner once and render it in three styles from the game camera. No engine changes. H1 waits for the choice.
+- **C1.1 rendered, waiting for the user's choice.** The checkbox stays open until they pick one. The corner has the floor, walls, moulding, floor lamp and bed the plan asks for, plus window, curtains, wall lamp, chair, door, nightstand and candle, because the styles are hard to judge without them.
+- Files. `remaster-tools/blender/look_test.py` models the corner once and renders `--style miniature`, `storybook` or `realistic`. `look_textures.py` draws the wallpaper, dado and lampshade artwork. It is new work and reads no game data. `game_camera.py` now holds the camera shared with `scene.py`. `check_look.py` compares silhouettes.
+- Checks. Silhouette overlap with the original blocks: floor lamp 93%, bed 93%, nightstand 91%, wall lamp 86%, chair 67%, candle 58%. The last two are thin shapes and all outlines stay within a few pixels. Shared camera still matches the engine formula (`scene.py` check).
+- Evidence. `remaster-work/runs/20261225-look-test` has index.html (slider), comparacion.png, the three renders and masks. Working scenes are `remaster-work/art/look_*.blend`.
+- Risks. These are Blender path-traced stills. The game will need the light and materials baked into textures, so reflections and the lamp glow will be simpler there. Storybook outlines need extra engine work. No characters are in the picture yet.
+- Rollback. Tools only. The engine, launchers and saves were not touched.
+
+**Next TODO.** The user picks a style. Then tick C1.1, and do H1 with the new floor lamp (`L00_block_030`) in that style.
