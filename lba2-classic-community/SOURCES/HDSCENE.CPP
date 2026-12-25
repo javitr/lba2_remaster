@@ -209,7 +209,7 @@ static S32 DrawPictures(void) {
         const S32 x = xs + p->left, y = ys + p->top;
         if (x + (S32)p->width <= 0 || x >= (S32)ModeDesiredX || y + (S32)p->height <= 0 || y >= (S32)ModeDesiredY)
             continue;
-        if (!GpuRenderer_DrawPicture(&ListGpu[n], x, y, (S32)p->width, (S32)p->height, TRUE, 0, PackLight))
+        if (!GpuRenderer_DrawPicture(&ListGpu[n], x, y, (S32)p->width, (S32)p->height, TRUE, 0, PackLight, PtrPalCurrent))
             return FALSE;
     }
     return TRUE;

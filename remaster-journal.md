@@ -42,3 +42,14 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Rollback: revert the commit.
 
 **Next TODO.** Astra's second part of H5 is running in `remaster-work/astra/covers`: review it and reconcile it with the restore fix and the sprite actors. The user's opinion on Twinsen in a window (C1.4). Then H4.
+
+## 2026-12-25 · H5, menus, inventory and fades over the HD room
+
+- Started and completed this part. Scope: integrate Astra's second part of H5 with today's restore fix and sprite actors. Written by GPT-6.3 Astra (high), reviewed, merged and tested by Claude.
+- **Done.** While a menu, the inventory, a dialogue or a found object is open, the HD room and characters stay in the target at full resolution, and the shade is laid over them at each present, so it cannot build up (`GPUMODAL.H`). The room keeps its unfaded palette, and a fade is one veil at present (`GPUFADE.H`): leaving the house now fades smoothly in HD.
+- Corrected in review. The menus' own palette was taken for a fade and left a haze over the room until the next redraw: a veil that fits worse than none is now dropped, with a test. A restore inside another modal keeps that one's copy.
+- Checks. Options, display, pause, inventory, holomap, dialogue, found object, before and after each: software and HD off are pixel-identical to the previous commit (0 in 36 captures), HD shows no stale pixels at 1x, 4x and 1144x480, and states are the same. Room change dumped frame by frame. `review.py --replay --self-test`: 45 of 45. Host tests: 140 of 142, the two known failures.
+- Left, so H5 stays open: a lightning flash greys the black round the room; the behaviour menu and transparent sprites over HD were not captured. Not tested: a window, SDL3 GPU.
+- Evidence. `remaster-work/runs/20261225-covers` (`cmp/pair.png`, `fade.png`, `ui.txt`, `modal.txt`, `dump.py`), `remaster-work/astra/covers-answer.md`. Rollback: revert the commit and rebuild.
+
+**Next TODO.** The user's opinion on Twinsen in a window (C1.4). Then H4; the rest of H5 can go to Astra.

@@ -489,11 +489,26 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   hash, taken again on each room draw: while a GRM has changed the room's
   blocks, its bricks are drawn instead. `HdScene_BeginRoom` draws the tiles
   with `GpuRenderer_DrawPicture`, tested and written at `GEQUAL` through
-  `gl_FragDepth` and dimmed with the palette's own sums during a fade, and
+  `gl_FragDepth` and lit against the room's unfaded palette, and
   `HdScene_DrawBrick` then draws no brick. `AffBrickBlock` still lists them,
   as collisions, sounds and the software plate read the 1997 room. Alpha gets
   the nearest palette index, as every draw in the target records, for the
-  blends. A missing or damaged pack is one line in the log and the bricks.
+  blends. A transparent sprite uploads that palette even if only pictures
+  and textured bodies have drawn so far. Its table lookup still uses the
+  destination index. A missing or damaged pack is one line in the log and
+  the bricks.
+
+  *Fades and flashes.* A palette ramp can present the same target many
+  times without drawing the scene. When a room picture has actually drawn,
+  the picture, meshes and indexed draws in that target keep the room's
+  base colours. [`GPUFADE.H`](../LIB386/H/GPU/GPUFADE.H) fits one translucent
+  colour to the change in the palette's mean red, green and blue at each
+  present. It reaches solid black and white and approximates a coloured
+  lightning palette, whose veil also lifts the black round the room. Changes
+  that only rearrange colours, and the menus' own palette, have no effect on
+  the picture: a veil that would leave the entries further from the new
+  palette than they were is dropped. The indexed UI uses the live
+  palette directly, so only the view through it needs the tint.
 
   *Depth.* [`ISODEPTH.H`](../LIB386/H/3D/ISODEPTH.H) has the arithmetic. The
   view looks along one direction, so `x + z` in world units orders any two
@@ -784,7 +799,8 @@ only overlay mapping is `palette index 0 = opaque black`:
   `../LIB386/SVGA/SDL.CPP`) goes ARGB: a pixel still equal to the copy shows
   the target live (the speaker under a dialogue moves), any other `Log` pixel
   its own colour, index 0 opaque black.
-  After a palette change (a fade) every pixel is `Log`'s. Indoors under
+  After a palette change every pixel is `Log`'s unless the target holds a
+  room picture. Indoors under
   `GpuScene`, the dirty boxes clean from `Screen`, which holds the copy,
   rather than to 0 (`AffScene`, and the copy itself for a modal that does not
   draw the scene), so the speaker shows through it. What draws the objects punches index 0
@@ -802,6 +818,28 @@ only overlay mapping is `palette index 0 = opaque black`:
   (`DoFoundObj`) takes no copy and closes the same way.
   `tests/automation/test_gpu_ui_parity.sh` compares these surfaces with
   software.
+- **Shading an HD room.** The copy identifies the backdrop while the OpenGL
+  target keeps the room and actors in full colour. [`ShadeBoxBlk`](../SOURCES/FLOW_A.CPP)
+  records the clipped shade using the average brightness loss of the same
+  colour table row as a scene shadow. [`GPUMODAL.H`](../LIB386/H/GPU/GPUMODAL.H)
+  tracks the background and a second shade over it by the indices copied
+  through `Screen` and `BufSpeak`. Like the unshaded copy, a shade cannot
+  distinguish foreground ink that happens to use its exact index there.
+  Zero stays available for opaque black. [`PresentFrameGpu`](../LIB386/SVGA/SDL.CPP)
+  reads the displayed bytes in `Phys` and builds a fresh alpha overlay for
+  each frame. Shading never writes back into the target, and window capture
+  uses the same overlay. The outermost close restores the saved `Log` and
+  the replaced `Screen` pixels and marks the whole frame dirty.
+
+  The same path serves the in-game menus and their direct captures,
+  inventory and item descriptions, behaviour, dialogue and its choices,
+  control help and the found-object scene. During speech the terrain
+  restore uses the object pass's clip so the rows behind the text keep
+  the frozen actors. Plain Pause only draws a label. The holomap takes
+  over the full screen and clears the target for its own picture.
+  `test_shadebox_overlay` checks clipped shades, restores and the speaker
+  pass. `test_platform_contract` checks the overlay through repeated and
+  partial presents, closing and palette ramps.
 - **Leaving a menu for another game.** The scene the menu was over is still in
   the target, so a black drawn with index 0 would show it again. A new game and
   the attract reel clear the target black before their fade (`InitGame`,

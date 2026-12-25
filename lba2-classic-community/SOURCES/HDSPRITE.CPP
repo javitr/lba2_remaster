@@ -113,7 +113,8 @@ S32 HdSprite_Draw(S32 sprite, S32 x, S32 y, S32 z) {
     left = Xp + s->picture.left;
     top = Yp + s->picture.top;
     if (!GpuRenderer_DrawPicture(&s->gpu, left, top, (S32)s->picture.width, (S32)s->picture.height,
-                                 FALSE, x + z - HDPACK_SPRITE_DEPTH, s->light))
+                                 FALSE, x + z - HDPACK_SPRITE_DEPTH, s->light,
+                                 PtrPalCurrent))
         return FALSE;
     ScreenXMin = left;
     ScreenYMin = top;

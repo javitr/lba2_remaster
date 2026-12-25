@@ -21,6 +21,8 @@
 #include <GPU/GPUSPRITE_DECODE.H>
 #include <GPU/GPUBLEND_WALK.H>
 #include <GPU/GPUPRESENT_DIRTY.H>
+#include <GPU/GPUFADE.H>
+#include <GPU/GPUMODAL.H>
 #include <POLYGON/POLY.H>
 #include <SVGA/CLIP.H>
 #include <SVGA/DIRTYBOX.H> /* BoxStaticAdd: the copied scene reaches Phys whole */
@@ -112,6 +114,7 @@ static S32 s_fboHasTerrain = 0;
    frames). The intake accepts non-Z body / NZW polys when either half is
    set: exterior needs terrain depth, interior needs room colour. */
 static S32 s_fboHasRoom = 0;
+enum { ROOM_BRICKS = 1, ROOM_PICTURE = 2 };
 
 /* Scene space (CubeMode) for draw-param resolution: set beside the scene
    clear index at the terrain pass. Interior bricks write iso depth; body
@@ -221,6 +224,7 @@ static const void *s_uploadedAtlas = NULL;
 static const void *s_uploadedCLUT = NULL;
 static S32 s_clutUploadedThisFrame = 0;
 static U32 s_uploadedPalette[256];
+static U32 s_roomPalette[256]; /* unfaded, including indexed actors drawn into the same target */
 static S32 s_uploadedPaletteValid = 0;
 static float s_batchTexOffset = 0.0f; /* the batch's texture window in its page (Common_UploadAtlas) */
 extern U8 *ObjPtrMap;                 /* the current object's texture page (AFF_OBJ.CPP) */
@@ -342,10 +346,14 @@ static U32 Common_PaletteSum(void) {
     return sum;
 }
 
-static void Common_UploadPalette(void) {
+static const U32 *Common_ScenePalette(void) {
+    return GpuRenderer_HasRoomPicture() ? s_roomPalette : GL_GetPaletteLUT();
+}
+
+static void Common_UploadPalette(bool overlay = false) {
     /* Every draw path asks; only a palette that changed (a fade, a flash) is
        sent again. */
-    const U32 *lut = GL_GetPaletteLUT();
+    const U32 *lut = overlay ? GL_GetPaletteLUT() : Common_ScenePalette();
     if (lut == NULL) {
         return;
     }
@@ -945,7 +953,7 @@ static float Common_ShadowAlpha(S32 level) {
     if (PtrCLUTGouraud == NULL) {
         return (float)level / SHADOW_LEVEL_DIVISOR;
     }
-    lut = GL_GetPaletteLUT();
+    lut = Common_ScenePalette();
     if (lut == NULL) {
         return (float)level / SHADOW_LEVEL_DIVISOR;
     }
@@ -1303,7 +1311,7 @@ static S32 Common_SubmitBrickQuad(S32 brickIdx, S32 x, S32 y, U16 zo) {
     }
     /* Room colour is now in the target: the body/NZW intake may use the
        interior half of the FBO-content gate this frame. */
-    s_fboHasRoom = 1;
+    s_fboHasRoom = ROOM_BRICKS;
     return 1;
 }
 
@@ -1347,9 +1355,8 @@ S32 GpuRenderer_HasPictures(void) {
     return (s_active && s_backend->DrawPicture != NULL) ? TRUE : FALSE;
 }
 
-/* How far a fade has moved the palette from the one light was summed over. */
-static void PictureTint(const float light[3], float tint[3]) {
-    const U32 *lut = GL_GetPaletteLUT();
+/* Match the light the pack was authored for to the scene palette. */
+static void PictureTint(const float light[3], float tint[3], const U32 *lut) {
     tint[0] = tint[1] = tint[2] = 0.0f;
     for (S32 i = 1; lut != NULL && i < 256; i++) {
         tint[0] += (float)(lut[i] >> 16 & 0xFF);
@@ -1374,13 +1381,18 @@ static void PictureParams(GpuDrawParams *params, S32 depthWrite) {
 }
 
 S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, S32 room, S32 xz,
-                            const float light[3]) {
+                            const float light[3], const U8 *palette) {
     GpuDrawParams params;
     float tint[3];
-    if (!GpuRenderer_HasPictures()) {
+    if (!GpuRenderer_HasPictures() || !palette) {
         return FALSE;
     }
-    PictureTint(light, tint);
+    if (s_fboHasRoom != ROOM_PICTURE) {
+        for (int i = 0; i < 256; i++)
+            s_roomPalette[i] = 0xFF000000u | ((U32)palette[3 * i] << 16) |
+                               ((U32)palette[3 * i + 1] << 8) | palette[3 * i + 2];
+    }
+    PictureTint(light, tint, s_roomPalette);
     /* After what was batched before it. */
     GpuRenderer_FlushBatch();
     PictureParams(&params, room ? 1 : 0);
@@ -1389,7 +1401,7 @@ S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 
         return FALSE;
     }
     if (room) {
-        s_fboHasRoom = 1; /* as a brick does: bodies may join it */
+        s_fboHasRoom = ROOM_PICTURE;
     }
     return TRUE;
 }
@@ -1411,7 +1423,7 @@ S32 GpuRenderer_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertice
     if (!GpuRenderer_HasBodies()) {
         return FALSE;
     }
-    PictureTint(light, tint);
+    PictureTint(light, tint, Common_ScenePalette());
     /* Over its shadow. */
     GpuRenderer_FlushBatch();
     PictureParams(&params, 0);
@@ -1903,6 +1915,9 @@ S32 GpuRenderer_DrawBlendSprite(S32 x, S32 y, S32 factorx, S32 factory,
     /* Prior draws must reach the target before the copy reads the rect. */
     GpuRenderer_FlushBatch();
 
+    /* A picture and a mesh can both draw without uploading a palette. */
+    if (GpuRenderer_HasRoomPicture())
+        Common_UploadPalette();
     s_backend->TexUpdateTransPal(transPal);
     s_backend->TexUpdateBlendLog(s_packRg, rectW, rectH);
     s_drawnSincePresent = TRUE;
@@ -2552,6 +2567,10 @@ S32 GpuRenderer_IsSceneInterior(void) {
     return (s_active && GpuScene && s_sceneInterior && !s_brickPackFailed) ? TRUE : FALSE;
 }
 
+S32 GpuRenderer_HasRoomPicture(void) {
+    return s_fboHasRoom == ROOM_PICTURE && GpuRenderer_IsSceneInterior();
+}
+
 void GpuRenderer_SetSoftwarePolys(S32 enabled) {
     s_forceSoftwarePolys = enabled ? 1 : 0;
 }
@@ -2642,7 +2661,7 @@ void GpuRenderer_Present(const void *pixels, U32 pitch, U32 width,
        it mid-frame, a pure-2D frame might not have run one. The ARGB path
        already baked colour in with paletteLUT on the CPU. */
     if (indexed) {
-        Common_UploadPalette();
+        Common_UploadPalette(true);
     }
 
     /* Modal full-2D UI region is a shader uniform, not a CPU patch: the
@@ -2902,6 +2921,7 @@ S32 GpuRenderer_ReadbackPresented(void *rgb, U32 width, U32 height) {
 // The scene copied into Log while 2D UI is up over it (see
 // GpuRenderer_FlattenScene in GPU/GPURENDERER.H).
 //──────────────────────────────────────────────────────────────────────────
+static GpuModalPixel *s_modal = NULL;
 static U8 *s_flat = NULL;       /* the scene as palette indices, 0 only in the bars */
 static U8 *s_flatFilled = NULL; /* bit 0: Log took s_flat here, bit 1: Screen did */
 static U8 *s_flatScreen = NULL; /* what Screen held where it took s_flat */
@@ -2997,7 +3017,7 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
     if (!Common_ReadTargetColor(fboW, fboH)) {
         return FALSE;
     }
-    const U32 *lut = GL_GetPaletteLUT();
+    const U32 *lut = Common_ScenePalette();
     if (lut == NULL) {
         return FALSE;
     }
@@ -3012,6 +3032,14 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height) {
     const U32 scaleX = fboW / width, scaleY = fboH / height;
     U8 *lg = (U8 *)log;
     U8 *sc = (U8 *)screen;
+    if (GpuRenderer_HasRoomPicture() && sc != NULL) {
+        s_modal = (GpuModalPixel *)calloc(pixels, sizeof *s_modal);
+        /* Shade markers and UI can cover the entire copy. Preserve the
+           indexed foreground too, including for a one-shot capture. */
+        if (s_modal)
+            for (size_t i = 0; i < pixels; i++)
+                s_modal[i].log = lg[i];
+    }
     for (U32 y = 0; y < height; y++) {
         if ((S32)y < s_barsTop || (S32)y >= s_barsBottom) {
             /* A cutscene bar: the target has the scene there, software has
@@ -3091,7 +3119,9 @@ static void Common_FlattenRestore(void *log, void *screen, U32 width, U32 height
         SetBoxOneClean(DefaultBoxOneClear);
     }
     /* A resolution change reallocated the buffers: nothing of ours is left. */
-    if (width != s_flatW || height != s_flatH) {
+    if (width != s_flatW || height != s_flatH || (s_modal && s_flatGeneration != s_targetGeneration)) {
+        free(s_modal);
+        s_modal = NULL;
         return;
     }
     /* Where the scene was copied in and nothing drew over it, Log goes back
@@ -3100,19 +3130,36 @@ static void Common_FlattenRestore(void *log, void *screen, U32 width, U32 height
     U8 *sc = (U8 *)screen;
     const size_t pixels = (size_t)width * height;
     for (size_t i = 0; i < pixels; i++) {
-        if (lg != NULL && (s_flatFilled[i] & 1) && lg[i] == s_flat[i]) {
+        if (lg != NULL && s_modal) {
+            lg[i] = s_modal[i].log;
+        } else if (lg != NULL && (s_flatFilled[i] & 1) && lg[i] == s_flat[i]) {
             lg[i] = 0;
         }
-        if (sc != NULL && (s_flatFilled[i] & 2) && sc[i] == s_flat[i]) {
+        if (sc != NULL && (s_flatFilled[i] & 2) && (s_modal || sc[i] == s_flat[i])) {
             sc[i] = s_flatScreen[i];
         }
     }
+    free(s_modal);
+    s_modal = NULL;
     /* And Phys takes the window back whole, as it took the copy. */
     BoxStaticAdd(0, 0, (S32)width - 1, (S32)height - 1);
 }
 
 S32 GpuRenderer_IsFlattened(void) {
     return s_flatActive && s_flatGeneration == s_targetGeneration;
+}
+
+static bool Common_ModalActive(void) {
+    return s_modal && GpuRenderer_HasRoomPicture() && GpuRenderer_IsFlattened() &&
+           s_flatW == ModeDesiredX && s_flatH == ModeDesiredY;
+}
+
+GpuModalPixel *GpuRenderer_ModalShade(S32 level, const U8 **copy, U8 *alpha) {
+    if (!Common_ModalActive())
+        return NULL;
+    *copy = s_flat;
+    *alpha = (U8)(Common_ShadowAlpha(level) * 255.0f + 0.5f);
+    return s_modal;
 }
 
 void GpuRenderer_FlattenObjects(void *log, S32 x0, S32 y0, S32 x1, S32 y1, S32 begin) {
@@ -3130,34 +3177,32 @@ void GpuRenderer_FlattenObjects(void *log, S32 x0, S32 y0, S32 x1, S32 y1, S32 b
     for (S32 y = y0; y <= y1; y++) {
         U8 *lg = (U8 *)log + (size_t)y * s_flatW;
         const U8 *flat = s_flat + (size_t)y * s_flatW;
-        for (S32 x = x0; x <= x1; x++) {
-            if (begin) {
-                if (lg[x] == flat[x])
-                    lg[x] = 0;
-            } else if (lg[x] == 0) {
-                lg[x] = flat[x];
-            }
-        }
+        GpuModal_FlattenRow(lg, flat, x0, x1, begin);
     }
 }
 
 /* The present seam's question (SetGpuFlattenHook): while a copy of this very
    target is in Log, the frame shows the target wherever Log still holds the
    copy, live (the speaker under a dialogue moves), and Log's own colour
-   elsewhere, index 0 included, opaque. The palette must be the one the copy
-   was taken with, or Log's colours have moved away from the target's (a
-   fade): then Log shows whole, as on software. */
-static const U8 *Common_FlattenForPresent(const U8 *palette, U32 width, U32 height, S32 *logOnly) {
+   elsewhere, index 0 included, opaque. Indexed scenes switch to Log on
+   palette changes. Room pictures keep the target and tint it at present. */
+static const U8 *Common_FlattenForPresent(const U8 *palette, U32 width, U32 height, GpuBackdrop *backdrop) {
     s_flatPresenting = FALSE;
-    *logOnly = FALSE;
+    if (GpuRenderer_HasRoomPicture() && palette)
+        backdrop->fade = GpuFade_FromPalette(s_roomPalette, palette);
     if (!s_flatActive || s_flatGeneration != s_targetGeneration || width != s_flatW ||
         height != s_flatH || palette == NULL) {
         return NULL;
     }
-    for (S32 c = 0; c < 256; c++) {
+    /* A menu can install its own palette without losing the picture. */
+    if (s_modal && !GpuRenderer_HasRoomPicture())
+        backdrop->logOnly = TRUE; /* render quality replaced the target */
+    else
+        backdrop->modal = s_modal;
+    for (S32 c = 0; !s_modal && c < 256; c++) {
         const U32 rgb = ((U32)palette[c * 3] << 16) | ((U32)palette[c * 3 + 1] << 8) | (U32)palette[c * 3 + 2];
         if (rgb != (s_flatLut[c] & 0x00FFFFFFu)) {
-            *logOnly = TRUE;
+            backdrop->logOnly = TRUE;
             break;
         }
     }
@@ -3197,7 +3242,11 @@ void GpuRenderer_RestoreTerrain(void) {
        head already queued (that frame's animated polys): the FLUSH comes after
        so those polys draw over the scrubbed terrain, not under it. */
     s_drawnSincePresent = TRUE;
-    s_backend->TargetRestoreTerrain();
+    GpuDrawParams clip;
+    const bool modal = Common_ModalActive();
+    if (modal)
+        PictureParams(&clip, 0);
+    s_backend->TargetRestoreTerrain(modal ? &clip : NULL);
     GpuRenderer_FlushBatch();
 }
 
@@ -3279,6 +3328,8 @@ void GpuRenderer_Shutdown(void) {
     /* Drop the seams first so a torn-down renderer never drives a frame. */
     SetGpuPresentHooks(NULL, NULL);
     SetGpuFlattenHook(NULL);
+    free(s_modal);
+    s_modal = NULL;
     s_flatActive = FALSE;
     s_flatDepth = 0;
     Window_SetGpuVSyncHook(NULL);
@@ -3472,6 +3523,8 @@ void GpuRenderer_ClearFBO(void) {}
 void GpuRenderer_SetSceneClearIndex(U8 index) { (void)index; }
 void GpuRenderer_SetSceneInterior(S32 interior) { (void)interior; }
 S32 GpuRenderer_IsSceneInterior(void) { return FALSE; }
+S32 GpuRenderer_HasRoomPicture(void) { return FALSE; }
+GpuModalPixel *GpuRenderer_ModalShade(S32, const U8 **, U8 *) { return NULL; }
 void GpuRenderer_SetSoftwarePolys(S32 enabled) { (void)enabled; }
 S32 GpuRenderer_GetSoftwarePolys(void) { return FALSE; }
 void GpuRenderer_FlushBatch(void) {}
@@ -3628,7 +3681,8 @@ S32 GpuRenderer_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertice
     return FALSE;
 }
 S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, S32 room, S32 xz,
-                            const float light[3]) {
+                            const float light[3], const U8 *palette) {
+    (void)palette;
     (void)picture;
     (void)x;
     (void)y;

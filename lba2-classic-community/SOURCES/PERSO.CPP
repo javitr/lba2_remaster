@@ -949,7 +949,12 @@ restartloop:
                 InitPlasmaMenu();
                 PauseMusic(TRUE);
 
+                const S32 picture = GpuRenderer_HasRoomPicture();
+                if (picture)
+                    GpuRenderer_FlattenScene(Log, Screen, ModeDesiredX, ModeDesiredY);
                 MenuConfig();
+                if (picture)
+                    GpuRenderer_FlattenEnd(Log, Screen, ModeDesiredX, ModeDesiredY);
 
                 ClearPlasmaMenu();
 

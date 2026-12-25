@@ -65,6 +65,8 @@ void GpuRenderer_SetSceneInterior(S32 interior);
 // Screen) and rebuild the Screen re-blit plate AffGraph/CopyMask expect on
 // AFF_ALL frames. Always false with the flag off or no backend.
 S32 GpuRenderer_IsSceneInterior(void);
+// The target itself holds a room picture, even while a menu changes settings.
+S32 GpuRenderer_HasRoomPicture(void);
 // Force subsequent Fill_Poly calls onto the software rasterizer while the
 // backend stays active. Used for one-shot Screen-plate passes that must leave
 // palette indices in Log (the inventory shade maps those indices through the
@@ -125,8 +127,9 @@ S32 GpuRenderer_ReadbackWindow(void *rgb, U32 width, U32 height);
 // window onto the target. FALSE (nothing copied) with no backend, a render
 // scale that is not a whole multiple, or a failed read; the caller keeps
 // its own fallback then. FlattenEnd puts back index 0 in Log, and what
-// Screen held, where the copy is still untouched, and stops the composing; call it before
-// the modal restores the scene. Both take Log's size. They nest: a modal
+// Screen held, where the copy is still untouched. A room picture also
+// restores Log under the UI and the shaded parts of the copy. Call it
+// before the modal restores the scene. Both take Log's size. They nest: a modal
 // opened inside another (an item's description in the inventory) shares the
 // copy, and only the outermost FlattenEnd ends it. Every FlattenScene call
 // is matched by one FlattenEnd, whatever it returned.
@@ -134,6 +137,9 @@ S32 GpuRenderer_FlattenScene(void *log, void *screen, U32 width, U32 height);
 void GpuRenderer_FlattenEnd(void *log, void *screen, U32 width, U32 height);
 // TRUE while such a copy is held and still the target's view.
 S32 GpuRenderer_IsFlattened(void);
+// Per-pixel shade records only while a modal covers a room picture.
+struct GpuModalPixel;
+struct GpuModalPixel *GpuRenderer_ModalShade(S32 level, const U8 **copy, U8 *alpha);
 
 // The scene's objects drawn again over the copy (the speaker's frames). What
 // draws them expects index 0 in Log for the window onto the target, and punches
@@ -239,10 +245,10 @@ S32 GpuRenderer_HasPictures(void);
 // depth stays for what is drawn later; FALSE for what moves in it, only tested
 // against that, or its depth would outlast it. xz is added to every texel's
 // x + z. light is the red, green and blue sums, entries 1 to 255, of the palette
-// the picture was lit for: a fade moves the palette, and the picture dims with
-// it. FALSE when the backend cannot draw it.
+// the picture was lit for. Draw with the room's unfaded palette so the present
+// can reveal the target. FALSE when the backend cannot draw it.
 S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, S32 room, S32 xz,
-                            const float light[3]);
+                            const float light[3], const U8 *palette);
 void GpuRenderer_ForgetPicture(const GpuPicture *picture);
 
 // A body in a room, posed by the caller: triangles, counterclockwise on the

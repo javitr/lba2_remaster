@@ -1381,11 +1381,13 @@ static S32 GL_TargetSnapshotTerrain(void) {
     return TRUE;
 }
 
-/* Repaints the stored terrain colour over the whole offscreen target with the
+static void GL_ScissorTo(const GpuDrawParams *params);
+
+/* Repaints the stored terrain colour inside the speaker's clip, or the whole target, with the
    pass-through present program. Depth stays the FBO's own — nothing writes it
    between the snapshot and this call — so the coming shadow spans still
    depth-test against the terrain. */
-static void GL_TargetRestoreTerrain(void) {
+static void GL_TargetRestoreTerrain(const GpuDrawParams *clip) {
     if (!s_initialized || !s_fbo || !s_terrainColorTex) {
         return;
     }
@@ -1397,7 +1399,10 @@ static void GL_TargetRestoreTerrain(void) {
     glViewport(0, 0, (GLsizei)s_fboWidth, (GLsizei)s_fboHeight);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
-    glDisable(GL_SCISSOR_TEST); /* the whole target, not the last batch's clip */
+    if (clip)
+        GL_ScissorTo(clip);
+    else
+        glDisable(GL_SCISSOR_TEST); /* the whole target, not the last batch's clip */
     glDepthMask(GL_FALSE);
 
     /* Same non-flipped FBO quad the composite uses, so the stored rows land
@@ -1434,6 +1439,8 @@ static void GL_TargetRestoreTerrain(void) {
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);
     glDepthMask(GL_TRUE);
+    if (clip)
+        glDisable(GL_SCISSOR_TEST);
 }
 
 /* Present pacing for the GL swapchain: the interval belongs to the context. */

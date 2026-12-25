@@ -1608,6 +1608,9 @@ void DoFoundObj(S32 numvar) {
     BoxReset();
 
     //	BackupScreen( FALSE )	;
+    const S32 picture = GpuRenderer_HasRoomPicture();
+    if (picture)
+        GpuRenderer_FlattenScene(Log, Screen, ModeDesiredX, ModeDesiredY);
 
     xo = x0 = x1 = FOUND_XO;
     yo = y0 = y1 = FOUND_YO;
@@ -1933,6 +1936,8 @@ void DoFoundObj(S32 numvar) {
     //	PtrInit3DView() ;
     //	CameraCenter( 0 ) ;
 
+    if (picture)
+        GpuRenderer_FlattenEnd(Log, Screen, ModeDesiredX, ModeDesiredY);
     RestoreScreen();
 
     InitDial(START_FILE_ISLAND + Island);
@@ -2757,8 +2762,9 @@ void RestoreScreenCopies(void) {
     CopyScreen(ScreenAux, Screen);
     /* Indoors under GpuScene the backup is the room's plate, and the room
        itself is in the target: Log opens onto it whole, or the plate stays
-       over it until something redraws the room. */
-    if (GpuRenderer_IsSceneInterior())
+       over it until something redraws the room. Inside another modal the
+       backup is that one's copy of the scene, which Log keeps. */
+    if (GpuRenderer_IsSceneInterior() && !GpuRenderer_IsFlattened())
         memset(Log, 0, (size_t)ModeDesiredX * (size_t)ModeDesiredY);
     else
         CopyScreen(ScreenAux, Log);

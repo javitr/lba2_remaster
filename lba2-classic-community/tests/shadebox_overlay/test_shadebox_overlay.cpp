@@ -18,6 +18,7 @@
 #include "test_harness.h"
 
 #include "FLOW.H"
+#include <GPU/GPUMODAL.H>
 
 #include <SVGA/CLIP.H>
 #include <SVGA/SCREEN.H>
@@ -38,6 +39,15 @@ U32 ModeDesiredY = 480;
 
 static U8 clut_gouraud[16 * 256];
 static U8 frame[640 * 480];
+static U8 scene[640 * 480];
+static GpuModalPixel modal[640 * 480];
+static bool overPicture;
+
+extern "C" GpuModalPixel *GpuRenderer_ModalShade(S32 level, const U8 **copy, U8 *alpha) {
+    *copy = scene;
+    *alpha = (U8)(level * 10);
+    return overPicture ? modal : NULL;
+}
 
 /* Retail-shaped: clut[0] is opaque (224), every other value maps +row. */
 static void init_globals(void) {
@@ -130,7 +140,73 @@ static void test_all_zero_outside_clip_is_noop(void) {
     }
 }
 
+static void test_modal_shade(void) {
+    init_globals();
+    memset(scene, 42, sizeof scene);
+    memset(frame, 42, sizeof frame);
+    ClipXMin = 2;
+    frame[3] = 0; /* black UI */
+    frame[4] = 77; /* indexed overlay */
+    scene[5] = 0; /* cinema bar */
+    frame[5] = 0;
+    overPicture = true;
+    ShadeBoxBlk(0, 0, 6, 0, 8);
+    ASSERT_EQ_INT(42, frame[1]);
+    ASSERT_EQ_INT(224, frame[3]);
+    ASSERT_EQ_INT(84, frame[4]);
+    ASSERT_EQ_INT(224, frame[5]);
+    const U32 ui = 0xFF123456u;
+    const U8 backdrop = frame[2];
+    for (int i = 0; i < 10; i++)
+        ASSERT_TRUE(GpuModal_Overlay(modal + 2, 42, backdrop, ui) == (80u << 24));
+    ASSERT_TRUE(GpuModal_Overlay(modal + 2, 42, 0, ui) == ui);
+    ASSERT_TRUE(GpuModal_Overlay(modal + 2, 42, 255, ui) == ui);
+    ASSERT_TRUE(GpuModal_Overlay(modal + 4, 42, frame[4], ui) == ui);
+    ASSERT_TRUE(GpuModal_Overlay(modal + 5, 0, frame[5], ui) == ui);
+    ShadeBoxBlk(2, 0, 2, 0, 11);
+    ASSERT_TRUE(GpuModal_Overlay(modal + 2, 42, frame[2], ui) == (155u << 24));
+    ASSERT_TRUE(GpuModal_Overlay(modal + 2, 42, backdrop, ui) == (80u << 24));
+    frame[2] = 42; /* Screen -> Log, a fresh page */
+    ASSERT_TRUE(GpuModal_Overlay(modal + 2, 42, frame[2], ui) == 0);
+    ShadeBoxBlk(2, 0, 2, 0, 8);
+    ASSERT_EQ_INT(backdrop, frame[2]);
+    /* A page can restore either shade after a palette/CLUT change. */
+    const U8 panel = modal[2].index[1];
+    ASSERT_EQ_INT(backdrop, GpuModal_Shade(modal + 2, 42, 42, panel, 80));
+    ASSERT_TRUE(GpuModal_Overlay(modal + 2, 42, panel, ui) == (155u << 24));
+    ASSERT_TRUE(GpuModal_Overlay(modal + 2, 42, backdrop, ui) == (80u << 24));
+    for (int i = 0; i < 2; i++) {
+        clut_gouraud[7 * 256 + 42] = i ? 42 : 0;
+        frame[6] = 42;
+        ShadeBoxBlk(6, 0, 6, 0, 8);
+        ASSERT_TRUE(frame[6] != 0 && frame[6] != 42);
+        ASSERT_TRUE(GpuModal_Overlay(modal + 6, 42, frame[6], ui) == (80u << 24));
+    }
+    overPicture = false;
+    frame[6] = 42;
+    ShadeBoxBlk(6, 0, 6, 0, 8);
+    ASSERT_EQ_INT(42, frame[6]);
+}
+
+static void test_speaker_redraw(void) {
+    U8 log[] = {41, 42, 17, 0, 0};
+    const U8 copy[] = {41, 42, 43, 44, 0};
+    GpuModal_FlattenRow(log, copy, 0, 2, TRUE);
+    ASSERT_EQ_INT(0, log[0]);
+    ASSERT_EQ_INT(0, log[1]);
+    ASSERT_EQ_INT(17, log[2]);
+    log[0] = 83; /* software sprite */
+    log[2] = 0;  /* a GPU sprite punched a hole */
+    GpuModal_FlattenRow(log, copy, 0, 2, FALSE);
+    ASSERT_EQ_INT(83, log[0]);
+    ASSERT_EQ_INT(42, log[1]);
+    ASSERT_EQ_INT(43, log[2]);
+    ASSERT_EQ_INT(0, log[3]); /* black stroke below the clip */
+}
+
 int main(void) {
+    RUN_TEST(test_speaker_redraw);
+    RUN_TEST(test_modal_shade);
     RUN_TEST(test_zeros_stay_transparent);
     RUN_TEST(test_nonzero_still_darkens);
     RUN_TEST(test_mixed_span_like_shadow_ellipse);

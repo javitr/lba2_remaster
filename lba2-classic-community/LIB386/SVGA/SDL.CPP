@@ -7,6 +7,8 @@
 
 #include <PLATFORM/PLATFORM.H>
 #include <SVGA/SDL.H>
+#include <GPU/GPUFADE.H>
+#include <GPU/GPUMODAL.H>
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -235,9 +237,9 @@ static bool GpuOwnsPresent(void) { return s_gpuPresent != NULL && s_gpuIsActive 
    converted here with entry 0 transparent, drawn on, and handed over in ARGB;
    without memory for that, the overlays are left out of the frame instead. */
 static void PresentFrameGpu(const U8 *palette) {
-    S32 logOnly = FALSE;
-    const U8 *flat = s_gpuFlatten != NULL ? s_gpuFlatten(palette, ModeResX, ModeResY, &logOnly) : NULL;
-    const bool needsArgb = flat != NULL || (s_prePresentNeedsArgb != NULL && s_prePresentNeedsArgb()) ||
+    GpuBackdrop backdrop = {FALSE, NULL, 0};
+    const U8 *flat = s_gpuFlatten != NULL ? s_gpuFlatten(palette, ModeResX, ModeResY, &backdrop) : NULL;
+    const bool needsArgb = flat != NULL || backdrop.fade || (s_prePresentNeedsArgb != NULL && s_prePresentNeedsArgb()) ||
                            (s_overlayPrePresentNeedsArgb != NULL && s_overlayPrePresentNeedsArgb());
     const size_t pixels = (size_t)ModeResX * (size_t)ModeResY;
     if (needsArgb && s_gpuArgbPixels != pixels) {
@@ -267,11 +269,18 @@ static void PresentFrameGpu(const U8 *palette) {
             const U8 *row = src + y * VideoSurfacePitch();
             const U8 *copy = flat + y * ModeResX;
             U32 *dst = argb + y * ModeResX;
-            for (U32 x = 0; x < ModeResX; ++x)
-                dst[x] = (!logOnly && row[x] != 0 && row[x] == copy[x]) ? (lut[row[x]] & 0x00FFFFFFu) : lut[row[x]];
+            for (U32 x = 0; x < ModeResX; ++x) {
+                if (backdrop.modal) {
+                    const GpuModalPixel *p = backdrop.modal + y * ModeResX + x;
+                    dst[x] = GpuFade_OverShade(GpuModal_Overlay(p, copy[x], row[x], lut[row[x]]), backdrop.fade);
+                } else {
+                    const bool hole = !backdrop.logOnly && row[x] != 0 && row[x] == copy[x];
+                    dst[x] = hole ? (lut[row[x]] & 0x00FFFFFFu) : lut[row[x]];
+                }
+            }
         }
     } else {
-        lut[0] &= 0x00FFFFFFu;
+        lut[0] = backdrop.fade ? backdrop.fade : (lut[0] & 0x00FFFFFFu);
         for (U32 y = 0; y < ModeResY; ++y) {
             const U8 *row = src + y * VideoSurfacePitch();
             U32 *dst = argb + y * ModeResX;

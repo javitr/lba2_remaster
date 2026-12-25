@@ -182,7 +182,8 @@ typedef struct GpuRendererBackend {
     // it already is the terrain's.
     S32(*TargetSnapshotTerrain)
     (void);
-    void (*TargetRestoreTerrain)(void);
+    // For pictures, keep the frozen rows below a speaking actor's clip.
+    void (*TargetRestoreTerrain)(const GpuDrawParams *clip);
 
     // Present pacing. Called whenever the wanted vsync state changes; a
     // backend that has no pacing control may ignore it.

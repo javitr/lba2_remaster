@@ -2488,7 +2488,7 @@ void Dial(S32 text, S32 drawscene) {
     RestoreTimer();
 }
 /*──────────────────────────────────────────────────────────────────────────*/
-S32 MyDial(S32 nummess) // attends une touche si autre page sinon continue
+S32 MyDial(S32 nummess, S32 *picture) // attends une touche si autre page sinon continue
 {
     //      S32     memoflagdisplaytext ;
     S32 dialstat = 1;
@@ -2516,6 +2516,10 @@ S32 MyDial(S32 nummess) // attends une touche si autre page sinon continue
         AffScene(AFF_OBJETS_NO_FLIP);
     //-----
 
+    /* The answers in GameAskChoice keep the question's backdrop. */
+    *picture = GpuRenderer_HasRoomPicture();
+    if (*picture)
+        GpuRenderer_FlattenScene(Log, Screen, ModeDesiredX, ModeDesiredY);
     CopyScreen(Log, Screen);
     BoxUpdate();
 

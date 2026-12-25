@@ -11,6 +11,7 @@ target_include_directories(test_shadebox_overlay PRIVATE
     ${CMAKE_SOURCE_DIR}/tests       # test_harness.h
 )
 target_compile_definitions(test_shadebox_overlay PRIVATE
+    USE_GPURENDERER
     "TEST_SOURCE_ROOT=\"${CMAKE_SOURCE_DIR}/\""
 )
 set_target_properties(test_shadebox_overlay PROPERTIES CXX_STANDARD 11)

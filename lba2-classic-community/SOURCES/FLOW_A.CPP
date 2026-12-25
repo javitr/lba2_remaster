@@ -1,5 +1,10 @@
 #include "FLOW.H"
 
+#ifdef USE_GPURENDERER
+#include <GPU/GPUMODAL.H>
+#include <GPU/GPURENDERER.H>
+#endif
+
 #include <SVGA/CLIP.H>
 #include <SVGA/SCREEN.H>
 #include <POLYGON/POLY.H>
@@ -48,6 +53,20 @@ void ShadeBoxBlk(S32 x0, S32 y0, S32 x1, S32 y1, S32 deccoul) {
     clutOffset = (clutOffset & 0xFFFF00FF) | (clutOffsetHighByte << 8);
     U8 *clut = PtrCLUTGouraud + clutOffset;
 
+#ifdef USE_GPURENDERER
+    const U8 *scene;
+    U8 alpha;
+    GpuModalPixel *modal = GpuRenderer_ModalShade(deccoul, &scene, &alpha);
+    if (modal) {
+        for (S32 y = 0; y < deltaY; y++) {
+            const U32 start = TabOffLine[y0 + y] + x0;
+            for (S32 x = 0; x < deltaX; x++)
+                dst[x] = GpuModal_Shade(modal + start + x, scene[start + x], dst[x], clut[dst[x]], alpha);
+            dst += screenWidth;
+        }
+        return;
+    }
+#endif
     for (S32 y = 0; y < deltaY; y++) {
         for (S32 x = 0; x < deltaX; x++) {
             dst[x] = clut[dst[x]];

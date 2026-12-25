@@ -1,4 +1,7 @@
-"""Run a console script across render modes and make a labeled screenshot sheet."""
+"""Run a console script across render modes and make a labeled screenshot sheet.
+
+`shot NAME` takes a picture; `{NAME}` in another line stands for a picture's path (`ui inventory {bag}`).
+"""
 import argparse
 import concurrent.futures as cf
 import datetime
@@ -22,18 +25,18 @@ def expand(source, folder):
         if verb == "shot":
             if len(args) != 1 or not re.fullmatch(r"[\w.-]+", args[0]):
                 raise ValueError("expected shot NAME with a single filename")
-            if (name := args[0]).casefold() in {shot.casefold() for shot in shots}:
+            line, ticks = f"screenshot {{{args[0]}}}{chr(10)}wait 2", ticks + 2
+        elif verb == "wait":
+            ticks += int(args[0]) if args else 1
+        for name in re.findall(r"\{([\w.-]+)\}", line):
+            if name.casefold() in {shot.casefold() for shot in shots}:
                 raise ValueError(f"duplicate shot {name}")
             path = (folder / f"{name}.png").as_posix()
             if any(c.isspace() or c in ";#" for c in path):
                 raise ValueError(f"console screenshot path contains whitespace, ';' or '#': {path}")
             shots.append(name)
-            commands += [f"screenshot {path}", "wait 2"]
-            ticks += 2
-        else:
-            commands.append(line)
-            if verb == "wait":
-                ticks += int(args[0]) if args else 1
+            line = line.replace(f"{{{name}}}", path)
+        commands += line.splitlines()
     return "\n".join([*commands, "status", ""]), shots, ticks
 
 def make_sheet(out, modes, shots, crop):
@@ -69,6 +72,7 @@ def main(argv=None):
     ap.add_argument("--crop", type=int, nargs=4)
     ap.add_argument("--ticks", type=int)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--exe", type=Path, default=R.HD, help="another build, to compare with")
     a = ap.parse_args(argv)
     modes = list(dict.fromkeys(a.modes.split(",")))
     if unknown := [mode for mode in modes if mode not in MODES]:
@@ -104,7 +108,7 @@ def main(argv=None):
             settings = dict(zip(KEYS, MODES[mode]))
             screen = "--headless" if mode == "soft" else "--headless-gpu"
             options = ["--resolution", "1144x480" if mode == "wide" else a.resolution, "--exec-file", str(path)]
-            jobs[mode] = pool.submit(R.run, path.parent, R.HD, screen, settings, options,
+            jobs[mode] = pool.submit(R.run, path.parent, a.exe.resolve(), screen, settings, options,
                                      ticks if a.ticks is None else a.ticks)
         for mode, job in jobs.items():
             try:

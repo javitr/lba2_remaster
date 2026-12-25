@@ -24,7 +24,7 @@ Expected: 45 comparisons `ok`, and 140 of 142 tests. `test_console_script` (it d
 cd remaster-tools && py play.py SCRIPT.txt --modes soft,hd,hd4 --packs packs-c15 --crop 100 0 420 240
 ```
 
-It runs a console script in each mode at the same time, compares every state with the first mode's, and makes `sheet.png`, a row per mode. Modes: `soft` (1997 software), `off` (OpenGL, HD off), `hd`, `hd4` (4x) and `wide`. Seconds for a short script. At `wide` only `scene.render_w` should differ. Lines of the script:
+It runs a console script in each mode at the same time, compares every state with the first mode's, and makes `sheet.png`, a row per mode. Modes: `soft` (1997 software), `off` (OpenGL, HD off), `hd`, `hd4` (4x) and `wide`. Seconds for a short script. At `wide` only `scene.render_w` should differ. `--exe` runs another build, to compare with. Lines of the script:
 
 | Line | Does |
 |---|---|
@@ -34,6 +34,7 @@ It runs a console script in each mode at the same time, compares every state wit
 | `cube 1` | another room; 0 is the house, 1 the room behind the bedroom door |
 | `hdscene 0`, `give N` | HD off, an object found |
 | `shot NAME` | a picture, a column of the sheet |
+| `ui menu-options {NAME}` | a menu's picture: also `menu-pause`, `display`, `inventory`, `holomap`; `dialog 1` and `found-object 0` need `skipmodals 0` first |
 
 The console does not run while the inventory or the behaviour menu is open. Dialogues have `waitfor dialog` and `wait N polls`. Give floors their real height: the bedroom is at y 2048, the hall at y 768. More in [CONSOLE.md](../lba2-classic-community/docs/CONSOLE.md).
 

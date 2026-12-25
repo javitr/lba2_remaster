@@ -3555,6 +3555,28 @@ S32 GereLanguageMenu(void) {
 static void BuildDisplayMenu(void);
 static void BuildResolutionMenu(void); /* defined below, near GereResolutionMenu */
 
+/* Direct captures skip OptionsMenu. A room picture needs the same copy
+   and whole-screen shade as the page reached through Options. */
+struct SubmenuBackdrop {
+    S32 picture, savedShade;
+    SubmenuBackdrop() : picture(GpuRenderer_HasRoomPicture()), savedShade(FlagShadeMenu) {
+        if (picture) {
+            FlagShadeMenu = TRUE; /* a harness resume skips the game's menu setup */
+            GpuRenderer_FlattenScene(Log, Screen, ModeDesiredX, ModeDesiredY);
+        }
+        CopyScreen(Screen, Log);
+        if (picture)
+            ShadeBoxBlk(0, 0, (S32)ModeDesiredX - 1, (S32)ModeDesiredY - 1, SCREEN_SHADE_LVL);
+        BoxStaticFullflip();
+    }
+    ~SubmenuBackdrop() {
+        if (picture) {
+            GpuRenderer_FlattenEnd(Log, Screen, ModeDesiredX, ModeDesiredY);
+            FlagShadeMenu = savedShade;
+        }
+    }
+};
+
 // Harness one-shot capture of the Display submenu. Mirrors
 // GameMenu_MainCapture's pattern: do the minimal setup the regular
 // OptionsMenu → GereDisplayMenu path does (plasma init, palette, dial
@@ -3567,8 +3589,7 @@ void Display_MainCapture(const char *path) {
     HQ_StopSample();
     InitPlasmaMenu();
 
-    CopyScreen(Screen, Log);
-    BoxStaticFullflip();
+    SubmenuBackdrop backdrop;
     PtrPal = PtrPalNormal;
     PaletteSync(PtrPalNormal);
     InitDial(0);
@@ -3584,8 +3605,7 @@ void Advanced_MainCapture(const char *path) {
     HQ_StopSample();
     InitPlasmaMenu();
 
-    CopyScreen(Screen, Log);
-    BoxStaticFullflip();
+    SubmenuBackdrop backdrop;
     PtrPal = PtrPalNormal;
     PaletteSync(PtrPalNormal);
     InitDial(0);
@@ -3600,8 +3620,7 @@ void Camera_MainCapture(const char *path) {
     HQ_StopSample();
     InitPlasmaMenu();
 
-    CopyScreen(Screen, Log);
-    BoxStaticFullflip();
+    SubmenuBackdrop backdrop;
     PtrPal = PtrPalNormal;
     PaletteSync(PtrPalNormal);
     InitDial(0);
@@ -3620,8 +3639,7 @@ void Resolution_MainCapture(const char *path) {
     HQ_StopSample();
     InitPlasmaMenu();
 
-    CopyScreen(Screen, Log);
-    BoxStaticFullflip();
+    SubmenuBackdrop backdrop;
     PtrPal = PtrPalNormal;
     PaletteSync(PtrPalNormal);
     InitDial(0);
@@ -3953,6 +3971,7 @@ static void RestoreMenuBackdrop(void) {
 S32 OptionsMenu(S32 flagflip) {
     S32 select;
     S32 flag = 0;
+    const S32 savedShade = FlagShadeMenu;
     S32 newMenu = MenuSystemChoice == MENU_SYSTEM_LBA2CC;
     S32 switched = FALSE;
 
@@ -3991,6 +4010,9 @@ S32 OptionsMenu(S32 flagflip) {
         }
     }
 
+    const bool capturePicture = s_menu_capture_path[0] && !flagflip && GpuRenderer_HasRoomPicture();
+    if (capturePicture)
+        FlagShadeMenu = TRUE; /* as on entry through MainGameMenu */
     BackupScreen(TRUE);
     /* From the game, under a GPU renderer: the scene's own pixels into Log and
        Screen for the shade and the plasma bars, as on software. */
@@ -4089,6 +4111,8 @@ S32 OptionsMenu(S32 flagflip) {
         RestoreScreen();
     }
 
+    if (capturePicture)
+        FlagShadeMenu = savedShade;
     WaitNoInput();
 
     MenuMouseRelease();
@@ -5245,7 +5269,8 @@ void GameAskChoice(S32 nummess) {
     for (n = 0; n < GameNbChoices; n++)
         MenuSetEntry(GameChoiceMenu, n, 0 /* plain button */, GameListChoice[n]);
 
-    MyDial(nummess);
+    S32 picture;
+    MyDial(nummess, &picture);
 
     InitPlasmaMenu();
 
@@ -5310,6 +5335,8 @@ void GameAskChoice(S32 nummess) {
     if (s_askchoice_pick_key || s_askchoice_press_key)
         Control_KeyClear();
     AskChoice_RequestDrive(0, 0);
+    if (picture)
+        GpuRenderer_FlattenEnd(Log, Screen, ModeDesiredX, ModeDesiredY);
 }
 
 /*══════════════════════════════════════════════════════════════════════════*

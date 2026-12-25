@@ -24,10 +24,17 @@ void SetGpuPresentHooks(GpuPresentFn present, GpuIsActiveFn isActive);
 // While 2D UI is up over a copy of the scene (GpuRenderer_FlattenScene), the
 // frame goes as ARGB: the hook returns that copy (width x height palette
 // indices, 0 only in the cutscene bars). A pixel still equal to a non-zero
-// index of the copy is see-through; every other one is opaque, index 0 as
-// black. *logOnly set: the palette has changed since the copy, every pixel
-// is opaque. NULL: no copy, the usual present.
-typedef const U8 *(*GpuFlattenFn)(const U8 *palette, U32 width, U32 height, S32 *logOnly);
+// index of the copy is see-through. Over a room picture, modal also
+// identifies the UI's translucent shades. Other ink is opaque, including
+// index 0. logOnly makes the entire copy opaque. A fade can cover the
+// room picture even without a modal (NULL copy).
+struct GpuModalPixel;
+typedef struct GpuBackdrop {
+    S32 logOnly;
+    const struct GpuModalPixel *modal;
+    U32 fade;
+} GpuBackdrop;
+typedef const U8 *(*GpuFlattenFn)(const U8 *palette, U32 width, U32 height, GpuBackdrop *backdrop);
 void SetGpuFlattenHook(GpuFlattenFn fn);
 
 // TRUE while a GPU renderer owns the present path (either OpenGL or SDL3 GPU).

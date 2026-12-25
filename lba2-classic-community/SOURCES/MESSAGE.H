@@ -127,7 +127,7 @@ extern void Dial(S32 text, S32 drawscene);
    for input.  Pass NULL or ""
    to disarm.  Used by the console "ui dialog <text-id> <path>" verb. */
 extern void Dial_RequestCapture(const char *path);
-extern S32 MyDial(S32 nummess);
+extern S32 MyDial(S32 nummess, S32 *picture);
 /* For a script's `waitfor dialog`: 0 no dialogue, 1 a dialogue is open and still
    writing or speaking, 2 a page is written and the box waits for a key. The attract
    reel's dialogues, which turn their own pages, count as none. */

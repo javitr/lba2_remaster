@@ -3,6 +3,8 @@
 #include "../test_harness.h"
 
 #include <PLATFORM/LETTERBOX.H>
+#include <GPU/GPUFADE.H>
+#include <GPU/GPUMODAL.H>
 #include <PLATFORM/PLATFORM.H>
 #include <SVGA/DIRTYBOX.H>
 #include <SVGA/SCREEN.H>
@@ -505,6 +507,107 @@ static void test_gpu_present() {
     SetPrePresentNeedsArgb(NULL);
     SetGpuPresentHooks(NULL, NULL);
     s_gpuNeedsArgb = FALSE;
+    DestroyVideoSurface();
+    Log = NULL;
+}
+
+static GpuModalPixel modal[48];
+static U8 copy[48];
+static U32 base[256];
+static bool flattened;
+static const U8 *Backdrop(const U8 *palette, U32, U32, GpuBackdrop *out) {
+    out->fade = GpuFade_FromPalette(base, palette);
+    out->modal = flattened ? modal : NULL;
+    return flattened ? copy : NULL;
+}
+
+static void test_picture_present() {
+    U8 frame[48], palette[768];
+    memset(frame, 1, sizeof frame);
+    memset(copy, 1, sizeof copy);
+    memset(modal, 0, sizeof modal);
+    for (int i = 0; i < 256; i++) {
+        base[i] = i & 1 ? 0xFFFFFFFFu : 0xFF000000u;
+        memset(palette + 3 * i, i & 1 ? 255 : 0, 3);
+    }
+    Log = frame;
+    ASSERT_TRUE(InitVideo());
+    ASSERT_TRUE(CreateVideoSurface(8, 6));
+    SetGpuPresentHooks(GpuPresent, GpuActive);
+    SetGpuFlattenHook(Backdrop);
+    flattened = true;
+    frame[0] = GpuModal_Shade(modal, 1, 1, 2, 80);
+    frame[2] = 0; /* deliberate black */
+    frame[3] = 3; /* text */
+    copy[4] = frame[4] = 0; /* bar */
+    T_BOX area = {0, 0, 8, 6};
+    SetVideoPaletteSync(palette);
+    for (int i = 0; i < 3; i++) {
+        LockVideoSurface();
+        CopyVideoArea(Phys, Log, TabOffPhysLine, &area);
+        UnlockVideoSurface();
+        ASSERT_EQ_INT(FALSE, s_gpuIndexed);
+        ASSERT_EQ_UINT(0x50000000u, s_gpuArgb[0]);
+        ASSERT_EQ_UINT(0, s_gpuArgb[1]);
+        ASSERT_EQ_UINT(0xFF000000u, s_gpuArgb[2]);
+        ASSERT_EQ_UINT(0xFFFFFFFFu, s_gpuArgb[3]);
+        ASSERT_EQ_UINT(0xFF000000u, s_gpuArgb[4]);
+        frame[0] = 3; /* only the right edge reaches Phys after opening */
+        area.x0 = 7;
+    }
+    flattened = false;
+    memset(frame, 0, sizeof frame);
+    area.x0 = 0;
+    LockVideoSurface();
+    CopyVideoArea(Phys, Log, TabOffPhysLine, &area);
+    UnlockVideoSurface();
+    ASSERT_TRUE(s_gpuIndexed);
+    SetGpuFlattenHook(NULL);
+    SetGpuPresentHooks(NULL, NULL);
+    DestroyVideoSurface();
+    Log = NULL;
+}
+
+static void test_picture_fade() {
+    U8 frame[48] = {0}, palette[768];
+    for (int i = 0; i < 256; i++)
+        base[i] = i & 1 ? 0xFFFFFFFFu : 0xFF000000u;
+    Log = frame;
+    ASSERT_TRUE(InitVideo());
+    ASSERT_TRUE(CreateVideoSurface(8, 6));
+    SetGpuPresentHooks(GpuPresent, GpuActive);
+    SetGpuFlattenHook(Backdrop);
+    flattened = false;
+    T_BOX area = {0, 0, 8, 6};
+    for (int pass = 0; pass <= 6; pass++) {
+        const int step = pass < 3 ? 3 - pass : pass - 3;
+        for (int i = 0; i < 256; i++)
+            memset(palette + 3 * i, i & 1 ? step * 85 : 0, 3);
+        SetVideoPaletteSync(palette);
+        LockVideoSurface();
+        CopyVideoArea(Phys, Log, TabOffPhysLine, &area);
+        UnlockVideoSurface();
+        ASSERT_EQ_INT(step == 3, s_gpuIndexed);
+        if (step < 3)
+            ASSERT_EQ_UINT((U32)(255 - step * 85) << 24, s_gpuArgb[0]);
+    }
+    memset(palette, 255, sizeof palette);
+    ASSERT_EQ_UINT(0xFFFFFFFFu, GpuFade_FromPalette(base, palette));
+    for (int i = 0; i < 256; i += 2)
+        memset(palette + 3 * i, 85, 3);
+    ASSERT_EQ_UINT(0x55FFFFFFu, GpuFade_FromPalette(base, palette));
+    for (int i = 0; i < 256; i += 2)
+        palette[3 * i] = 0; /* a blue-green flash */
+    ASSERT_EQ_UINT(0x5580FFFFu, GpuFade_FromPalette(base, palette));
+    for (int i = 0; i < 256; i++) { /* a menu's palette: some entries up, some down */
+        base[i] = 0xFF808080u;
+        memset(palette + 3 * i, i & 1 ? 0x80 + 24 : 0x80 - 16, 3);
+    }
+    ASSERT_EQ_UINT(0u, GpuFade_FromPalette(base, palette));
+    ASSERT_EQ_UINT(0xFFFFFFFFu, GpuFade_OverShade(0x50000000u, 0xFFFFFFFFu));
+    ASSERT_EQ_UINT(0xFF123456u, GpuFade_OverShade(0xFF123456u, 0x80000000u));
+    SetGpuFlattenHook(NULL);
+    SetGpuPresentHooks(NULL, NULL);
     DestroyVideoSurface();
     Log = NULL;
 }
@@ -1411,6 +1514,8 @@ int main() {
     RUN_TEST(test_letterbox);
     RUN_TEST(test_gpu_vsync_hook);
     RUN_TEST(test_gpu_present);
+    RUN_TEST(test_picture_present);
+    RUN_TEST(test_picture_fade);
     RUN_TEST(test_gpu_present_service);
     RUN_TEST(test_keyboard_layout_filters_and_replay_order);
     RUN_TEST(test_mouse_and_focus_event_order);

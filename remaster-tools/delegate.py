@@ -27,6 +27,7 @@ RULES = """Work only in the current directory, a disposable clone. These rules c
 - No commits, no pushes, no network, no new dependencies, no relaxed or removed tests.
 - Ignore the root AGENTS.md, the journal and the plan: another agent keeps them. For engine code follow lba2-classic-community/AGENTS.md, reading only the sections the task needs.
 - Python does not start in your sandbox. Do not try to work round it: write the Python tests, say they are unrun, and the director runs them.
+- Build, if you need to, inside `remaster-work/` of the clone, which git ignores.
 - Make the smallest correct change. Print only the lines you need from builds, tests and searches.
 - End with a message under 300 words: what changed with file:line, what you ran with its real result, what you could not check.
 

@@ -1103,7 +1103,7 @@ static S32 S3_TargetSnapshotTerrain(void) {
    at the head of each AFF_OBJETS exterior frame, *before* the frame's queued
    draws (animated polys, shadows) are replayed by the next S3_FlushDraws, so
    they paint over the scrubbed terrain instead of being wiped by it. */
-static void S3_TargetRestoreTerrain(void) {
+static void S3_TargetRestoreTerrain(const GpuDrawParams *) {
     SDL_GPUCopyPass *cp;
     SDL_GPUTextureLocation src;
     SDL_GPUTextureLocation dst;
