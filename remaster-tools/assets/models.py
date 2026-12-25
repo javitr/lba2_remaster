@@ -32,7 +32,8 @@ class Body:
         s16 = lambda off, n: np.frombuffer(data, "<i2", n * 4, off).reshape(n, 4).astype(int)
         u16 = lambda off, n: np.frombuffer(data, "<u2", n * 4, off).reshape(n, 4).astype(int)
         self.groups = u16(o_grp, n_grp)          # parent, pivot point, points, face normals
-        self.points = s16(o_pt, n_pt)[:, :3]
+        self.raw_points = s16(o_pt, n_pt)
+        self.points = self.raw_points[:, :3]
         self.normals = s16(o_nrm, n_nrm)[:, :3]
         self.lines, self.spheres = u16(o_line, n_line), u16(o_sph, n_sph)
         self.textures = struct.unpack_from(f"<{n_tex}I", data, o_tex)
@@ -118,6 +119,44 @@ def linear(rgb):
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
 
+def round_parts(g, body, rest):
+    """The spheres as balls and the lines as rods a pixel thick, in a mesh of their own."""
+    pos, nrm, col, jnt = [], [], [], []
+
+    def part(centres, radius, colour, points, rows, cols=20):
+        """Rings of vertices: (centre, unit normals) each, joined into quads."""
+        at = [[centres[i] + radius * v for v in rows[i]] for i in range(len(rows))]
+        for i in range(len(rows) - 1):
+            for k in range(cols):
+                m = (k + 1) % cols
+                for a, b in ((i, k), (i + 1, k), (i + 1, m), (i, k), (i + 1, m), (i, m)):
+                    pos.append(at[a][b] / UNIT)
+                    nrm.append(rows[a][b])
+                    col.append(linear(L.palette()[colour & 255]))
+                    jnt.append((points[a], 0, 0, 0))
+
+    turn = np.arange(20) * 2 * np.pi / 20
+    for _, colour, p, radius in body.spheres:
+        rows = [np.stack([np.sin(t) * np.sin(turn), np.full(20, np.cos(t)), np.sin(t) * np.cos(turn)], 1)
+                for t in np.linspace(0, np.pi, 13)]
+        # The engine draws a disc of whole pixels, 34/512 of the radius rounded down.
+        part([rest[p]] * 13, (radius * 34 >> 9) * 512 / 34, colour, [body.point_group[p]] * 13, rows)
+    for _, colour, p, q in body.lines:
+        way = rest[p] - rest[q]
+        way = way / (np.linalg.norm(way) or 1)
+        side = np.cross(way, (0, 0, 1) if abs(way[2]) < .9 else (1, 0, 0))
+        side /= np.linalg.norm(side)
+        ring = np.stack([np.cos(t) * side + np.sin(t) * np.cross(way, side) for t in turn])
+        part([rest[p], rest[q]], 7.5, colour, [body.point_group[p], body.point_group[q]], [ring, ring])
+    if pos:
+        f = lambda a: np.array(a, "f")
+        w = np.zeros((len(pos), 4), "f")
+        w[:, 0] = 1
+        g.j["meshes"].append(dict(name="round", primitives=[dict(attributes=dict(
+            POSITION=g.acc(f(pos), "VEC3"), NORMAL=g.acc(f(nrm), "VEC3"), JOINTS_0=g.acc(np.array(jnt, "H"), "VEC4"),
+            WEIGHTS_0=g.acc(w, "VEC4"), COLOR_0=g.acc(f(col), "VEC3")), material=0)]))
+
+
 def body_glb(body, path, clips=()):
     """Skinned GLB: one joint per 1997 group, rigid weights, optional clips."""
     import io
@@ -155,6 +194,7 @@ def body_glb(body, path, clips=()):
         attr.update(TEXCOORD_0=g.acc(f(uvs), "VEC2")) if mat else attr.update(COLOR_0=g.acc(f(col), "VEC3"))
         prims.append(dict(attributes=attr, material=mat))
     g.j["meshes"] = [dict(name="body", primitives=prims)]
+    round_parts(g, body, rest)
     n = len(body.groups)
     world = np.array([rest[p] if i else np.zeros(3) for i, (_, p, _, _) in enumerate(body.groups)]) / UNIT
     nodes = [dict(name=f"group_{i:02d}", translation=(world[i] - (world[body.groups[i][0]] if i else 0)).tolist()) for i in range(n)]
@@ -164,7 +204,8 @@ def body_glb(body, path, clips=()):
     ibm[:, 3, :3] = -world                      # column-major, so translation is the last row here
     g.j["skins"] = [dict(joints=list(range(n)), skeleton=0, inverseBindMatrices=g.acc(ibm, "MAT4"))]
     g.j["nodes"] = nodes + [dict(name="mesh", mesh=0, skin=0)]
-    g.j["scenes"] = [dict(nodes=[0, n])]
+    g.j["nodes"] += [dict(name="round", mesh=1, skin=0)] if len(g.j["meshes"]) > 1 else []
+    g.j["scenes"] = [dict(nodes=[0] + list(range(n, len(g.j["nodes"]))))]
     g.j["animations"] = []
     from scipy.spatial.transform import Rotation
     for number in clips:

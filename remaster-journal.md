@@ -177,3 +177,20 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Rollback. `hdscene 0`, move the pack away, or revert the engine commits. No save, launcher or original build was touched.
 
 **Next TODO.** H3: draw a skinned character from the engine's bones, first with the exported 1997 Twinsen.
+
+## 2026-12-25 · H3 session
+
+- Started H3 (a skinned character). Scope: a pack for a body, drawn in the engine with its own bone matrices in place of the 1997 polygons, behind `HdScene`. Test asset: the exported 1997 Twinsen (body 0), which has to cover the original outline within one pixel in idle, walk, run, jump and throw. No new art in this task.
+- **H3 completed.** The engine draws a skinned model in place of an animated 1997 body, moved by the engine's own group matrices. New in the engine: `SOURCES/HDBODY.CPP` (loads, poses, lights), `SOURCES/HDSKIN.H` (file layout, check, skinning with up to four groups a vertex), `GpuRenderer_DrawBody` (OpenGL), and the hook `Obj_DrawBody` in `AFF_OBJ.CPP`. New here: `assets/pack_body.py`, from a GLB with one joint per group to `body_NNN.hdp`; `export.py body` now also writes the body's spheres and lines. The 1997 body is still posed as before, so its box, points and everything that reads them are the same.
+- Checks.
+  - Outline of the copy against the 1997 body over a flat backdrop, 152 frames: idle, walk, run, jump and throw, from two sides. At 1x every frame is within one pixel. At 4x 151 are; one running frame has a ball of hair 1.25 pixels off. The polygons are never over 1.0. State dumps are the same in every run.
+  - Control: with the 1997 rounding put into the copy (a temporary build, not kept), the polygons' outline is the original's to a quarter of a pixel. What differs normally is that rounding, which moves 1997 points by up to a pixel. The hair and hands are flat discs in 1997, drawn half a row higher than the polygons, so the model is placed a quarter of a row between the two.
+  - The first throw runs were wrong: the key was let go too soon and Twinsen stood idle. The final script holds it, checks which animation each run shows, and its pictures show the ball leaving.
+  - Hidden by the new house as the 1997 body is: 151 places, 147 without a pixel more than one off, the worst 11 pixels.
+  - Missing, altered, cut, empty, old-version, foreign and other-skeleton body packs: one log line and the 1997 body, 0 pixels different. Switching live equals starting with it, both ways. `HdScene 0` with the pack in place: 0 pixels.
+  - `review.py --replay --self-test`: 45 of 45. Host tests: all but the two known failures (`test_console_script`, `test_crash_report`), with a new test `hd_skin`. Settings, architecture, docs and whitespace checks clean. 11 of 11 protected files unchanged. The format check needs clang-format 18, which is not installed.
+- Evidence. `remaster-work/runs/20261225-h3`: animaciones.png (1997, copy, difference), lanzar.png, outline.txt, occlusion.txt, packs.txt, review.txt, scripts.
+- Risks. The copy is a test asset, not art: the jumper's moving 1997 sheen is a plain colour. Its pack is in `remaster-work/packs-copy`, apart from `packs`, so the house still shows the 1997 Twinsen. Smooth weights are proven only by the host test, as the copy is rigid; C1.4 will be their first real use. Not tested: a live window, frame time, fades, dialogue and menus over an HD body (H5), other bodies than 0, and SDL3 GPU, which draws none. Outdoors and darts keep 1997 bodies.
+- Rollback. `hdscene 0`, no body pack, or revert the engine commit. No save, launcher or original build was touched.
+
+**Next TODO.** C1.4: Twinsen's new model on body 0's 19 groups, with smooth weights at the joints.
