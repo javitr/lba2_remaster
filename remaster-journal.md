@@ -272,3 +272,8 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Evidence. `remaster-work/runs/20261225-h6-switch` and `20261225-174418-review`. Rollback: revert the commit.
 
 **Next TODO.** The user's opinion on Twinsen in a window. The rest of H5, then H4 or C1.5.
+
+## 2026-12-25 · H5, second part: everything that covers the HD scene
+
+- Started. Scope: menus, inventory, dialogue, found objects, fades and flashes over an HD room and body. By Astra (high) in its own copy; Claude reviews, tests in the game and integrates.
+- **Partial.** Astra's five-hour quota ran out at 18:01 with 17 files changed and its nine host tests passing. Nothing is integrated and nothing was tried in the game. The work is in `remaster-work/astra/covers`, with a copy in `covers-partial.patch`. The same session resumes by itself at 22:20, if the computer is on and this session is open.
