@@ -1,4 +1,4 @@
-"""Draw the look test's own textures: wallpaper, dado and lampshade metalwork.
+"""Draw the house's own textures: wallpapers, dado, lampshade metalwork, a book and a portrait.
 
   py look_textures.py OUT_DIR
 
@@ -130,7 +130,109 @@ def filigree():
     im.filter(ImageFilter.GaussianBlur(2)).save(out / "filigree.png")
 
 
+def stars():
+    """Moons, suns and stars for the nursery. 0 ground, 255 gold."""
+    random.seed(5)
+    im = Image.new("L", (S, S), 0)
+    d = ImageDraw.Draw(im)
+
+    def star(r, points, inner, turn):
+        def draw(d, x, y):
+            d.polygon([(x + math.cos(turn + k * math.pi / points) * r * (1 if k % 2 == 0 else inner),
+                        y + math.sin(turn + k * math.pi / points) * r * (1 if k % 2 == 0 else inner)) for k in range(points * 2)], fill=255)
+        return draw
+
+    def moon(r, turn):
+        def draw(d, x, y):
+            a = [(math.cos(t) * r, math.sin(t) * r) for t in (-2.2 + 4.4 * i / 40 for i in range(41))]
+            b = [(-r * .35 + math.cos(t) * r * .82, math.sin(t) * r * .82) for t in (1.9 - 3.8 * i / 40 for i in range(41))]
+            d.polygon([(x + p * math.cos(turn) - q * math.sin(turn), y + p * math.sin(turn) + q * math.cos(turn)) for p, q in a + b], fill=255)
+        return draw
+
+    n = 5
+    for i in range(n):
+        for j in range(n):
+            x, y = (i + .5 * (j % 2) + .3 + random.uniform(-.12, .12)) * S / n, (j + .5 + random.uniform(-.12, .12)) * S / n
+            kind = (i + 2 * j) % 5
+            if kind in (0, 3):
+                wrap(d, moon(random.uniform(88, 108), random.uniform(-.7, .7) + (math.pi if kind else 0)), x, y)
+            elif kind == 1:
+                wrap(d, star(112, 11, .7, random.random()), x, y)
+            else:
+                wrap(d, star(random.uniform(70, 86), 5, .45, random.random() * 6), x, y)
+            for _ in range(2):
+                wrap(d, star(random.uniform(20, 32), 4, .35, random.random()), x + random.uniform(150, 250) * random.choice((-1, 1)), y + random.uniform(-190, 190))
+    im.filter(ImageFilter.GaussianBlur(1.5)).save(out / "stars.png")
+
+
+def page():
+    """Two pages of close writing with an initial and a map."""
+    random.seed(9)
+    W, H = 1024, 720
+    im = Image.new("RGB", (W, H), (214, 200, 176))
+    d = ImageDraw.Draw(im)
+    for side in (0, 1):
+        x0 = 60 + side * 500
+        for k in range(24):
+            y = 60 + k * 25
+            if side and 8 <= k < 17:
+                continue
+            x = x0 + (90 if not side and k < 4 else 0)
+            end = x0 + 400 - (random.randint(60, 220) if k % 7 == 6 else 0)
+            while x < end:
+                w = random.randint(14, 46)
+                d.rectangle((x, y, min(x + w, end), y + 9), fill=(104, 86, 74))
+                x += w + 10
+    d.rectangle((60, 56, 136, 150), fill=(126, 44, 40))
+    d.ellipse((620, 270, 900, 470), outline=(70, 104, 116), width=7)
+    d.line([(650, 400), (720, 330), (770, 390), (850, 320)], fill=(126, 44, 40), width=6)
+    for x in range(W):                         # the fold's shade
+        k = abs(x - W / 2) / 60
+        if k < 1:
+            for y in range(H):
+                im.putpixel((x, y), tuple(int(c * (.62 + .38 * k)) for c in im.getpixel((x, y))))
+    im.filter(ImageFilter.GaussianBlur(.8)).save(out / "page.png")
+
+
+def portrait():
+    """A small oil of a woman in red with a blond bun, as the frame downstairs always held."""
+    k = 4
+    W, H = 360 * k, 480 * k
+    im = Image.new("RGB", (W, H), (172, 176, 200))
+    d = ImageDraw.Draw(im)
+    e = lambda x0, y0, x1, y1, c: d.ellipse((x0 * k, y0 * k, x1 * k, y1 * k), fill=c)
+    g = lambda pts, c: d.polygon([(x * k, y * k) for x, y in pts], fill=c)
+    for r in range(26):                        # light behind the sitter
+        e(180 - 230 + r * 7, 190 - 250 + r * 8, 180 + 230 - r * 7, 190 + 250 - r * 8, (150 + r * 2, 154 + r * 2, 180 + r * 2))
+    hair, dark, skin, blush, red = (232, 186, 74), (190, 138, 44), (240, 200, 164), (224, 160, 128), (178, 34, 38)
+    e(132, 18, 232, 112, dark); e(138, 14, 226, 102, hair)
+    g([(150, 96), (212, 96), (204, 122), (158, 122)], dark)
+    e(98, 92, 262, 300, dark); e(104, 86, 256, 280, hair)
+    g([(154, 270), (206, 270), (214, 352), (146, 352)], blush)
+    e(118, 122, 242, 302, skin)
+    g([(112, 172), (150, 116), (250, 130), (250, 178), (196, 150)], hair)
+    g([(44, 480), (62, 388), (128, 344), (232, 344), (298, 388), (316, 480)], skin)
+    g([(92, 480), (104, 392), (132, 352), (146, 354), (180, 404), (214, 354), (228, 352), (256, 392), (268, 480)], red)
+    for x in (150, 210):
+        e(x - 17, 196, x + 17, 220, (250, 248, 240)); e(x - 8, 198, x + 9, 219, (44, 84, 104)); e(x - 4, 204, x + 5, 214, (16, 20, 28))
+        d.arc(((x - 24) * k, 178 * k, (x + 24) * k, 214 * k), 200, 340, fill=dark, width=5 * k)
+    d.line([(180 * k, 214 * k), (173 * k, 244 * k), (184 * k, 246 * k)], fill=blush, width=4 * k)
+    d.chord((156 * k, 252 * k, 206 * k, 280 * k), 0, 180, fill=(176, 60, 56))
+    for x in (134, 226):
+        e(x - 16, 228, x + 16, 250, (234, 178, 146))
+    im = im.resize((720, 960), Image.LANCZOS)
+    random.seed(2)
+    px, src = im.load(), im.copy().load()      # short strokes
+    for y in range(960):
+        for x in range(720):
+            px[x, y] = src[min(719, max(0, x + int(4 * math.sin(y * .31 + x * .07)))), min(959, max(0, y + int(3 * math.sin(x * .23))))]
+    im.filter(ImageFilter.GaussianBlur(1.2)).save(out / "portrait.png")
+
+
 paper(0.25, "paper.png")
 paper(1.0, "paper_hand.png")
 dado(0.25, "dado.png")
 filigree()
+stars()
+page()
+portrait()

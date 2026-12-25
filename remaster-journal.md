@@ -160,3 +160,20 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Gate 1, for the user. Depth works. The lamp clashes with the bricks around it, so the recommendation is to finish the house before showing HD.
 
 **Next TODO.** Stopped here as asked. After the Gate 1 decision: H3, or the rest of the house's models.
+
+## 2026-12-25 · C1.2 and C1.3 session
+
+- Started C1.2 (shell) and C1.3 (furniture and objects). The user answered Gate 1: finish the house's models before showing HD. The house has no zones that change its blocks, and the view never turns, so the whole room is modelled and baked as one picture with its depth, instead of block by block. That lets the lamps light the floor and removes seams. The engine's block packs are replaced by room packs.
+- **C1.2 and C1.3 completed.** The whole house is modelled, baked and drawn in the game: floors, walls, mouldings, stairs, window, stone and all the furniture. New in `remaster-tools/blender`: `house_kit.py` (materials and shapes), `house.py` (the house and its bake), `pack_room.py`. `look_textures.py` gained three drawings. `bake_model.py` and `pack_models.py` are removed, with the old lamp pack. Pack: `remaster-work/packs/room_000.hdp`, 113 MB, private. A full bake at 4x and 256 samples takes a minute or two.
+- Engine. `HdScene` now reads one pack for a room, `room_NNN.hdp`: tiles of colour with a depth for each texel. It is used only while the room's grid is the one it was modelled on. Also fixed, with `GpuScene` on: sprites with more than 2 KB of data (the door, the painting) were refused by the GPU path and fell back to the software picture, which brought 1997 wall with them.
+- Checks.
+  - Outline against 1997: 108 pixels of the 1997 house are not covered at 1x; what the new one adds is dark stone fading out below.
+  - Twinsen in 141 places, 26 of them on the two stairs: outline over the new house against the 1997 bricks with depth. Median difference 13 pixels, 96 under 30, four over 100. The 16 worst were viewed: moulding and railing shapes, and shadows. A shadow that landed on the stair moulding was fixed.
+  - `review.py --replay --self-test`: 45 of 45. With the setting off, one of 43 pictures changed from the previous review: the door at 4x, from the sprite fix.
+  - Missing, altered, cut, empty, old-version, foreign and wrong-grid packs: the 1997 picture, 0 pixels different. Switching live equals starting with it, both ways. Leaving the room and coming back works.
+  - Host tests 138 of 140, the same two known failures. Settings, architecture, docs and whitespace checks clean. 11 of 11 protected files unchanged. The format check needs clang-format 18, which is not installed.
+- Evidence. `remaster-work/runs/20261225-c1`: casa.png (1997 above, new below), game-hd-4x.png, sil.png, packs.txt, review.txt, scripts.
+- Risks. Not tested: a live window, sound, frame time in a window, and the bedroom door open (it is locked at the start of the game). The wrong-grid pack is not reported in the log. The SDL3 GPU backend still draws the bricks. Characters, the door and the hall's painting are 1997 and stand out. Rooms whose blocks change need a bake per state.
+- Rollback. `hdscene 0`, move the pack away, or revert the engine commits. No save, launcher or original build was touched.
+
+**Next TODO.** H3: draw a skinned character from the engine's bones, first with the exported 1997 Twinsen.
