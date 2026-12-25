@@ -2,7 +2,8 @@
 
   blender -b --factory-startup -P look_test.py -- --style miniature --out DIR [--samples 256] [--scale 5] [--save FILE]
 
-Styles: miniature, storybook, realistic. Positions are in the game's grid:
+Styles: miniature, storybook, realistic, and house, the chosen mix: miniature
+materials, the realistic bed, and the realistic light a little brighter. Positions are in the game's grid:
 x and z in bricks, y in layers of half a brick. They were measured on the
 original frame, so the picture lines up with the 1997 one.
 """
@@ -25,14 +26,16 @@ TEX = ROOT / "remaster-work" / "art" / "look-textures"
 CROP = (112, 0, 472, 276)                       # part of the 640x480 frame
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--style", choices=("miniature", "storybook", "realistic"), required=True)
+ap.add_argument("--style", choices=("house", "miniature", "storybook", "realistic"), required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--samples", type=int, default=256)
 ap.add_argument("--scale", type=int, default=5)
 ap.add_argument("--save")
+ap.add_argument("--bed", choices=("all", "cloth"), default="all", help="house style: how much of the realistic bed to use")
 ap.add_argument("--masks", action="store_true", help="only write one silhouette per prop at 640x480")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
-MINI, STORY, REAL = (a.style == s for s in ("miniature", "storybook", "realistic"))
+HOUSE = a.style == "house"
+MINI, STORY, REAL = a.style in ("miniature", "house"), a.style == "storybook", a.style == "realistic"
 OUT = Path(a.out).resolve()
 OUT.mkdir(parents=True, exist_ok=True)
 random.seed(11)
@@ -325,6 +328,15 @@ M = dict(
     sky=glow("sky", {MINI: "5F98A6", STORY: "7CC4CC", REAL: "5B8FA6"}[True], {MINI: .8, STORY: .85, REAL: 1.1}[True]),
 )
 
+BED = {}
+if HOUSE:           # the bed keeps the realistic materials
+    MINI, REAL = False, True
+    BED = dict(teal=cloth("bed_teal", "1E3D43", "355D63"), blanket=cloth("bed_blanket", "1B3940", "3B666C", weave=40),
+               linen=cloth("bed_linen", "CDB78F", "E9DAB9", weave=90))
+    if a.bed == "all":
+        BED["wood"] = wood("bed_wood", "3B281D", "68493A", "8A6650")
+    MINI, REAL = True, False
+
 # ----------------------------------------------------------------- geometry
 PROPS = {}
 
@@ -348,7 +360,8 @@ def add(name, bm, mat, owner=None, bevel=0.0, smooth=False, carve=True, segments
     o.parent = owner or world
     if owner:
         me.transform(Matrix.Translation(-owner.location))
-    me.materials.append(M[mat])
+    in_bed = owner and owner.name == "L00_block_054"
+    me.materials.append(BED[mat] if in_bed and mat in BED else M[mat])
     if bevel:
         b = o.modifiers.new("bevel", "BEVEL")
         b.width, b.segments, b.limit_method = bevel * (1.5 if MINI else 1.2 if STORY else 1), 1 if MINI and carve else segments, "ANGLE"
@@ -717,6 +730,10 @@ if a.masks:
     sys.exit()
 
 
+if HOUSE:
+    MINI, REAL = False, True
+
+
 def light(kind, name, at, colour, power, **kw):
     l = bpy.data.lights.new(name, kind)
     l.color, l.energy = rgb(colour)[:3], power
@@ -734,9 +751,11 @@ def aim(x, at):
 
 
 sun, sky, lamp = {MINI: (2.3, .5, 85), STORY: (2.7, .9, 40), REAL: (1.2, .28, 95)}[True]
+if HOUSE:
+    sun, sky, lamp = .92, .2, 125
 key = light("SUN", "key", (13, 30, 17), {MINI: "FFE6C4", STORY: "FFEBCB", REAL: "FFE9D2"}[True], sun, angle=math.radians({MINI: 14, STORY: 7, REAL: 20}[True]))
 aim(key, (8, 9, 4))
-for at, power, size in (((5.5, 13.0, 5.48), lamp, .1), ((5.5, 14.4, 2.5), lamp * .45, .06), ((12.5, 13.3, 1.5), lamp * .12, .04)):
+for at, power, size in (((5.5, 13.0, 5.48), lamp, .17 if HOUSE else .1), ((5.5, 14.4, 2.5), lamp * .45, .06), ((12.5, 13.3, 1.5), lamp * (.045 if HOUSE else .12), .04)):
     light("POINT", "lamp", at, "FFB060", power, shadow_soft_size=size)
 if REAL or MINI:
     w = light("AREA", "window_light", (8.15, 13.2, 1.6), "8FC2E0", 14 if REAL else 7, size=2, size_y=1.6, shape="RECTANGLE")

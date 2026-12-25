@@ -131,3 +131,10 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Rollback. Tools only. The engine, launchers and saves were not touched.
 
 **Next TODO.** The user picks a style. Then tick C1.1, and do H1 with the new floor lamp (`L00_block_030`) in that style.
+
+- Started C1.1 follow-up. The user chose A with the light of C, the bed texture of C, and slightly less dark. Add that mix as the `house` style and record the choice.
+- **C1.1 completed.** The user chose the mix, now `look_test.py --style house`: miniature materials, the whole bed in the realistic materials, and lamp-led light. Mean brightness of the room is 61, against 57 for realistic, 83 for miniature and 88 in 1997. "Bed texture" was read as the whole bed. `--bed cloth` keeps miniature wood if the user meant only the bedding.
+- Evidence. `remaster-work/runs/20261225-look-test/house.png`, first button in index.html, and `remaster-work/art/look_house.blend`. Geometry is the same as in the silhouette check above.
+- Risk. Still a Blender still. How the baked version looks in the game is the open question for H1. Rollback is to choose another `--style`. No engine or save files were touched.
+
+**Next TODO.** H1: bake and export the floor lamp (`L00_block_030`), then draw it in the engine.
