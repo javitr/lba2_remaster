@@ -227,3 +227,12 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Rollback. Revert the commit and rebuild, or delete `packs-twinsen`.
 
 **Next TODO.** The user's opinion on the face, then polish: hair crease, belly, trousers, 1x and a live window.
+
+## 2026-12-25 · C1.4, round 3
+
+- Started. Scope: the user likes the face, but the eyes look at the nose; make them look ahead.
+- **Round 3 done; C1.4 stays open.** Each iris moved out to the middle of the visible white, so he looks ahead. The user approved the rest of the face. Only the texture changed: same mesh and weights as round 2.
+- Checks. Four portraits and eight turns in the engine at 4x. The animations were not repeated, as nothing that moves changed.
+- Evidence. `remaster-work/runs/20261225-c14-round3`. `remaster-work/packs-twinsen` has the new pack. Rollback: revert the commit and rebuild. Known faults are those of round 2.
+
+**Next TODO.** Polish C1.4: hair crease, belly in the run, trouser pixels, then 1x and a live window.

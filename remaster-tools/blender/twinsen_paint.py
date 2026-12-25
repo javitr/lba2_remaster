@@ -96,12 +96,12 @@ def skin(p):
 
 def eyes(p):
     """White, with a small deep blue iris looking ahead from under the lid."""
-    x, y = np.abs(p[..., 0]) - 39, (p[..., 1] - 1170) / 1.25
+    x, y = np.abs(p[..., 0]) - 48, (p[..., 1] - 1170) / 1.25
     r = np.hypot(x, y) + 99 * (p[..., 2] < 113)
     c = np.broadcast_to(rgb("F5F3EE"), p.shape)
     c = mix(c, mix(rgb("2B2FA8"), rgb("4557DC"), step(r, 5, 11)), step(12.5 - r, 0, 1.5))
     c = mix(c, rgb("10103A"), step(5.5 - r, 0, 1.5))
-    glint = np.hypot(p[..., 0] - np.sign(p[..., 0]) * 39 + 4, p[..., 1] - 1175)
+    glint = np.hypot(p[..., 0] - np.sign(p[..., 0]) * 48 + 4, p[..., 1] - 1175)
     return mix(c, rgb("FFFFFF"), step(2.8 - glint, 0, 1.4))
 
 
