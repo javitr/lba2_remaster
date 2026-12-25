@@ -83,53 +83,49 @@ def leather(p, dark, light, size=60):
 
 
 def skin(p):
-    q = np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)
-    c = mix(rgb("DDAF7C"), rgb("EBC391"), clouds(p, 90, 31))
-    warm = rgb("D98A64")
-    for at, size, much in (((0, 1112, 192), (34, 30, 34), .5), ((58, 1094, 146), (34, 26, 40), .38), ((104, 1126, 44), (16, 32, 30), .45)):
-        c = mix(c, warm, step(1.15 - spot(q, at, size), 0, 1) * much)
-    c = mix(c, warm, step(500 - p[..., 1], 0, 50) * .35 * (p[..., 1] < 600))   # fingertips
-    lips = np.maximum(np.abs(p[..., 1] - (1064 + q[..., 0] ** 2 * .009)) / 12, q[..., 0] / 36)
-    c = mix(c, rgb("BC6A52"), step(1.1 - lips, 0, .35) * (p[..., 2] > 140) * .75)
-    line = np.maximum(np.abs(p[..., 1] - (1065.5 + q[..., 0] ** 2 * .009)) / 3.4, q[..., 0] / 32)
-    c = mix(c, rgb("4A1C1A"), step(1.15 - line, 0, .3) * (p[..., 2] > 130) * .9)
-    return c * (.97 + .06 * noise(p, 7, 33))[..., None]
+    """Even, as in the portraits: no eyebrows and hardly any blush."""
+    c = mix(rgb("DDB08A"), rgb("E9C19C"), clouds(p, 90, 31))
+    c = mix(c, rgb("D98A64"), step(500 - p[..., 1], 0, 50) * .3 * (p[..., 1] < 600))   # fingertips
+    x, y = p[..., 0], p[..., 1] - 1067
+    front = p[..., 2] > 128
+    c = mix(c, rgb("D08E72"), step(1.35 - np.hypot(x / 26, y / 16), 0, .35) * front * .5)
+    c = mix(c, rgb("22100F"), step(1.1 - np.hypot(x / 19.5, y / 9), 0, .2) * front)
+    c = mix(c, rgb("EDE9E0"), step(1.05 - np.hypot(x / 18, y / 8.5), 0, .15) * step(y, 2.2, 3.4) * front)   # teeth
+    return c * (.98 + .04 * noise(p, 7, 33))[..., None]
 
 
 def eyes(p):
-    q = np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)
-    r = np.hypot(q[..., 0] - 43, q[..., 1] - 1162)               # a little to the nose
-    c = np.broadcast_to(rgb("F4F1EA"), p.shape)
-    ray = noise(np.stack([np.arctan2(q[..., 1] - 1162, q[..., 0] - 43) * 6, r * .1, r * 0], -1), 1, 3)
-    c = mix(c, mix(rgb("1B4FA8"), rgb("4C93E0"), ray * step(r, 5, 14)), step(17.5 - r, 0, 1.5))
-    c = mix(c, rgb("122A5C"), step(18.2 - r, 0, 1) * step(r, 14.5, 16.5))
-    c = mix(c, rgb("0B0D16"), step(9.5 - r, 0, 1.5))
-    glint = np.hypot(p[..., 0] - np.sign(p[..., 0]) * 43 + 6, p[..., 1] - 1169)
-    return mix(c, rgb("FFFFFF"), step(4.6 - glint, 0, 1.4))
+    """White, with a small deep blue iris looking ahead from under the lid."""
+    x, y = np.abs(p[..., 0]) - 39, (p[..., 1] - 1170) / 1.25
+    r = np.hypot(x, y) + 99 * (p[..., 2] < 113)
+    c = np.broadcast_to(rgb("F5F3EE"), p.shape)
+    c = mix(c, mix(rgb("2B2FA8"), rgb("4557DC"), step(r, 5, 11)), step(12.5 - r, 0, 1.5))
+    c = mix(c, rgb("10103A"), step(5.5 - r, 0, 1.5))
+    glint = np.hypot(p[..., 0] - np.sign(p[..., 0]) * 39 + 4, p[..., 1] - 1175)
+    return mix(c, rgb("FFFFFF"), step(2.8 - glint, 0, 1.4))
 
 
 def hair(p):
-    turn = np.arctan2(p[..., 0], 40)
-    lock = .5 + .5 * np.cos(turn * 14)
-    strand = noise(np.stack([turn * 60, (p[..., 1] - p[..., 2]) * .06, p[..., 0] * 0], -1), 1.6, 41)
-    c = mix(rgb("1E0F07"), rgb("502D16"), .25 + .45 * strand + .3 * (1 - lock))
-    return mix(c, rgb("71451F"), step(strand, .72, .95) * .5)
+    """One smooth moulded lock."""
+    c = mix(rgb("2A160A"), rgb("47290F"), clouds(p * (1, .5, .5), 40, 41))
+    return c * (.96 + .08 * noise(p, 7, 42))[..., None]
 
 
 def elastic(p):
-    s = np.arctan2(p[..., 0], (p[..., 2] + 22) * .8 + (p[..., 1] - 1222) * .6)
-    return mix(rgb("B4430F"), rgb("EE8126"), .5 + .5 * np.cos(s * 26)) * (.9 + .2 * noise(p, 6, 51))[..., None]
+    return mix(rgb("C4482C"), rgb("DE6A3C"), clouds(p, 30, 51))
 
 
 def paint(p, part, opening, names):
     """sRGB, 0 to 1, for texels at p of the numbered parts; opening is 1 where nothing is near."""
     look = dict(jersey=wool, trousers=cotton, belt=lambda p: leather(p, "6A4414", "A87A2C"),
                 shoe=lambda p: leather(p, "A93A22", "DD6442"), sole=lambda p: leather(p, "3A2117", "5A3626"),
-                head=skin, hand=skin, eye=eyes, hair=hair, band=elastic, brow=lambda p: leather(p, "4A2A14", "6E4320", 16))
+                head=skin, hand=skin, eye=eyes, hair=hair, band=elastic)
     out = np.zeros(p.shape)
     for i, name in enumerate(names):
         at = part == i
         out[at] = look[name](p[at])
     # Creases are darker and a little warmer; the engine lights the rest.
-    crease = step(opening, .05, .95)[..., None]
+    crease = step(opening, .05, .95)
+    face = np.isin(part, [names.index("head"), names.index("eye")])         # where the eyes sink in, black would show as a line
+    crease = np.where(face, .7 + .3 * crease, crease)[..., None]
     return np.clip(out * (.42 + .58 * crease ** np.array([.85, 1, 1.05])), 0, 1)

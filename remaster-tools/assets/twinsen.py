@@ -89,8 +89,8 @@ def mirror(p):
 
 # ---------------------------------------------------------------- the figure
 ARM = [(131, 886, 35, 46), (172, 795, 34, 45), (199, 680, 44, 38), (212, 600, 57, 34), (219, 548, 65, 30)]
-HAIR = [(0, 1216, -20, 34), (0, 1254, -46, 50), (0, 1272, -84, 53), (0, 1240, -128, 44),
-        (0, 1186, -156, 30), (0, 1130, -160, 16), (0, 1092, -148, 4)]
+HAIR = [(0, 1238, -14, 31), (0, 1280, -32, 41), (0, 1306, -66, 45), (0, 1282, -110, 40),
+        (0, 1226, -138, 29), (0, 1162, -144, 16), (0, 1118, -136, 4)]
 
 
 def torso(p):
@@ -145,31 +145,42 @@ def sole(p):
     return cut(flat, 8 - np.abs(y - 8), 7)
 
 
+EYE = (43, 1168, 113)
+MOUTH = (0, 1069)
+
+
 def skull(p):
-    d = join(ball(p, (0, 1160, 50), (95, 82, 94), 0), ball(p, (0, 1098, 100), (77, 70, 74), 0), 62)
-    return d
+    """An egg with the narrow end down and forward."""
+    return join(ball(p, (0, 1170, 48), (77, 88, 88)), ball(p, (0, 1096, 90), (68, 74, 69)), 70)
+
+
+def lids(p):
+    """Half a shell over each eye, thick at its edge and lower towards the ear."""
+    q = mirror(p)
+    x, y, z = EYE
+    above = q[..., 1] - (y + 20) + (q[..., 0] - x) * .08 + (q[..., 0] - x) ** 2 * .004
+    return cut(ball(q, (x, y + 1, z), (41, 43, 39)), above, 6)
+
+
+def lips(p):
+    a = np.linspace(0, 2 * np.pi, 13)
+    x, y = 23 * np.cos(a), np.where(np.sin(a) > 0, 9, 14) * np.sin(a)
+    return tube(p, np.stack([x, MOUTH[1] + y + x * x * .004, 158 - x * x * .018 + y * .25, 4.5 + 0 * a], 1), steps=2)[0]
 
 
 def head(p):
     q = mirror(p)
-    d = skull(p)
-    d = join(d, tube(p, [(0, 940, 40, 43), (0, 1000, 44, 40), (0, 1075, 62, 42)])[0], 26)
-    d = join(d, ball(q, (94, 1126, 42), (12, 27, 21), -12), 9)             # ears
-    d = cut(d, ball(q, (106, 1127, 47), (8, 16, 11), -12), 5)
-    d = join(d, ball(q, (44, 1166, 118), (39, 43, 32)), 14)                # round the eyes
-    d = cut(d, ball(q, (45, 1160, 134), (32, 36, 29)), 3)
-    d = join(d, ball(p, (0, 1112, 184), (21, 20, 21)), 9)                  # nose
-    d = join(d, ball(p, (0, 1064, 158), (30, 15, 14)), 14)                 # lips
-    groove = tube(q, [(0, 1065, 176, 3.4), (17, 1067, 170, 3.2), (31, 1074, 156, 2.4)])[0]
-    return cut(d, groove, 4)
+    d = join(skull(p), tube(p, [(0, 940, 40, 38), (0, 1000, 44, 36), (0, 1075, 60, 38)])[0], 24)
+    d = join(d, ball(q, (78, 1130, 40), (12, 22, 18), -12), 8)             # ears
+    d = cut(d, ball(q, (90, 1131, 45), (7, 13, 9), -12), 5)
+    d = join(d, lids(p), 5)
+    d = join(d, ball(p, (0, 1117, 171), (16, 21, 19)), 4)                  # nose
+    d = join(d, lips(p), 7)
+    return cut(d, ball(p, (0, MOUTH[1] - 2, 160), (20, 9.5, 15)), 3)
 
 
 def eye(p):
-    return ball(mirror(p), (45, 1160, 131), (31, 35, 28))
-
-
-def brow(p):
-    return tube(mirror(p), [(16, 1213, 131, 5), (44, 1217, 127, 7.5), (75, 1197, 106, 5)], (1, 1, 1))[0]
+    return ball(mirror(p), EYE, (36, 39, 34))
 
 
 def hand(p):
@@ -182,14 +193,11 @@ def hand(p):
 
 
 def hair(p):
-    d, t = tube(p, HAIR)
-    # Locks: shallow furrows that run its length.
-    turn = np.arctan2(p[..., 0], 40)
-    return d + 1.8 * np.cos(turn * 14) * step(t, .3, 1.5)
+    return tube(p, HAIR)[0]
 
 
 def band(p):
-    return ring(p, (0, 1222, -22), 37, 13, (0, .80, -.60))
+    return ring(p, (0, 1244, -16), 33, 10, (0, .90, -.43))
 
 
 def belt(p):
@@ -248,12 +256,11 @@ PARTS = dict(
     belt=(belt, rigid(2), 3.5, (-140, 576, -90, 140, 640, 162), 500),
     shoe=(shoe, rigid(10, 13), 3.5, (-160, -4, -110, 160, 116, 160), 1300),
     sole=(sole, rigid(10, 13), 3.5, (-170, -6, -120, 170, 24, 170), 700),
-    head=(head, head_bones, 2.6, (-126, 890, -60, 126, 1254, 216), 6500),
-    eye=(eye, rigid(14), 2.4, (-90, 1112, 90, 90, 1208, 170), 1000),
-    brow=(brow, rigid(14), 1.8, (-90, 1180, 90, 90, 1230, 156), 400),
+    head=(head, head_bones, 2.6, (-126, 890, -60, 126, 1268, 216), 7500),
+    eye=(eye, rigid(14), 2.4, (-90, 1118, 70, 90, 1218, 156), 1000),
     hand=(hand, rigid(5, 7), 2.2, (-256, 430, 14, 256, 594, 126), 2400),
-    hair=(hair, hair_bones, 2.8, (-70, 1080, -220, 70, 1336, 30), 1700),
-    band=(band, rigid(14), 2.6, (-60, 1170, -80, 60, 1275, 36), 500),
+    hair=(hair, hair_bones, 2.8, (-70, 1100, -210, 70, 1372, 40), 1700),
+    band=(band, rigid(14), 2.6, (-60, 1200, -76, 60, 1288, 44), 500),
 )
 
 

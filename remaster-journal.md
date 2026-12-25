@@ -215,3 +215,15 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Rollback. Delete `packs-twinsen` or revert the commit.
 
 **Next TODO.** The user's opinion on the face, jersey and colours, then round 2 of C1.4.
+
+## 2026-12-25 · C1.4, round 2
+
+- Started. Scope: the face, after two pictures from the user: no eyebrows, heavy skin-coloured eyelids, bulging eyes, a longer head, egg nose, small open mouth, taller smooth hair. Clothes and body stay.
+- **Round 2 done; C1.4 stays open.** The head is a longer egg with skin-coloured lids over larger eyes, a smaller deep blue iris, an egg nose, small ears, an open mouth, a plain band and one smooth lock of hair that stands about 20 units higher than round 1's. No eyebrows, no blush. 23,063 triangles.
+- The odd pixels of round 1 on the face came from the texture: steep sides are drawn from small copies of it, where a neighbouring piece's colour leaked in. The pieces now lie further apart. A few faint ones remain on the trousers.
+- Checks. Beside the user's picture from the same side. In the engine at 4x: eight turns, and idle, walk, run, jump, throw and hit from the front and from behind, with no open joints. State dumps in the house equal 1997's at 4x and 1x. No engine change, so `review.py` and the host tests were not repeated.
+- Known. The game looks down on him, so the lids hide more of the eye than in a portrait, and all of it when he bends. The upper teeth barely show. The hair creases when it whips round in a throw. The belly still swells in the run. Not judged at 1x or in a live window.
+- Evidence. `remaster-work/runs/20261225-c14-round2`. The pack in `remaster-work/packs-twinsen` is the new one.
+- Rollback. Revert the commit and rebuild, or delete `packs-twinsen`.
+
+**Next TODO.** The user's opinion on the face, then polish: hair crease, belly, trousers, 1x and a live window.

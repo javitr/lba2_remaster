@@ -143,11 +143,11 @@ uv = np.empty(len(loops) * 2, "f")
 body.data.uv_layers.active.data.foreach_get("uv", uv)
 uv = uv.reshape(-1, 2)
 for i, name in enumerate(names):
-    uv[loops == i] *= dict(head=1.7, eye=2.2, brow=1.5, hand=1.2, hair=1.2, sole=.5, belt=.9).get(name, 1)
+    uv[loops == i] *= dict(head=1.7, eye=2.2, hand=1.2, hair=1.2, sole=.5, belt=.9).get(name, 1)
 body.data.uv_layers.active.data.foreach_set("uv", uv.ravel())
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.uv.select_all(action="SELECT")
-bpy.ops.uv.pack_islands(margin=.006, rotate=True)
+bpy.ops.uv.pack_islands(margin=.02, margin_method="FRACTION", rotate=True)      # wide: the engine draws steep sides from small copies
 bpy.ops.object.mode_set(mode="OBJECT")
 
 # ---------------------------------------------------------------- bakes
