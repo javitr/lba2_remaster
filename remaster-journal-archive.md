@@ -344,3 +344,35 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Rollback: revert the commit.
 
 **Next TODO.** Astra's second part of H5 is running in `remaster-work/astra/covers`: review it and reconcile it with the restore fix and the sprite actors. The user's opinion on Twinsen in a window (C1.4). Then H4.
+
+## 2026-12-25 · H5, menus, inventory and fades over the HD room
+
+- Started and completed this part. Scope: integrate Astra's second part of H5 with today's restore fix and sprite actors. Written by GPT-6.3 Astra (high), reviewed, merged and tested by Claude.
+- **Done.** While a menu, the inventory, a dialogue or a found object is open, the HD room and characters stay in the target at full resolution, and the shade is laid over them at each present, so it cannot build up (`GPUMODAL.H`). The room keeps its unfaded palette, and a fade is one veil at present (`GPUFADE.H`): leaving the house now fades smoothly in HD.
+- Corrected in review. The menus' own palette was taken for a fade and left a haze over the room until the next redraw: a veil that fits worse than none is now dropped, with a test. A restore inside another modal keeps that one's copy.
+- Checks. Options, display, pause, inventory, holomap, dialogue, found object, before and after each: software and HD off are pixel-identical to the previous commit (0 in 36 captures), HD shows no stale pixels at 1x, 4x and 1144x480, and states are the same. Room change dumped frame by frame. `review.py --replay --self-test`: 45 of 45. Host tests: 140 of 142, the two known failures.
+- Left, so H5 stays open: a lightning flash greys the black round the room; the behaviour menu and transparent sprites over HD were not captured. Not tested: a window, SDL3 GPU.
+- Evidence. `remaster-work/runs/20261225-covers` (`cmp/pair.png`, `fade.png`, `ui.txt`, `modal.txt`, `dump.py`), `remaster-work/astra/covers-answer.md`. Rollback: revert the commit and rebuild.
+
+**Next TODO.** The user's opinion on Twinsen in a window (C1.4). Then H4; the rest of H5 can go to Astra.
+
+## 2026-12-25 · What ChatGPT's models may see
+
+- Done. The user allows captures and models of the original game to go to OpenAI for these tasks. `AGENTS.md` says what may go and what never does; Astra medium is now the first choice for props and rooms. `delegate.py run ... --with FILES` copies references into the clone and refuses anything else. Checked: refusals and the copy, with the model's launch replaced; no real task has used it yet. Rollback: revert the commit.
+
+**Next TODO.** Astra: the rest of H5. Then H4. The user's opinion on Twinsen in a window (C1.4).
+
+## 2026-12-25 · H5, the rest, and H4, light and shadow
+
+- Started. Scope: GPT-6.3 Astra (high) in two clones at the same time: `h5rest` (lightning over an HD room, transparent sprites) and `h4light` (bodies lit by the room, cast and received shadows). Claude: briefs, the light data in the bake and the pack (version 3), review and checks in the game.
+- Seen first: the behaviour menu over the HD room is right; the lightning flash is a grey veil (`remaster-work/runs/20261225-h5rest/before/pick.png`).
+- **H5 done**, by Astra (11 minutes, 28% of the 5-hour quota, 5% of the week's). At present the room goes through a luminance curve fitted to the flash palette (`GpuFade_Fit`, `GL_SetToneCurve`); plain fades keep their veil. Transparent sprites mix true colours over a room picture, with the opacity of the 1997 table (`GpuBlend_Opacity`). New: `spawn extra <n> ... blend 1`.
+- Checks for H5. Lightning, behaviour menu, transparent and thrown balls, by frame dump in software, HD off, HD 1x and 4x: state equal, software and HD off pixel-identical to the previous build, HD changed only in the flash. The behaviour menu holds the game's clock, so its state is not compared. `review.py --replay --self-test`: 45 of 45. Host tests: 140 of 142, the two known failures.
+- Not tested for H5: a transparent sprite behind a wall, a flash under a menu, a window. Evidence: `remaster-work/runs/20261225-h5rest` (`after/pick.png`, `blendzoom.png`, `cap.py`). Rollback: revert the commit and rebuild.
+- **H4 done.** Engine by Astra (18.5 minutes, 6.1 million tokens), merged by Claude with H5's changes and with a slightly stronger contact shade; bake and pack by Claude. A body takes the light of the cells round it and the key, casts a soft shadow that climbs walls and furniture, shades itself and darkens the floor under its feet (`HDLIGHT.H`, `BODY_LIGHT.H`, `BODY_MAPS.H`). 1997's blob goes for those bodies only.
+- Checks for H4. Bedroom, bed, living room, room 1, a sporty jump, options menu, dialogue, at 1x, 4x and 1144x480: state equal to software. Software, HD off, and HD with the old packs: pixel-identical to the H5 build in 8 captures each. Against the room without actors only the figure and its shadow differ; a dumped walk leaves no trail and a dialogue does not darken the floor. `review.py --replay --self-test`: 45 of 45. Host tests: 140 of 142, the two known failures.
+- Frame time, rendering hidden, two bodies: 2.4 to 2.5 ms at 1144x480 with quality 1, 3 (3432x1440) and 4; 0.6 to 0.8 before.
+- Not tested: a visible window, five bodies at once, the stairs, an actor that stays 1997 beside a lit one, SDL3 GPU. A lamp casts no moving shadow.
+- Evidence: `remaster-work/runs/20261225-h4` (`antes-despues.png`, `b.png`, `walk.png`, `speed.py`). Installed in `packs-twinsen`. Rollback: copy `room_00?.hdp` from `packs-c15` there for the old light; revert the commit and rebuild for the engine.
+
+**Next TODO.** The user's opinion on the light and the characters in a window (C1.4, C1.5). Then C1.6, the lighting pass.
