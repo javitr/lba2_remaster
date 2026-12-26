@@ -94,3 +94,14 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Evidence: `remaster-work/runs/20261226-isle` (`v3.png`, `perf/w.png`, `vd3`, `ui`, `last`). Rollback: delete `isle_*.hdp` from `packs-twinsen` for 1997's outdoors; `astra/lba2cc-before-isle.exe` is the previous engine.
 
 **Next TODO.** The user's opinion of the island. Then C3.5 (townspeople and the Dino-Fly) or C3.4. C1.7 still needs `Play-LBA2-HD.cmd`.
+
+## 2026-12-26 · C3.8, the user's notes on the island: places, wind, water, sky
+
+- Started. The user likes the island. To better: `go.py` starts inside the opening scene with Zoe, so Twinsen can end up stuck; the leaves wave too evenly; the shallow water shows hard triangles and thin foam lines; a prettier sky. Engine shaders and `pack_isle.py` by Claude (Opus 5.6).
+- **Places.** The cause: a new game opens inside the scene with Zoe, whose script holds Twinsen, the camera and the cinema bars, and those outlive a change of scene. `go.py` now loads a real save of the right chapter (the engine's test corpus), and every place clears the cinema mode. The dome skips its first-visit cutscene. Twinsen loses the tunic there, whose body is still 1997's. All 25 places in the sun and 19 in the storm: right scene, free to move, walks.
+- **Wind.** Gusts of noise that travel, a phase for each tree, small flutter. **Water.** Looped wave spectrum at three sizes, its own painted bed, shoreline distance map, foam and whitecaps in the storm; no more triangles under the shallows. **Sky.** Six paintings by GPT-6.2 Sol (two runs), three a weather. Pack format LBHI v2: old island packs are refused.
+- Checks: software and HD off pixel-identical to the previous engine in 4 outdoor captures; same state in software, off, HD and HD 4x in both weathers with a walk. `review.py --replay --self-test` 45 of 45. Host tests 141 of 143, the two known failures. `test_go.py` 4 of 4. Beach at 1144x480, hidden: 13.4 ms a frame against 12.8 to 13.0 before.
+- Not tested: how the motion feels in play (only frame by frame, and a scripted walk in a real window at the tavern in the storm), SDL3 GPU, another PC. Going to a place with `exec` in the middle of a dialogue. The sky turns whole; clouds do not change shape.
+- Evidence: `remaster-work/runs/20261226-c38` (`sh.png` beaches, `up.png` skies, `wind.png` a row of pixels over time, `before-*`, `w7-*`). Rollback: revert the commit, rebuild, and pack both islands again.
+
+**Next TODO.** The user's opinion of the motion, water and sky in play. Then C3.5 (townspeople and the Dino-Fly) or C3.4.

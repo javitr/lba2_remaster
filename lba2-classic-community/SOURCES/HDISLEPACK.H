@@ -4,7 +4,7 @@
 #include "HDPACK.H"
 #include <GPU/GPURENDERER.H>
 
-/* LBHI v1. All offsets are bytes except the absolute U32 triangle indices.
+/* LBHI v2. All offsets are bytes except the absolute U32 triangle indices.
    Keep the large arrays in the file allocation until the GL upload. */
 struct HdIslePack {
     GpuIsle gpu;
@@ -48,7 +48,7 @@ static inline S32 HdIsle_Range(const GpuIsle *g, GpuIsleRange *r, const U8 *p, S
 
 static inline const char *HdIsle_Parse(const U8 *data, U32 bytes, HdIslePack *pack) {
     if (!data || bytes < 208 || bytes % 4 || memcmp(data, "LBHI", 4) ||
-        ReadLE_U32(data + 4) != 1 || ReadLE_U32(data + 12) != bytes)
+        ReadLE_U32(data + 4) != 2 || ReadLE_U32(data + 12) != bytes)
         return "invalid header";
     if (ReadLE_U32(data + 8) != HdPack_Sum(data + 12, bytes - 12))
         return "checksum mismatch";
@@ -60,7 +60,7 @@ static inline const char *HdIsle_Parse(const U8 *data, U32 bytes, HdIslePack *pa
             return "invalid environment";
     }
     if (e[0]*e[0] + e[1]*e[1] + e[2]*e[2] < .000001f || e[16] <= e[15] || e[26] > 1 ||
-        e[33] <= 0 || e[35]*e[35] + e[36]*e[36] > 1.000001f || e[37] > 1 || e[39] != 0)
+        e[33] <= 0 || e[35]*e[35] + e[36]*e[36] > 1.000001f || e[37] > 1 || e[39] <= 0)
         return "invalid lighting or weather";
     g->size = ReadLE_U32(data + 176);
     g->layers = ReadLE_U32(data + 180);
@@ -161,7 +161,24 @@ static inline const char *HdIsle_Parse(const U8 *data, U32 bytes, HdIslePack *pa
             if (c->maps[2][j])
                 return "invalid auxiliary map";
     }
-    return p == data + bytes ? NULL : "trailing bytes";
+    /* The sky's panorama and the looped waves of the sea. */
+    if (data + bytes - p < 20)
+        return "missing sky";
+    g->skyWidth = ReadLE_U32(p);
+    g->skyHeight = ReadLE_U32(p + 4);
+    g->waveSize = ReadLE_U32(p + 8);
+    g->waveFrames = ReadLE_U32(p + 12);
+    g->bed = ReadLE_U32(p + 16);
+    p += 20;
+    if (!g->skyWidth || g->skyWidth > 16384 || !g->skyHeight || g->skyHeight > 4096 || !g->waveSize ||
+        g->waveSize > 1024 || !g->waveFrames || g->waveFrames > 128 || g->bed >= g->layers || g->repeat[g->bed] < .0001f)
+        return "invalid sky or waves";
+    U64 sky = (U64)g->skyWidth * g->skyHeight * 4, waves = (U64)g->waveSize * g->waveSize * g->waveFrames * 4;
+    if ((U64)(data + bytes - p) != sky + waves)
+        return "invalid length of sky or waves";
+    g->sky = p;
+    g->waves = p + sky;
+    return NULL;
 }
 
 #endif

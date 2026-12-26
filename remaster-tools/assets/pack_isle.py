@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "remaster-work/art/isle"
 T = 512                         # world units a tile
 SEA = -50
-SPLAT, AUX, FINE = 1024, 256, 32            # texels a cube: weights, occlusion and depth; texels a tile when read from 1997
+SEA = -50                                   # Y_SEA of the engine
+SPLAT, AUX, FINE = 1024, 512, 32            # texels a cube: weights, occlusion and depth; texels a tile when read from 1997
 CUTOUT, LEAF, GLOW, SWAY = 1, 2, 4, 8
 
 # name: how many metres (tiles) one repeat covers, how deep its relief is, how rough it is
@@ -62,10 +63,10 @@ OBJECT = [((0, 0, 32, 32), "rubble"), ((88, 0, 128, 64), "planks"), ((128, 0, 16
 WEATHER = dict(
     citabau=dict(sun=(-.45, .62, .5), light=(3.3, 2.85, 2.2), up=(.42, .56, .82), down=(.24, .21, .15), fog=(.50, .66, .80), far=(22000, 90000),
                  zenith=(.09, .25, .62), horizon=(.55, .72, .86), cloud=(1.0, .97, .92), cover=.42, shallow=(.08, .46, .47), deep=(.008, .105, .19),
-                 depth=1400, waves=.5, wind=(.32, .18), wet=0, exposure=.68),
+                 depth=1400, waves=.5, wind=(.32, .18), wet=0, exposure=.68, sky=.78, haze=.05),
     citadel=dict(sun=(-.45, .72, .4), light=(.25, .33, .50), up=(.060, .085, .145), down=(.026, .030, .040), fog=(.020, .030, .050), far=(6000, 42000),
-                 zenith=(.010, .016, .030), horizon=(.028, .042, .068), cloud=(.055, .070, .105), cover=1, shallow=(.018, .052, .062), deep=(.004, .013, .024),
-                 depth=1100, waves=1, wind=(.75, .4), wet=.85, exposure=1.35))
+                 zenith=(.010, .016, .030), horizon=(.028, .042, .068), cloud=(.055, .070, .105), cover=1, shallow=(.018, .052, .062), deep=(.006, .019, .033),
+                 depth=1100, waves=1, wind=(.75, .4), wet=.85, exposure=1.35, sky=.5, dim=.84, haze=.24))
 
 
 # ------------------------------------------------------------------ materials
@@ -106,6 +107,58 @@ def texture(name, size, relief, rough):
     a = np.concatenate([rgb, (alpha if name in CUT else high)[..., None] * 255], -1)
     b = np.stack([128 - gx * k * 127, 128 - gy * k * 127, np.full_like(k, rough * 255), cavity * 255], -1)
     return np.clip(a, 0, 255).astype(np.uint8), np.clip(b, 0, 255).astype(np.uint8)
+
+
+def heavens(name, w, width=6144, height=768):
+    """The painted panorama as light, so the engine's exposure and curve give the painting back; its horizon; its scale."""
+    parts = sorted((ART / "sky").glob(f"{name}_*.png"))                     # each a stretch of the turn, plain at both ends
+    part = width // len(parts)
+    def stretch(p):                                                         # without the plain haze at the painting's foot
+        im = Image.open(p).convert("RGB")
+        return np.asarray(im.resize((part, height), Image.LANCZOS, (0, 0, im.width, im.height * (1 - w["haze"]))), float) / 255
+    parts = [stretch(p) for p in parts]
+    ends = [(p[:, :16].mean(1), p[:, -16:].mean(1)) for p in parts]
+    meet = np.mean([e for pair in ends for e in pair], 0)[:, None]
+    x = np.linspace(0, 1, part)[None, :, None]
+    im = np.concatenate([p + (meet - a[:, None]) * np.clip(1 - x * 5, 0, 1) + (meet - b[:, None]) * np.clip(x * 5 - 4, 0, 1)
+                         for p, (a, b) in zip(parts, ends)], 1).clip(0, 1)
+    grey = (im @ (.3, .59, .11))[..., None]                                 # less colour, to sit with the island's paint
+    im = (grey + (im - grey) * w["sky"]) * w.get("dim", 1)
+    row = im.mean(1, keepdims=True)
+    up = np.linspace(1, 0, height)[:, None, None]
+    im = im + (row[:1] - im) * np.clip((up - .82) / .18, 0, 1) ** 1.3        # one colour overhead, where the columns meet
+    im = im + (row[-1:] - im) * np.clip(1 - up / .03, 0, 1)
+    light = np.where(im <= .04045, im / 12.92, ((im + .055) / 1.055) ** 2.4)
+    knee, k = .8, .2                                                        # KNEE of ISLE_GL.CPP
+    light = np.where(light > knee, knee + k * (1 / np.maximum(1 - (light - knee) / k, .12) - 1), light) / w["exposure"]
+    peak = float(light.max())
+    v = light / peak
+    white = np.clip((im.min(2) - .45) / .35, 0, 1) if w["cover"] < 1 else np.ones(im.shape[:2])
+    v = np.where(v <= .0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - .055)
+    return np.round(np.dstack([v, white]) * 255).astype(np.uint8), light[-1].mean(0), peak
+
+
+def waves(n=256, frames=32, seconds=4.0):
+    """A stretch of wind sea that repeats in space and time: (frame, row, column) of slopes, height and how much it folds."""
+    rng = np.random.default_rng(3)
+    f = np.fft.fftfreq(n) * n
+    kx, kz = np.meshgrid(f, f)                                              # waves a tile; the wind blows to +x
+    k = np.hypot(kx, kz); k[0, 0] = 1
+    turn = np.clip(kx / k, 0, 1) ** 2 + .06
+    size = np.exp(-(2.6 / k) ** 2) * k ** -3.6 * turn * np.exp(-(k / 70) ** 2)
+    size[0, 0] = 0
+    h0 = np.sqrt(size) * (rng.normal(size=(n, n)) + 1j * rng.normal(size=(n, n)))
+    speed = np.maximum(1, np.round(np.sqrt(k) * 2.75 * seconds / (2 * np.pi))) * 2 * np.pi / seconds
+    out = np.zeros((frames, n, n, 4))
+    for i in range(frames):
+        h = h0 * np.exp(-1j * speed * i * seconds / frames)
+        go = lambda a: np.fft.ifft2(a).real * n * n
+        out[i, ..., 0], out[i, ..., 1], out[i, ..., 2] = go(1j * kx * h), go(1j * kz * h), go(h)
+        out[i, ..., 3] = -(go(-kx * kx / k * h) + go(-kz * kz / k * h))     # the surface crowds together at the crests
+    out[..., :2] /= out[..., :2].std() * 3.2
+    out[..., 2] /= out[..., 2].std() * 2.6
+    out[..., 3] /= out[..., 3].std() * 3
+    return np.round(out.clip(-1, 1) * 127.5 + 127.5).astype(np.uint8)
 
 
 def old_page(page, size):
@@ -218,6 +271,39 @@ class Mesh:
         return first, np.size(index)
 
 
+def sink(H, solid, wet):
+    """The heights with the corners of the painted sea under the water: just under at the shore, deeper beyond."""
+    def about(mask):                                            # any of the four tiles round a corner
+        m = np.pad(mask, 1)
+        return m[:-1, :-1] | m[1:, :-1] | m[:-1, 1:] | m[1:, 1:]
+    under = about(wet) & (np.nan_to_num(H) <= 60)
+    return np.where(under, np.where(about(solid & ~wet), -60, -330), H)
+
+
+def shoreline(isle, H, solid, k=AUX // 64):
+    """Tiles from the waterline, k samples a tile: more than 0 on the sea, less on land."""
+    h = np.where(np.isnan(H), -900, H)
+    n, m = solid.shape
+    at = lambda size: (np.arange(size * k) + .5) / k
+    z, x = np.meshgrid(at(n), at(m), indexing="ij")
+    land = nd.map_coordinates(h, [z, x], order=1) > SEA
+    there = solid.repeat(k, 0).repeat(k, 1)                                 # an empty tile is sea, whatever its height says
+    ox, oy, *_ = mosaic(isle)
+    pz, px = np.meshgrid(at(1), at(1), indexing="ij")
+    for c in isle.cubes:                                                    # and so is the empty half of a tile
+        drawn = (c.tex + c.poly) > 0
+        for tz, tx, half, tri in c.triangles():
+            if drawn[tz, tx, half] and not drawn[tz, tx].all():
+                (ax, az), (bx, bz), (ex, ez) = [(a - tx, b - tz) for a, b in tri]
+                side = lambda x0, z0, x1, z1: (x1 - x0) * (pz - z0) - (z1 - z0) * (px - x0)
+                s = np.stack([side(ax, az, bx, bz), side(bx, bz, ex, ez), side(ex, ez, ax, az)])
+                r, q = (tz + (c.y - oy) * 64) * k, (tx + (c.x - ox) * 64) * k
+                there[r:r + k, q:q + k] = (s >= 0).all(0) | (s <= 0).all(0)
+    land &= there
+    d = nd.distance_transform_edt(~land) - nd.distance_transform_edt(land)
+    return nd.gaussian_filter(d / k, k * .3)
+
+
 def ground(mesh, c, isle, H, solid, wet, normals, shade):
     """The cube's triangles; those of the painted sea go under the water, and where the land ends it goes on down."""
     ox, oy, *_ = mosaic(isle)
@@ -227,18 +313,16 @@ def ground(mesh, c, isle, H, solid, wet, normals, shade):
     def corner(x, z):
         gx, gz = x + oxx, z + oz
         y = H[gz, gx]
-        near = [(a, b) for a in (gz - 1, gz) for b in (gx - 1, gx) if 0 <= a < solid.shape[0] and 0 <= b < solid.shape[1]]
-        if y <= 60 and near and any(wet[a, b] for a, b in near):
-            y = -60 if any(solid[a, b] and not wet[a, b] for a, b in near) else -330
         P.append((x * T, y, z * T)); N.append(normals[gz, gx]); A.append(shade[gz, gx])
         return len(P) - 1
 
-    at = {}
+    at, edges = {}, set()
     get = lambda x, z: at.get((x, z)) if (x, z) in at else at.setdefault((x, z), corner(x, z))
     for z, x, h, tri in c.triangles():
         if c.tex[z, x, h] or c.poly[z, x, h]:
             idx += [get(*k) for k in tri]
-    # Skirts, two steps down and out, for the shore's shallows.
+            edges |= {frozenset((tuple(tri[i]), tuple(tri[i - 1]))) for i in range(3)}
+    # Where low land ends, a wall down to the floor under the water.
     for z in range(64):
         for x in range(64):
             if not solid[z + oz, x + oxx]:
@@ -247,18 +331,30 @@ def ground(mesh, c, isle, H, solid, wet, normals, shade):
                 q, r = z + oz + dz, x + oxx + dx
                 if 0 <= q < solid.shape[0] and 0 <= r < solid.shape[1] and solid[q, r]:
                     continue
+                if frozenset((a, b)) not in edges:
+                    continue
                 if max(H[a[1] + oz, a[0] + oxx], H[b[1] + oz, b[0] + oxx]) > 200:
                     continue
                 row = []
-                for out, down in ((0, None), (260, -260), (1100, -900)):
+                for out, down in ((0, None), (4, SEA - 14)):
                     for k in (a, b):
                         if down is None:
                             row.append(get(*k)); continue
                         P.append((k[0] * T + dx * out, down, k[1] * T + dz * out)); N.append((dx * .5, .8, dz * .5)); A.append(.8)
                         row.append(len(P) - 1)
-                for i in (0, 2):
-                    a0, b0, a1, b1 = row[i:i + 4]
-                    idx += [a0, a1, b0, b0, a1, b1]
+                a0, b0, a1, b1 = row
+                idx += [a0, a1, b0, b0, a1, b1]
+    # A floor just under the water wherever 1997 left a hole near land. Its corners stay off the
+    # lattice of whole tiles, which is the engine's list of the ground's own heights.
+    near = nd.binary_dilation(solid, iterations=4)
+    drawn = (c.tex + c.poly) > 0
+    for z in range(64):
+        for x in range(64):
+            if near[z + oz, x + oxx] and not drawn[z, x].all():
+                k = len(P)
+                for a, b in ((0, 0), (0, 1), (1, 1), (1, 0)):
+                    P.append((x * T + a * T + .25, SEA - 14, z * T + b * T + .25)); N.append((0, 1, 0)); A.append(.8)
+                idx += [k, k + 1, k + 2, k, k + 2, k + 3]
     if not idx:
         return 0, 0
     P = np.array(P, float)
@@ -456,20 +552,22 @@ def main():
 
     names, full, bloom = materials(isle)
     H, solid, wet = lift(isle)
+    low = sink(H, solid, wet)
     normals = smooth_normals(H)
     ox, oy, nx, ny = mosaic(isle)
     # Occlusion of the ground: lower than what is round it, near and far.
     h = np.where(np.isnan(H), 0, H)
     hollow = sum(k * np.clip((nd.gaussian_filter(h, s) - h) / (s * T), 0, 1) for s, k in ((1, .9), (3, 1.0), (7, .8)))
     shade = np.clip(1 - hollow, .35, 1)
-    land = nd.binary_dilation(solid & ~wet)
-    deep = np.clip(nd.distance_transform_edt(~land) / 11, 0, 1) ** 1.2
+    shore = shoreline(isle, low, solid)
+    deep = np.clip(shore / 11, 0, 1) ** 1.2
     charted = np.zeros_like(solid)                                  # beyond the island's cubes the sea is deep: arrive there deep
     for c in isle.cubes:
         charted[(c.y - oy) * 64:(c.y - oy + 1) * 64, (c.x - ox) * 64:(c.x - ox + 1) * 64] = True
     edge = nd.distance_transform_edt(np.pad(charted, 1))[1:-1, 1:-1] - 1
-    deep = np.where(land, deep, np.maximum(deep, np.clip(1 - edge / 9, 0, 1)))
-    deep = nd.zoom(deep, AUX // 64, order=1)
+    far = nd.zoom(edge, AUX // 64, order=1)                          # and its shore ends there, so foam does not stop at a line
+    shore = np.where(shore <= 0, shore, np.maximum(shore, 4 * np.clip(1 - far / .75, 0, 1)))
+    deep = np.where(shore <= 0, deep, np.maximum(deep, nd.zoom(np.clip(1 - edge / 9, 0, 1), AUX // 64, order=1)))
     # Weights: a little noise bends the pixel steps of 1997 into natural edges, and a blur joins them.
     size = full.shape
     warp = [nd.zoom(rng.normal(size=(size[0] // 10 + 1, size[1] // 10 + 1)), 10, order=3)[:size[0], :size[1]] * 2.6 for _ in range(2)]
@@ -526,7 +624,7 @@ def main():
         local = weights[(slice(None),) + s]
         order = np.argsort(-local.sum((1, 2)))[:8]
         order = [int(i) for i in order if local[i].sum() > 4]
-        g = ground(mesh, c, isle, H, solid, wet, normals, shade)
+        g = ground(mesh, c, isle, low, solid, wet, normals, shade)
         free = nd.binary_erosion(solid[z:z + 64, x:x + 64]).repeat(S // 64, 0).repeat(S // 64, 1)
         steepness = steep[s] > .78
         p = plants(mesh, c, local[grass] * free * steepness, bloom[s], normals, (z, x), layers, rng)
@@ -537,6 +635,7 @@ def main():
         k = AUX // 64
         aux[..., 0] = 255 * nd.zoom(shade[z:z + 64, x:x + 64], k, order=1).clip(0, 1)
         aux[..., 1] = 255 * deep[z * k:(z + 64) * k, x * k:(x + 64) * k].clip(0, 1)
+        aux[..., 2] = 255 * (.25 + shore[z * k:(z + 64) * k, x * k:(x + 64) * k] * .75 / 4).clip(0, 1)
         lamps = lights(isle, c)
         cubes.append(np.array([c.x, c.y, *g, *p, *order, *[0xffffffff] * (8 - len(order)), len(lamps)], "<u4").tobytes()
                      + np.array(lamps, "<f4").tobytes() + maps.tobytes() + aux.tobytes())
@@ -562,18 +661,21 @@ def main():
                 table.append((i, *r, 0))
     print(f"{len(table)} models, {sum(shared.key(isle.objects.entry(t[0])) in made for t in table)} of them new")
 
+    dome, horizon, peak = heavens(isle.name, w)
+    sea = waves()
     sun = np.array(w["sun"]) / np.linalg.norm(w["sun"])
-    env = [*sun, *w["light"], *w["up"], *w["down"], *w["fog"], *w["far"], *w["zenith"], *w["horizon"], *w["cloud"], w["cover"],
-           *w["shallow"], *w["deep"], w["depth"], w["waves"], *w["wind"], w["wet"], w["exposure"], 0]
+    env = [*sun, *w["light"], *w["up"], *w["down"], *horizon, *w["far"], *w["zenith"], *horizon, *w["cloud"], w["cover"],
+           *w["shallow"], *w["deep"], w["depth"], w["waves"], *w["wind"], w["wet"], w["exposure"], peak]
     assert len(env) == 40
     body = b"".join([np.array(env, "<f4").tobytes(),
                      np.array([a.layer, len(layers), SPLAT, AUX, mesh.nv, mesh.ni, len(table), len(cubes)], "<u4").tobytes(),
                      *(t.tobytes() for t in colour), *(t.tobytes() for t in detail), np.array(repeat, "<f4").tobytes(),
-                     *(v.tobytes() for v in mesh.parts), *(i.tobytes() for i in mesh.index), np.array(table, "<u4").tobytes(), *cubes])
+                     *(v.tobytes() for v in mesh.parts), *(i.tobytes() for i in mesh.index), np.array(table, "<u4").tobytes(), *cubes,
+                     np.array([*dome.shape[1::-1], *sea.shape[1::-1], layers.index("seabed")], "<u4").tobytes(), dome.tobytes(), sea.tobytes()])
     total = np.array([16 + len(body)], "<u4").tobytes()
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"isle_{isle.name}.hdp"
-    path.write_bytes(b"LBHI" + np.array([1, total_sum(total + body)], "<u4").tobytes() + total + body)
+    path.write_bytes(b"LBHI" + np.array([2, total_sum(total + body)], "<u4").tobytes() + total + body)
     print(f"{path} {(16 + len(body)) / 1e6:.0f} MB, {mesh.nv} vertices, {mesh.ni // 3} triangles, {len(layers)} layers")
 
 

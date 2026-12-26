@@ -24,7 +24,7 @@ def expand(source, folder):
             continue
         verb, *args = line.split()
         if verb == "goto":                      # a place of places.txt
-            scene, at, _ = go.places((Path(__file__).parent / "places.txt").read_text("utf-8"))[args[0]]
+            scene, at, *_ = go.places((Path(__file__).parent / "places.txt").read_text("utf-8"))[args[0]]
             commands += go.script(scene, at).splitlines()
             ticks += 3 if at else 0
             continue

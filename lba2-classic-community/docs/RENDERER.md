@@ -658,14 +658,20 @@ A missing or invalid pack, an incomplete island, insufficient GPU resources or
 an unavailable GL feature leaves the 1997 exterior in place. Software, GLES
 and SDL3 GPU keep their existing paths.
 
-[HDISLEPACK.H](../SOURCES/HDISLEPACK.H) reads LBHI v1 in little-endian words.
+[HDISLEPACK.H](../SOURCES/HDISLEPACK.H) reads LBHI v2 in little-endian words.
 The 16-byte header contains the magic, version, `HdPack_Sum` starting at byte
 12 and total length. The 40 environment floats and eight counts occupy the
 next 192 bytes. Then come the sRGB albedo and linear material arrays, layer
 repeats, 32-byte vertices, absolute U32 indices, OBL ranges and variable-size
 cube records. Each cube has 15 words, eight floats per point light and three
 RGBA maps in increasing x then z order. The first two maps weight layers 0–3
-and 4–7. The last holds occlusion, normalized water depth, foam bias and zero.
+and 4–7. The last holds occlusion, normalized water depth, the distance to the
+waterline and zero. That distance is 0.25 at the waterline, less on land and
+more on the sea, 5.33 tiles from 0 to 1. After the cubes come five words (sky
+width and height, wave size and frames, the layer of the seabed), the sky's
+sRGB panorama (horizon in the last row, 40 degrees up in the first, cloud cover
+in alpha) and the looped waves (two slopes, height and folding, biased by half).
+The last environment float is the light of the panorama's brightest value.
 Use one record per occupied `IsleMapIndex` cell and positive repeats for ground
 layers. All-ones denotes an unused layer. The reader accepts up to 256 layers,
 4096 per texture dimension, 16 million vertices, 48 million indices, 65536
@@ -677,6 +683,9 @@ its game-variable checks, sort, original projection, sphere bounds and
 model. Unmatched scenery goes into the terrain snapshot. On objects-only
 frames the island restores its depth as well as colour. Each displayed
 scene uses one read of the platform clock for the waves, clouds and wind.
+The sea paints its own bed from the depth map and turns opaque a tile from the
+shore, so the ground's edges under water do not show. Wind is patches of noise
+that travel with it: a model sways as one, plants by where they stand.
 
 [ISLE_GL.CPP](../LIB386/GPU/GL/ISLE_GL.CPP) shares the GL target and picture
 cache with the room renderer. Its opening constants tune the look. The sun

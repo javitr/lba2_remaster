@@ -84,6 +84,8 @@ typedef struct GpuIsle {
     float env[40], repeat[256];
     U32 size, layers, splat, aux, vertices, indices, cubes;
     const U8 *vertex, *index, *albedo, *material;
+    U32 skyWidth, skyHeight, waveSize, waveFrames, bed; /* bed: the layer under the sea */
+    const U8 *sky, *waves;
     GpuIsleCube cube[256];
 } GpuIsle;
 typedef struct GpuIsleDraw {

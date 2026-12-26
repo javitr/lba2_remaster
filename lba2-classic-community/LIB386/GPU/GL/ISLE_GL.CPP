@@ -15,7 +15,9 @@ const float PlantReach = 32000.f;   /* beyond this only the landscape remains */
 static const char Common[] =
     "#version 330 compatibility\n"
     "// Look controls, in linear light and engine world units.\n"
-    "const float SWAY = 88.;              // travel at a fully weighted leaf tip\n"
+    "const float LEAN = 85.;              // how far a gust leans a fully weighted leaf tip\n"
+    "const float SWING = 26.;             // slow swing about that lean\n"
+    "const float FLUTTER = 9.;            // small quick movement of each leaf\n"
     "const float HEIGHT = 0.32;           // height advantage in a splat transition\n"
     "const float BLEND = 0.18;            // width of a stone/grass boundary\n"
     "const float GLOSS = 0.16;            // dry highlight strength\n"
@@ -25,13 +27,13 @@ static const char Common[] =
     "const float PENUMBRA = 1.65;         // PCF radius in shadow texels\n"
     "const float BIAS = 7.;               // minimum sun depth bias\n"
     "const float HAZE = 0.58;             // horizon share of distant fog\n"
-    "const float CLOUD_SCALE = 2.6;       // cloud frequency\n"
-    "const float CLOUD_SPEED = 0.035;     // cloud travel with the wind\n"
+    "const float DRIFT = 0.0045;          // turn of the sky with the wind, radians a second\n"
     "const float HALO = 0.6;              // sun glow\n"
-    "const float GLITTER = 2.8;           // sea sun glint\n"
-    "const float FOAM = 0.75;             // foam brightness\n"
-    "const float RIPPLE = 0.18;           // wave slope\n"
-    "const float SHALLOW = 0.26;          // opacity at the water's edge\n"
+    "const float GLITTER = 1.3;           // sea sun glint\n"
+    "const float FOAM = 0.42;             // foam's share of the light on it\n"
+    "const float SLOPE = 0.30;            // steepness of the storm's waves\n"
+    "const float SHALLOW = 0.30;          // opacity at the water's edge\n"
+    "const float SHORE = 5.3333;          // tiles in the shore's distance map, a quarter of them on land\n"
     "const float PATCHES = 0.22;          // lighter and darker stretches of ground\n"
     "const float KNEE = 0.8;              // shoulder of the display curve\n"
     "uniform float e[40];\n"
@@ -42,6 +44,15 @@ static const char Common[] =
     "vec3 rgb(int k) { return vec3(e[k], e[k+1], e[k+2]); }\n"
     "vec2 wind() { return vec2(e[35], e[36]); }\n"
     "vec3 sun() { return normalize(rgb(0)); }\n"
+    "float hash(vec2 p) {\n"
+    "    vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));\n"
+    "    a+=dot(a,a.yzx+33.33);\n"
+    "    return fract((a.x+a.y)*a.z);\n"
+    "}\n"
+    "float noise2d(vec2 p) {\n"
+    "    vec2 a=floor(p), f=fract(p); f=f*f*(3.-2.*f);\n"
+    "    return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);\n"
+    "}\n"
     "vec3 lightSpace(vec3 p) {\n"
     "    vec4 v=vec4(p,1.);\n"
     "    return vec3(dot(sunView[0],v),dot(sunView[1],v),dot(sunView[2],v));\n"
@@ -79,9 +90,18 @@ static const char Vertex[] =
     "        uv=corner;\n"
     "        P=offset.xyz+vec3(corner.x,0.,corner.y)*32768.;\n"
     "    } else if((flags&8)!=0) {\n"
-    "        vec2 w=P.xz+origin.xy;\n"
-    "        float t=eye.w*2.+dot(w,vec2(.0021,.0013));\n"
-    "        P.xz+=wind()*SWAY*(material.z/255.)*(.7*sin(t)+.3*sin(1.71*t));\n"
+    "        /* Gusts are patches of noise that travel with the wind; nothing repeats in rows.\n"
+    "           A tree swings as one, with a phase of its own; grass and leaves add a flutter. */\n"
+    "        vec2 w=P.xz+origin.xy, root=offset.w>0.?w:offset.xz+origin.xy;\n"
+    "        vec2 blow=wind(), side=vec2(-blow.y,blow.x);\n"
+    "        float k=material.z/255., t=eye.w;\n"
+    "        float gust=noise2d(root*.00031-blow*t*.55)*.65+noise2d(root*.00083-blow*t*1.1+17.)*.35;\n"
+    "        gust=smoothstep(.25,.85,gust);\n"
+    "        float own=6.2832*noise2d(root*(offset.w>0.?.0019:.37)+5.);\n"
+    "        float slow=sin(t*1.05+own)*.65+sin(t*1.73+own*1.7)*.35;\n"
+    "        P.xz+=blow*k*(LEAN*gust+SWING*slow*(.35+gust))+side*k*SWING*.5*sin(t*.83+own*2.3)*(.3+gust);\n"
+    "        vec3 leaf=vec3(noise2d(w*.009+P.y*.006),noise2d(w*.011+P.y*.005+31.),noise2d(w*.008-P.y*.007+63.))*6.2832;\n"
+    "        P+=sin(leaf*2.+t*vec3(3.1,3.7,2.7))*FLUTTER*k*length(blow)*(.4+gust);\n"
     "    }\n"
     "#ifdef CAST\n"
     "    gl_Position=vec4(lightSpace(P),1.);\n"
@@ -121,33 +141,26 @@ static const char Inputs[] =
     "}\n";
 
 static const char Fragment[] =
-    "uniform sampler2DArray surface, splat0, splat1, auxMap;\n"
+    "uniform sampler2DArray surface, splat0, splat1, auxMap, waves;\n"
     "uniform sampler2DShadow shade;\n"
-    "uniform sampler2D palette, skin;\n"
+    "uniform sampler2D palette, skin, heaven;\n"
     "uniform vec4 lights[16];\n"
     "uniform int lightCount, layers[8];\n"
     "uniform float repeatSize[256];\n"
-    "uniform int mask;\n"
+    "uniform int mask, bed;\n"
     "layout(location=0,index=0) out vec4 result;\n"
     "layout(location=0,index=1) out vec4 coverage;\n"
     "float sat(float v) { return clamp(v,0.,1.); }\n"
-    "float hash(vec2 p) {\n"
-    "    vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));\n"
-    "    a+=dot(a,a.yzx+33.33);\n"
-    "    return fract((a.x+a.y)*a.z);\n"
-    "}\n"
-    "float noise2d(vec2 p) {\n"
-    "    vec2 a=floor(p), f=fract(p); f=f*f*(3.-2.*f);\n"
-    "    return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);\n"
-    "}\n"
-    "vec3 sky(vec3 d) {\n"
-    "    float h=max(d.y,0.), cover=e[26], s=max(dot(d,sun()),0.);\n"
-    "    vec3 c=mix(rgb(20),rgb(17),sqrt(h));\n"
-    "    vec2 p=d.xz* (CLOUD_SCALE/(h+.16))+wind()*eye.w*CLOUD_SPEED;\n"
-    "    float f=.57*noise2d(p)+.28*noise2d(p*2.13)+.15*noise2d(p*4.29);\n"
-    "    float cloud=smoothstep(.86-cover,.86-cover+.24,f)*smoothstep(0.,.16,h);\n"
-    "    vec3 grey=rgb(23)*mix(.64,1.12,f)*(1.-.56*smoothstep(.72,1.,cover));\n"
-    "    return mix(c,grey,cloud)+rgb(3)*HALO*(pow(s,24.)+.9*pow(s,750.))*(1.-cloud);\n"
+    "/* A painted panorama: the horizon at the bottom row, 40 degrees up at the top one. */\n"
+    "vec3 sky(vec3 d, float lod) {\n"
+    "    float h=asin(clamp(d.y,0.,1.)), s=max(dot(d,sun()),0.);\n"
+    "    float turn=atan(d.z,d.x)+eye.w*DRIFT*length(wind());\n"
+    "    vec4 c=textureLod(heaven,vec2(turn/6.2831853,1.-h/.6981317),lod);\n"
+    "    vec3 a=c.rgb*e[39];\n"
+    "    vec2 p=d.xz/(d.y+.2);\n"
+    "    a*=1.+e[26]*e[26]*.55*(noise2d(p*1.7-wind()*eye.w*.08)+.5*noise2d(p*4.1-wind()*eye.w*.13)-.75)*smoothstep(.02,.2,d.y);\n"
+    "    a=mix(rgb(20),a,smoothstep(0.,.03,d.y));\n"
+    "    return lod>0.?a:a+rgb(3)*HALO*(.35*pow(s,40.)+.9*pow(s,750.))*(1.-c.a);\n"
     "}\n"
     "vec3 linearRGB(vec3 c) {\n"
     "    return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));\n"
@@ -174,38 +187,59 @@ static const char Fragment[] =
     "    }\n"
     "    return mix(f/6.,1.,smoothstep(.44,.5,edge));\n"
     "}\n"
+    "/* Slopes, height and folding of a stretch of sea, from a looped wave spectrum. */\n"
+    "vec4 swell(vec2 p, float rate) {\n"
+    "    float n=float(textureSize(waves,0).z), f=mod(eye.w*rate*8.,n), a=floor(f);\n"
+    "    return mix(texture(waves,vec3(p,a)),texture(waves,vec3(p,mod(a+1.,n))),f-a)*2.-1.;\n"
+    "}\n"
     "vec3 sea(vec3 v) {\n"
     "    ivec2 tile=clamp(ivec2(uv*4.),ivec2(0),ivec2(3));\n"
     "    if((mask&(1<<(tile.x+4*tile.y)))==0) discard;\n"
-    "    vec2 w=P.xz+origin.xy;\n"
-    "    vec2 p=w*.003-wind()*eye.w;\n"
-    "    /* Waves of many lengths, none a multiple of another, over a surface that\n"
-    "       noise bends. Each one fades out where a pixel no longer resolves it. */\n"
-    "    vec2 bent=w+vec2(noise2d(w*.00041+3.),noise2d(w*.00037+9.))*1900.;\n"
-    "    float t=eye.w, wave=0., k=.00115, size=1., far=max(length(dFdx(w)),length(dFdy(w)));\n"
-    "    vec2 slope=vec2(0.);\n"
-    "    float blow=atan(wind().y,wind().x+.0001);\n"
-    "    for(int i=0;i<9;i++) {\n"
-    "        float a=blow+1.35*sin(float(i)*2.4+.5);\n"
-    "        vec2 d=vec2(cos(a),sin(a));\n"
-    "        float phase=dot(d,bent)*k-t*sqrt(k*900.)+float(i)*1.7;\n"
-    "        float seen=size*exp(-k*k*far*far*.35);\n"
-    "        slope+=d*cos(phase)*seen;\n"
-    "        if(i<3) wave+=sin(phase)*.33;\n"
-    "        k*=1.53; size*=.9;\n"
-    "    }\n"
-    "    slope*=.62+.76*noise2d(w*.00016-wind()*t*.05);\n"
-    "    vec3 n=normalize(vec3(slope.x*RIPPLE*e[34],1.,slope.y*RIPPLE*e[34]));\n"
-    "    vec3 refl=reflect(-v,n);\n"
-    "    float fres=.045+.91*pow(1.-sat(dot(v,n)),5.);\n"
-    "    vec2 db=cell<0 ? vec2(1.,0.) : texture(auxMap,vec3(uv,cell)).gb;\n"
-    "    float depth=sat(db.x+.025*wave);\n"
-    "    float shore=1.-smoothstep(.025,.19,depth);\n"
-    "    float foam=shore*smoothstep(.25,.8,db.y+.38*noise2d(p*2.)+.34*sin(depth*74.-t*2.+wave));\n"
-    "    float spec=pow(sat(dot(refl,sun())),220.)*GLITTER*visibility(n);\n"
-    "    vec3 water=mix(rgb(27),rgb(30),sqrt(depth));\n"
-    "    coverage.a=sat(mix(SHALLOW,1.,smoothstep(0.,.72,depth))+foam+fres);\n"
-    "    return mix(mix(water,sky(refl),fres)+rgb(3)*spec,vec3(FOAM),foam);\n"
+    "    vec2 w=P.xz+origin.xy, blow=normalize(wind()+.0001);\n"
+    "    vec2 map=cell<0 ? vec2(1.) : texture(auxMap,vec3(uv,cell)).gb;\n"
+    "    float t=eye.w, rough=e[34], depth=map.x, shore=max(map.y-.25,0.)*SHORE;\n"
+    "    /* Three sizes of the same sea, turned and at the speed their size asks for. */\n"
+    "    mat2 along=mat2(blow.x,-blow.y,blow.y,blow.x), turn1=mat2(.8,.6,-.6,.8), turn2=mat2(.92,-.39,.39,.92);\n"
+    "    vec2 q=along*w;\n"
+    "    vec4 a=swell(q/17300.,.52), b=swell(turn1*q/6100.,.88), c=swell(turn2*q/2300.,1.43);\n"
+    "    float calm=mix(.35,1.,smoothstep(.2,3.5,shore)), wind0=.6+.8*noise2d(w*.00013-wind()*t*.04);\n"
+    "    vec2 slope=(a.xy*1.+(b.xy*turn1)*.9*wind0+(c.xy*turn2)*.75*wind0)*along;\n"
+    "    slope*=SLOPE*mix(.38,1.,rough)*calm;\n"
+    "    float height=a.z*.6+b.z*.4;\n"
+    "    vec3 n=normalize(vec3(-slope.x,1.,-slope.y));\n"
+    "    float lit=visibility(vec3(0.,1.,0.)), nv=max(dot(v,n),.12);\n"
+    "    float fres=.02+.98*pow(1.-nv,5.*exp(-.45*rough))/(1.+2.*rough);\n"
+    "    vec3 refl=reflect(-v,n); refl.y=abs(refl.y)+.02;\n"
+    "    vec3 mirror=sky(normalize(refl),2.5);\n"
+    "    /* The bed is painted here, so the ground's edges under water never show. */\n"
+    "    vec3 day=rgb(6)*.9+rgb(3)*max(sun().y,0.)*lit;\n"
+    "    vec2 under=w+slope*260.*min(shore,2.);\n"
+    "    vec3 sand=texture(albedo,vec3(under/repeatSize[bed],bed)).rgb;\n"
+    "    float net=1.-abs(swell(under/3100.,.9).z+swell(under.yx/2300.+.3,1.1).z);\n"
+    "    sand*=1.+lit*(1.-rough)*1.4*pow(sat(net),7.)*smoothstep(.1,.8,shore);\n"
+    "    vec3 absorb=exp(-depth*vec3(15.,5.,3.6));\n"
+    "    vec3 body=mix(rgb(27),rgb(30),smoothstep(0.,.55,depth))*mix(.45,1.,lit);\n"
+    "    body*=1.+.35*height*smoothstep(.1,.6,depth);\n"
+    "    vec3 water=mix(body,sand*day*.62,absorb)*mix(1.1,.75,rough);\n"
+    "    /* Foam: a lace that the swash pushes up the shore, broken lines behind it, and whitecaps. */\n"
+    "    vec2 l=w+slope*160.;\n"
+    "    float lace=(1.-abs(2.*noise2d(l*.0068+t*.03)-1.))*(1.-abs(2.*noise2d(l.yx*.0127-t*.04)-1.));\n"
+    "    lace=lace*.75+.45*noise2d(l*.031);\n"
+    "    float along0=noise2d(w*.0007+3.), pulse=sin(t*.62+along0*11.);\n"
+    "    float reach=(.30+.16*pulse)*mix(.8,1.35,rough);\n"
+    "    float edge=1.-smoothstep(0.,reach,shore+.25*(noise2d(w*.004)-.5));\n"
+    "    float trail=1.-smoothstep(reach,reach+1.1,shore);\n"
+    "    float roll=fract(shore*.55+t*.075+along0*2.);\n"
+    "    float line=smoothstep(.72,.9,roll)*(1.-smoothstep(.93,1.,roll))*(1.-smoothstep(1.2,2.8,shore))*smoothstep(.42,.68,noise2d(w*.0016+t*.05));\n"
+    "    float foam=.85*edge*smoothstep(.62-.5*edge,.95-.4*edge,lace+.25*noise2d(l*.021+9.))+.5*trail*smoothstep(.42,.75,lace)+.8*line*smoothstep(.22,.6,lace);\n"
+    "    float crest=smoothstep(.15,.75,a.w*.6+b.w*.6+.7*(wind0-1.1))*smoothstep(1.5,4.,shore);\n"
+    "    foam+=.8*crest*smoothstep(.5,1.,rough)*exp(-2.e-5*dot(P-eye.xyz,P-eye.xyz)/9000.)*smoothstep(.2,.65,lace);\n"
+    "    foam=sat(foam*mix(.75,1.,rough));\n"
+    "    float gleam=pow(sat(dot(normalize(refl),sun())),500.)*GLITTER*mix(1.,.4,rough)*lit;\n"
+    "    vec3 result=mix(water,mirror,fres)+rgb(3)*gleam*(1.-foam);\n"
+    "    coverage.a=sat(mix(SHALLOW,1.,smoothstep(0.,1.1,shore))+foam);\n"
+    "    day=mix(vec3(dot(day,vec3(.3,.59,.11))),day,.3);\n"
+    "    return mix(result,day*FOAM*mix(1.,1.7,rough),foam*.9);\n"
     "}\n"
     "vec2 slopes(vec4 m) { return (m.xy*255.-128.)/127.; }\n"
     "vec3 ground(inout vec3 n, out float rough, inout float ao) {\n"
@@ -252,7 +286,9 @@ static const char Fragment[] =
     "    n=normalize(n+bump/total);\n"
     "    ao*=occ/total; rough/=total;\n"
     "    float tone=noise2d(w.xz*.00052)*.6+noise2d(w.xz*.0019+7.)*.4;\n"
-    "    return al/total*mix(1.-PATCHES,1.+PATCHES,tone);\n"
+    "    float damp=smoothstep(-1.,-.1,(texture(auxMap,q).b-.25)*SHORE+.5*tone-.25)*(1.-smoothstep(60.,160.,w.y));  // the sea has just left it\n"
+    "    rough=mix(rough,.35,damp*.6);\n"
+    "    return al/total*mix(1.-PATCHES,1.+PATCHES,tone)*mix(1.,.62,damp);\n"
     "}\n"
     "vec3 solid(vec3 v) {\n"
     "    cutout();\n"
@@ -291,7 +327,7 @@ static const char Fragment[] =
     "    coverage=vec4(1.);\n"
     "    if(kind==SKY) {\n"
     "        gl_FragDepth=0.;\n"
-    "        result=displayRGB(sky(normalize(P)));\n"
+    "        result=displayRGB(sky(normalize(P),0.));\n"
     "        return;\n"
     "    }\n"
     "    float z=1./gl_FragCoord.w;\n"
@@ -307,7 +343,7 @@ static const char Fragment[] =
 
 enum { Array2D = 0x8c1a, Depth24 = 0x81a6, CompareMode = 0x884c, CompareRef = 0x884e,
        CompareFunc = 0x884d, Repeat = 0x2901, Src1Alpha = 0x8589, OneMinusSrc1Alpha = 0x88fb };
-enum { Base, Surface, Splat0, Splat1, Aux, Shade, PaletteTex, Textures };
+enum { Base, Surface, Splat0, Splat1, Aux, Waves, Shade, PaletteTex, SkyTex, Textures };
 enum { Ground, Model, Body, Sea, Sky };
 
 #define ISLE_FUNCTIONS(X) \
@@ -341,7 +377,7 @@ static struct {
 } I;
 
 static GLuint IsleShader(GLenum type, const char *code, S32 cast) {
-    char src[32768];
+    static char src[65536];
     snprintf(src, sizeof src, "%s%s%s%s", Common, cast ? "#define CAST\n" : "",
              type == GL_FRAGMENT_SHADER ? Inputs : "", code);
     return CompileShader(type, src);
@@ -359,8 +395,9 @@ static S32 IsleLink(IsleProgram *p, S32 cast) {
     if (!p->id)
         return FALSE;
     glUseProgram(p->id);
-    const char *samplers[] = {"albedo", "surface", "splat0", "splat1", "auxMap", "shade", "palette", "skin", "corners"};
-    for (S32 i = 0; i < 9; i++)
+    const char *samplers[] = {"albedo", "surface", "splat0", "splat1", "auxMap", "waves", "shade", "palette",
+                              "heaven", "skin", "corners"};
+    for (S32 i = 0; i < Textures + 2; i++)
         glUniform1i(glGetUniformLocation(p->id, samplers[i]), i);
     p->kind = glGetUniformLocation(p->id, "kind");
     p->cell = glGetUniformLocation(p->id, "cell");
@@ -372,6 +409,7 @@ static S32 IsleLink(IsleProgram *p, S32 cast) {
     p->count = glGetUniformLocation(p->id, "lightCount");
     glUniform1fv(glGetUniformLocation(p->id, "e"), 40, I.pack->env);
     glUniform1fv(glGetUniformLocation(p->id, "repeatSize"), I.pack->layers, I.pack->repeat);
+    glUniform1i(glGetUniformLocation(p->id, "bed"), I.pack->bed);
     glUseProgram(0);
     return TRUE;
 }
@@ -401,7 +439,8 @@ static S32 IsleUpload(const GpuIsle *g) {
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &size);
     glGetIntegerv(0x88ff, &layers);
     if (size < 1024 || (U32)size < g->size || (U32)size < g->splat || (U32)size < g->aux ||
-        (U32)layers < g->layers || (U32)layers < g->cubes)
+        (U32)layers < g->layers || (U32)layers < g->cubes ||
+        (U32)size < g->skyWidth || (U32)size < g->skyHeight || (U32)size < g->waveSize || (U32)layers < g->waveFrames)
         return FALSE;
     I.pack = g;
     if (!IsleLink(&I.pass[0], FALSE) || !IsleLink(&I.pass[1], TRUE))
@@ -436,6 +475,19 @@ static S32 IsleUpload(const GpuIsle *g) {
         if (glGetError())
             return FALSE;
     }
+IsleTexture(Waves, GL_LINEAR_MIPMAP_LINEAR, Repeat);
+    glTexParameteri(Array2D, 0x84fe, 8);
+    glGetError();
+    glTexImage3D(Array2D, 0, 0x8058, g->waveSize, g->waveSize, g->waveFrames, 0, GL_RGBA, GL_UNSIGNED_BYTE, g->waves);
+    glGenerateMipmap(Array2D);
+    glBindTexture(Array2D, 0);
+    IsleTexture(SkyTex, GL_LINEAR_MIPMAP_LINEAR, Repeat);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, 0x8c43, g->skyWidth, g->skyHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, g->sky);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (glGetError())
+        return FALSE;
     glGenFramebuffers(1, &I.fbo);
     glBindFramebuffer(GL_FRAMEBUFFER, I.fbo);
     glDrawBuffer(0);
@@ -549,7 +601,7 @@ static void IsleFinish(void) {
         glDisableVertexAttribArray(i);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-    for (S32 i = 8; i >= 0; i--) {
+    for (S32 i = Textures + 1; i >= 0; i--) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(i < Shade ? Array2D : GL_TEXTURE_2D, 0);
     }
@@ -626,6 +678,7 @@ static void Instance(const IsleProgram *p, const GpuIsleDraw *d, S32 shadow, con
     const GpuIsleRange *r = d->range;
     const GpuIsleCube *cube = &I.pack->cube[d->cube];
     const S32 ground = r == &cube->ground;
+    const float loose = r == &cube->plants ? 1.f : 0.f; /* plants sway by where they are, a model as one */
     const float *a = r->centre;
     float c[3] = {d->x + d->cosine*a[0] + d->sine*a[2], d->y + a[1], d->z + d->cosine*a[2] - d->sine*a[0]};
     /* Grass on grass only makes noise of its shadow. */
@@ -634,7 +687,7 @@ static void Instance(const IsleProgram *p, const GpuIsleDraw *d, S32 shadow, con
     if (!r->count || !Visible(c, r->radius, params, shadow, r == &cube->plants))
         return;
     glUniform1i(p->kind, ground ? Ground : Model);
-    glUniform4f(p->offset, d->x, d->y, d->z, ground ? (float)(65 * d->grid) : 0.f);
+    glUniform4f(p->offset, d->x, d->y, d->z, ground ? (float)(65 * d->grid) : loose);
     glUniform2f(p->turn, d->cosine, d->sine);
     if (!shadow) {
         if (ground) {
@@ -710,7 +763,7 @@ void GL_IslePass(const GpuIsleView *view, S32 shadow, const GpuDrawParams *param
     if (shadow)
         glClear(GL_DEPTH_BUFFER_BIT);
     else {
-        glActiveTexture(GL_TEXTURE0 + 8);
+        glActiveTexture(GL_TEXTURE0 + Textures + 1);
         glBindTexture(GL_TEXTURE_2D, I.corners);
     }
     glBindBuffer(GL_ARRAY_BUFFER, I.buffer[0]);
@@ -761,7 +814,7 @@ S32 GL_IsleBody(const GpuPicture *texture, const GpuBodyVertex *vertices, U32 co
     IsleStart(p, shadow, params, TRUE);
     glUniform1i(p->kind, Body);
     if (!shadow) {
-        glActiveTexture(GL_TEXTURE0 + 7);
+        glActiveTexture(GL_TEXTURE0 + Textures);
         glBindTexture(GL_TEXTURE_2D, pic->colour);
         Nearest(p, vertices[0].world);
     }

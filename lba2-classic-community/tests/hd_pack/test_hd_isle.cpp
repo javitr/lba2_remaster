@@ -8,7 +8,7 @@ static int failures;
 #define CHECK(expr) do { if (!(expr)) { std::printf("line %d: %s\n", __LINE__, #expr); failures++; } } while (0)
 
 static HdIslePack pack;
-static U8 bytes[448];
+static U8 bytes[476];
 
 static void Word(int i, U32 w) {
     for (int j = 0; j < 4; j++)
@@ -30,11 +30,12 @@ static const char *Parse(U32 size = sizeof bytes) {
 static void Make() {
     memset(bytes, 0, sizeof bytes);
     memcpy(bytes, "LBHI", 4);
-    Word(1, 1);
+    Word(1, 2);
     Number(5, 1);
     Number(20, 32000);
     Number(37, 256);
     Number(42, 1);
+    Number(43, 1);
     for (int i = 44; i < 52; i++)
         Word(i, i == 48 || i == 49 ? 3 : 1);
     Word(52, 0xffffffffu);
@@ -59,6 +60,8 @@ static void Make() {
     Number(105, 2);
     Word(109, 255);
     Word(111, 0x8040ff);
+    for (int i = 112; i < 116; i++)
+        Word(i, 1);
 }
 
 static void Reader() {
@@ -66,6 +69,7 @@ static void Reader() {
     CHECK(!Parse());
     CHECK(pack.cell[66] == 0 && pack.cell[67] == -1 && pack.model[17] == 0);
     CHECK(pack.gpu.cube[0].maps[2] == bytes + 444 && pack.gpu.cube[0].light[0][4] == 2);
+    CHECK(pack.gpu.sky == bytes + 468 && pack.gpu.waves == bytes + 472);
     CHECK(pack.gpu.cube[0].ground.centre[0] == 512 && pack.gpu.vertex == bytes + 220);
     for (U32 size = 12; size < sizeof bytes; size++)
         CHECK(Parse(size));
@@ -74,13 +78,14 @@ static void Reader() {
     bytes[215] ^= 1;
     CHECK(HdIsle_Parse(bytes, sizeof bytes, &pack));
     const U32 bad[][2] = {
-        {0, 0}, {1, 2}, {5, 0}, {6, 0x7f800000}, {20, 0}, {30, 0x40000000}, {37, 0},
-        {39, 0x40000000}, {41, 0x40000000}, {43, 1}, {44, 0}, {45, 257}, {46, 4097},
+        {0, 0}, {1, 1}, {5, 0}, {6, 0x7f800000}, {20, 0}, {30, 0x40000000}, {37, 0},
+        {39, 0x40000000}, {41, 0x40000000}, {43, 0}, {44, 0}, {45, 257}, {46, 4097},
         {47, 0}, {48, 16000001}, {49, 48000003}, {50, 65537}, {51, 257}, {54, 0},
         {55, 0x7fc00000}, {58, 0}, {58, 0xff007f00}, {59, 0xff800000}, {62, 1},
         {62, 0x1000}, {62, 0xff000000}, {79, 3}, {82, 65536}, {83, 0xffffffff},
         {84, 2}, {85, 1}, {86, 16}, {87, 16}, {88, 1}, {89, 4}, {90, 2}, {91, 1},
-        {92, 1}, {100, 65}, {100, 0}, {101, 0x7fc00000}, {104, 0}, {108, 1}, {111, 0xff000000}
+        {92, 1}, {100, 65}, {100, 0}, {101, 0x7fc00000}, {104, 0}, {108, 1}, {111, 0xff000000},
+        {112, 0}, {112, 2}, {113, 4097}, {114, 2}, {115, 0}, {116, 1}
     };
     for (const auto &test : bad) {
         Make();

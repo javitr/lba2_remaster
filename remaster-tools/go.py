@@ -5,9 +5,11 @@
   py go.py 47                    any scene by its number (docs/SCENES.md)
   py go.py --install             only write the places into the test profile
 
-It uses the test profile, never the player's saves. Each place is also a console script of that
-profile: in the game press F12 and write `exec faro`; `exec sol` and `exec tormenta` set the
-weather for the next place. Places are in places.txt.
+It uses the test profile, never the player's saves. The game starts from a save in the middle of a
+real game (the engine's test corpus), not from the opening scene, whose script keeps hold of
+Twinsen. Each place is also a console script of that profile: in the game press F12 and write
+`exec faro`; `exec sol` and `exec tormenta` set the weather for the next place. Places are in
+places.txt.
 """
 import argparse
 import os
@@ -19,27 +21,35 @@ from pathlib import Path
 import review as R
 
 PROFILE = R.WORK / "player-twinsen-test"
+SAVES = R.ROOT / "lba2-classic-community/tests/savegame/corpus/saves/steam_classic_2023"
+SUNNY, RAINY = "Oasis", "Anon1"                     # the second chapter, when the storm is over, and the first
+BEFORE = {44: "vargame 61 5"}                        # the dome's first visit is a cutscene that holds Twinsen
 SUN, STORM = "vargame 253 2", "vargame 253 1"       # the chapter: the island's storm ends with the second
 
 
 def places(text):
-    """{name: (scene, position, description)}"""
+    """{name: (scene, position, description, save)}"""
     out = {}
     for n, line in enumerate(text.splitlines(), 1):
         line = line.partition("#")[0].strip()
         if not line:
             continue
-        name, scene, at, what = (part.strip() for part in line.split("|"))
-        if not re.fullmatch(r"[a-z0-9]+", name) or name in out or not scene.isdigit() or len(at.split()) not in (0, 4):
+        name, scene, at, what, *save = (part.strip() for part in line.split("|"))
+        if not re.fullmatch(r"[a-z0-9]+", name) or name in out or not scene.isdigit() or len(at.split()) not in (0, 4) or len(save) > 1:
             raise ValueError(f"places.txt line {n}: {line}")
-        out[name] = int(scene), at, what
+        out[name] = int(scene), at, what, save[0] if save else ""
     return out
+
+
+def save_file(name):
+    return next((p for p in SAVES.glob("*") if p.stem.strip() == name), SAVES / f"{name}.LBA")
 
 
 def script(scene, at, weather=None):
     """What the console runs to get there."""
     lines = [weather] if weather else []
-    lines.append(f"cube {scene}")
+    lines += [BEFORE[scene]] if scene in BEFORE else []
+    lines += ["cinema 0", f"cube {scene}"]              # a cutscene's bars and camera outlive a change of scene
     if at:
         lines += ["wait 3", f"teleport {at}"]
     return "\n".join(lines) + "\n"
@@ -47,7 +57,7 @@ def script(scene, at, weather=None):
 
 def install(all_places, profile):
     profile.mkdir(parents=True, exist_ok=True)
-    for name, (scene, at, _) in all_places.items():
+    for name, (scene, at, *_) in all_places.items():
         (profile / f"{name}.cfg").write_text(script(scene, at), "ascii")
     (profile / "sol.cfg").write_text(SUN + "\n", "ascii")
     (profile / "tormenta.cfg").write_text(STORM + "\n", "ascii")
@@ -82,18 +92,20 @@ def main(argv=None):
     if a.place is None:
         a.place, a.storm = choose(known)
     if a.place in known:
-        scene, at, _ = known[a.place]
+        scene, at, _, save = known[a.place]
     elif a.place.isdigit():
-        scene, at = int(a.place), ""
+        scene, at, save = int(a.place), "", ""
     else:
         ap.error(f"unknown place {a.place}; known: {', '.join(known)}")
     config = PROFILE / "lba2.cfg"
     if not config.exists():
         config.write_text("Renderer: 1\nGpuScene: 1\nHdScene: 1\nRenderQuality: 4\n", "ascii")
     start = PROFILE / "go-start.cfg"
-    start.write_text("skipmodals 1\nwait 330\n" + script(scene, at, STORM if a.storm else SUN)
-                     + f"hdscene {int(not a.old)}\nwait 5\nskipmodals 0\n", "ascii")
-    command = [str(R.HD), "--game-dir", R.GAME, "--user-dir", str(PROFILE), "--exec-file", str(start)]
+    # Without the tunic: the new Twinsen wears his house clothes, the tunic is still 1997's.
+    start.write_text("wait 5\nvargame 4 0\n" + script(scene, at) + f"hdscene {int(not a.old)}\n", "ascii")
+    save = save_file(save or (RAINY if a.storm else SUNNY))
+    command = [str(R.HD), "--game-dir", R.GAME, "--user-dir", str(PROFILE), "--load", str(save),
+               "--exec-file", str(start)]
     if a.size:
         command += ["--resolution", a.size]
     return subprocess.Popen(command, env=dict(os.environ, LBA2_HD_PACKS=str(R.WORK / a.packs))).pid and 0
