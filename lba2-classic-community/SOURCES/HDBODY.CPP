@@ -19,7 +19,7 @@
 /* See HDBODY.H. */
 
 /* As many bodies as a room shows, with room to spare. */
-#define MAX_HD_BODY 16
+#define MAX_HD_BODY 64 /* the busiest scene has about forty */
 
 /* The light a face turned away from the lamp keeps, and what one turned to it
    adds. */

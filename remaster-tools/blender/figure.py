@@ -1,8 +1,8 @@
 """A character from its shapes to a skinned, painted model.
 
-  blender -b --factory-startup -P figure.py -- twinsen|zoe [--shapes FILE.npz] [--out DIR] [--size 2048]
+  blender -b --factory-startup -P figure.py -- twinsen|zoe|dinofly... [--shapes FILE.npz] [--out DIR] [--size 2048]
 
-Thins what assets/twinsen.py or zoe.py made, unwraps it, bakes where each texel is and how
+Thins what assets/twinsen.py, zoe.py or dinofly.py made, unwraps it, bakes where each texel is and how
 open it is, paints from that, and exports body_NNN.glb with one joint per group of
 the 1997 body. One metre is 512 world units, as in every export.
 """
@@ -16,7 +16,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 UNIT = 512.0
-BODY = dict(twinsen=0, zoe=26)
+BODY = dict(twinsen=0, zoe=26, dinofly=167, dinofly_rider=166, dinofly_wizard=168)
 ap = argparse.ArgumentParser()
 ap.add_argument("who", choices=BODY)
 ap.add_argument("--shapes", type=Path)
@@ -31,7 +31,8 @@ a.out = a.out or ROOT / f"remaster-work/art/{a.who}"
 file = f"body_{number}.glb"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-look = __import__(a.who + "_paint")
+look = __import__(a.who.split("_")[0] + "_paint")
+getattr(look, "dress", str)(a.who)               # what one body wears and another does not
 a.out.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -141,6 +142,28 @@ seams(body.data)
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.uv.unwrap(method="CONFORMAL", margin=.006)
+if getattr(look, "FLAT", None):
+    # Thin or small closed parts have no side to cut along: their two faces are laid flat, seen along an axis.
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me = body.data
+    mark, place, normal = (np.empty(len(me.polygons) * k, "f") for k in (1, 9, 3))
+    me.attributes["part"].data.foreach_get("value", mark)
+    me.polygons.foreach_get("normal", normal)
+    at = np.empty(len(me.vertices) * 3, "f")
+    me.vertices.foreach_get("co", at)
+    index = np.empty(len(me.loops), "i")
+    me.loops.foreach_get("vertex_index", index)
+    place, normal = at.reshape(-1, 3)[index].reshape(-1, 3, 3), normal.reshape(-1, 3)
+    uv = np.empty(len(me.loops) * 2, "f")
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 3, 2)
+    for i, name in enumerate(names):
+        if name in look.FLAT:
+            axis, one = look.FLAT[name], mark == i + 1
+            uv[one] = place[one][..., [k for k in range(3) if k != axis]]
+            uv[one, :, 0] += 20 * (normal[one, axis, None] > 0) + 40 * (place[one][..., 0].mean(1, keepdims=True) > 0) + 100 * i
+    me.uv_layers.active.data.foreach_set("uv", uv.ravel())
+    bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.uv.select_all(action="SELECT")
 bpy.ops.uv.average_islands_scale()
 bpy.ops.object.mode_set(mode="OBJECT")
@@ -210,7 +233,8 @@ opening = np.where(number >= 0, np.nanmedian(np.where(number >= 0, stack, 0), 0)
 
 # ---------------------------------------------------------------- paint
 from twinsen_paint import paint  # noqa: E402
-rgb = paint(place, number, opening, names, look.LOOK, look.FACE, getattr(look, "FAIR", ()))
+worn = lambda some: [n for n in some if n in names]
+rgb = paint(place, number, opening, names, look.LOOK, worn(look.FACE), worn(getattr(look, "FAIR", ())))
 
 
 def fill(c, w):

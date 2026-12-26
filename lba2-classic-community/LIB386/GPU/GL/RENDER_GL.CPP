@@ -2474,7 +2474,7 @@ static const char *s_pictureFragSrc =
     "    gl_FragColor = vec4(texture2D(uColour, vTexCoord).rgb * uTint.rgb, texture2D(uIndex, vTexCoord).r);\n"
     "}\n";
 
-#define GL_MAX_PICTURES 64 /* a room's, and the textures of its bodies */
+#define GL_MAX_PICTURES 128 /* a room's, and the textures of its bodies */
 typedef struct GlPicture {
     const GpuPicture *picture;
     U32 version;

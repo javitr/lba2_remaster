@@ -303,3 +303,44 @@ Remove-Item Env:LBA2_SOFT_SHADOW
 - Evidence. `remaster-work/runs/20261225-c15` (`zoe_close.png`, `habitacion.png`, `room_game.py`, `doorwalk.py`, `enter.py`). Rollback: delete `body_026.hdp` and `room_001.hdp` from the pack folder; revert the commit for the tools.
 
 **Next TODO.** The user's opinion on Twinsen, Zoé and room 1 in a window. Astra's second part of H5 at 22:20. Then H4 or the door and painting of C1.5.
+
+## 2026-12-25 · Room 1, the statue is Dr. FunFrock
+
+- Started, at the user's request with a picture. Scope: the statue beside the target was modelled as a garden gnome; it is Dr. FunFrock, Twinsen's enemy. New shape after the 1997 blocks and his figure, a new bake of room 1, the same checks. By Claude.
+- **Done.** `assets/funfrock.py` replaces `gnome.py`: his big head and jaw, the lip, the V of the brows, the tuft and the robe with its sash, with the tomato running down his brow. The proportions come from the 1997 statue, the face from bodies 313 and 314. `den.py` turns him 27 degrees, so that one eye shows as in 1997, and the stone has finer cracks and dirt in the hollows.
+- Checks. In the new bake nothing outside the statue's rectangle differs by more than 13 levels of 255 (render noise). Hero in 16 places at 1x and 4x, 1997 and software: state differences 0; at 1144x480 only the camera, as before. Out through the door: 0. No engine file changed, so host tests were not run. Not tried in a visible window.
+- Evidence. `remaster-work/runs/20261225-c15/ff` (`pair.png`, `game.png`). Installed in `packs-twinsen`. Rollback: `remaster-work/runs/20261225-c15/backup/room_001-gnome.hdp` over `room_001.hdp`, and revert the commit.
+
+**Next TODO.** Unchanged: the user's opinion on Twinsen in a window, Astra's second part of H5 at 22:20, then H4 or the door and painting of C1.5.
+
+## 2026-12-25 · H5, the 1997 room comes back after finding an object
+
+- Started, from a video by the user. Scope: after the found-object scene the old room stays on screen, except around the hero, until the menu is opened and closed. Engine fix with its checks. By Claude.
+- **Done.** `RestoreScreen` put the backup into `Log`. Indoors under `GpuScene` the backup is the room's 1997 plate, which then hid the target until the next full redraw. The dialogue had the same fault, fixed there only in 246c208. The restore is now one function, `RestoreScreenCopies`, which empties `Log` in that case. `RestoreScreen`, `Dial` and the F9 capture use it, so the inventory, the behaviour menu, saving and the help screen close the same way.
+- Checks. The bedroom and the secret room, an object given with `give`: before, the 1997 room stayed on screen in HD at 640x480 and 1144x480; after, HD in all eight later frames. State equal to software in both; the wide view differs only in the render width. `review.py --replay --self-test`: 45 of 45. Host tests: 140 of 142, the two known failures.
+- Not tested. Closing the inventory and the behaviour menu: the console cannot leave them, so the script hung. They share the fixed function. `test_gpu_ui_parity.sh`, clang-format, the game in a window and SDL3 GPU were not run.
+- Evidence. `remaster-work/runs/20261225-found` (`before.png`, `after.png`, `found.py`), `remaster-work/runs/20261225-203739-review`. Rollback: revert the commit and rebuild.
+
+**Next TODO.** Astra's second part of H5 changes `INVENT.CPP` and `MESSAGE.CPP` too: reconcile it with this. Then the door and painting of C1.5.
+
+## 2026-12-25 · C1.5, the bedroom door and the hall painting
+
+- Started. Scope: sprite actors 100 and 101 drawn in HD over the HD room, moving with the 1997 timing. Engine part, art and checks. By Claude.
+- **Done.** Engine: `HDSPRITE.CPP` draws a sprite actor from `sprite_NNN.hdp` in a room that comes from its pack. The picture stands and is as deep as seen from the actor's point, so it follows the actor, and `GpuRenderer_DrawPicture` can now shift a picture's depth and leave the room's alone. A first version wrote it, and the shut door's depth then hid the open door and Twinsen in the passage.
+- Art: the door's leaf (arched moulding, boards, brass knob) and the painting are in `house.py`, baked alone in the house's light with `--sprite 100|101|102`. The painting has two faces: the blue head, and the letter taped behind it that shows when Twinsen turns it. `look_textures.py` draws both; the writing is not readable, as in 1997. `pack_room.py --sprite` packs them; it still packs room 0 byte for byte.
+- Checks. The key from the cabinet, the door opening and Twinsen going through, in 16 captures at 4x; the painting turned with the action key; the introduction's dialogue. State equal to software in all, at 1x, 4x and 1144x480 (there only the render width differs). Switching HD off and on in play returns the same picture; its 20 extra ticks move the hero one animation frame. With HD off, pixel-identical to an earlier build. Damaged packs are refused with a warning and leave the 1997 sprites. `review.py --replay --self-test`: 45 of 45. Host tests: 140 of 142, the two known failures.
+- Not tested: a visible window, SDL3 GPU (it has no pictures), clang-format, the door closing behind the hero.
+- Evidence. `remaster-work/runs/20261225-door` (`zoom.png`, `painting.png`, `open.py`, `flip.py`, `more.py`), `remaster-work/runs/20261225-213314-review`. Installed in `packs-twinsen`. Rollback: delete `sprite_10?.hdp` there for the 1997 sprites; revert the commit and rebuild for the engine.
+
+**Next TODO.** Astra's second part of H5 at 22:20: reconcile it with the restore fix and with this. The user's opinion on Twinsen in a window (C1.4). Then H4.
+
+## 2026-12-25 · Agents and roles
+
+- Started and completed, at the user's request. Scope: who does what, and how to spend less quota with the same quality. By Claude; `play.py` by GPT-6.2 Sol.
+- Measured. This day's Claude session: 487 calls, 246,000 tokens of context on average, 116 million read from the cache and 0.9 million written. The context read again on each call is most of the cost. Astra high spent 14.5 million tokens and about 40% of the 5-hour quota on H6.
+- **Done.** `AGENTS.md` rewritten: start of a session, roles, briefs and reviews, spending rules, records. Agents `coder` (Sonnet) and `modeler` (Opus) in `.claude/agents`. `remaster-tools/README.md` has the commands. `delegate.py` runs a ChatGPT model in its own clone, refuses when the quota is spent and reports tokens and odd commands. `play.py` tries a console script in every mode and makes one sheet. Entries before today's last ones moved whole to `remaster-journal-archive.md`: a session now starts by reading about 5 KB of journal, not 52.
+- Checks. Sol medium made `play.py` in 6 minutes; its tests could not run there (no Python in its sandbox) and one expected a wrong text, corrected here: 4 of 4 pass. On the game, door and painting in five modes in 6 seconds, states as before. Sol also made a plaster texture that tiles (`remaster-work/art/drafts/plaster.png`), not used yet. No engine file changed.
+- Not tested. The agents `coder` and `modeler`, and the roles `hard` and `model` through `delegate.py`: the next real tasks will show.
+- Rollback: revert the commit.
+
+**Next TODO.** Astra's second part of H5 is running in `remaster-work/astra/covers`: review it and reconcile it with the restore fix and the sprite actors. The user's opinion on Twinsen in a window (C1.4). Then H4.

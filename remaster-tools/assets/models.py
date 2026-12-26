@@ -146,6 +146,8 @@ def round_parts(g, body, rest):
         part([rest[p]] * 13, (radius * 34 >> 9) * 512 / 34, colour, [body.point_group[p]] * 13, rows)
     for _, colour, p, q in body.lines:
         way = rest[p] - rest[q]
+        if not way.any():
+            continue
         way = way / (np.linalg.norm(way) or 1)
         side = np.cross(way, (0, 0, 1) if abs(way[2]) < .9 else (1, 0, 0))
         side /= np.linalg.norm(side)
