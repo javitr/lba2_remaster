@@ -15,7 +15,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).parent))
-from isle_kit import GLOW, LEAF, M, REPEAT, Kit, clear
+from isle_kit import CUTOUT, GLOW, LEAF, M, REPEAT, Kit, clear
 
 Y = np.array([0, 1.0, 0])
 ROWS = dict(slates=[30, 114, 221, 329, 435, 542, 648, 755, 862, 968], shingles=[126 + 128 * i for i in range(8)])    # where the courses end in the texture, of 1024
@@ -556,71 +556,20 @@ def shop_door(wall, w0, w1, y0, y1, sign=None):
     boss(wall, x(.5), (lo + hi) / 2, w * .045, -22, GOLD, 8)
     boss(wall, x(.93), mid + H * .03, w * .025, 0, GOLD, 8)
     if sign:
-        sign(wall, c, (mid + top - f) / 2, min(w * .8, (top - f - mid) * .85))
+        painted(wall, sign, c, (mid + top - f) / 2, min(w, top - f - mid))
     return (h0, h1, y0, top)
 
 
 # --------------------------------------------------------------------- signs
-def spin(wall, w, y, profile, mat, tint, d, n=12):
-    """[(radius, height)] turned about an upright on the wall; only a round half stands out."""
-    o = wall.p(w, y, d)
-    wall.k.lathe(tuple(o), profile, mat, tint, n)
+SIGNS = ("lifebuoy", "cocktail", "crate", "flasks", "outfitter")        # the cells of signs.png, three to a row, two rows
 
 
-def lifebuoy(wall, w, y, s):
-    k, r = wall.k, s * .37
-    for i in range(8):
-        a = np.linspace(i * math.pi / 4 - (.27 if i % 2 else .52) + .39, i * math.pi / 4 + (.27 if i % 2 else .52) + .39, 4)
-        k.tube([wall.p(w + r * math.cos(t), y + r * math.sin(t), 6) for t in a], [s * (.115 if i % 2 else .098)] * 4, "plain", (54, 110, 122) if i % 2 else (246, 246, 240), n=8)
-
-
-def cocktail(wall, w, y, s):
-    k, d = wall.k, 10
-    b = y - s * .5
-    spin(wall, w, b, [(s * .16, 0), (s * .15, s * .03), (s * .03, s * .07), (s * .025, s * .22), (s * .1, s * .28)], "plain", (110, 170, 176), d)
-    spin(wall, w, b, [(s * .1, s * .28), (s * .17, s * .38), (s * .2, s * .52), (s * .19, s * .66)], "plain", (226, 150, 44), d)
-    boss(wall, w - s * .17, b + s * .68, s * .1, d + s * .1, (232, 74, 56), 8)
-    boss(wall, w - s * .17, b + s * .68, s * .05, d + s * .17, (250, 226, 150), 8)
-    k.tube([wall.p(w + s * .04, b + s * .5, d + 10), wall.p(w + s * .27, b + s * .98, d + 10)], [s * .018] * 2, "plain", (236, 92, 84), n=5)
-    for a in (-.9, -.35, .2, .7):
-        p, q = np.array([w - s * .04, b + s * .66]), np.array([math.sin(a), math.cos(a)]) * s * .34
-        o = np.array([q[1], -q[0]]) * .16
-        wall.block([p, p + q * .5 + o, p + q, p + q * .5 - o], d - 6, d + 12, "plain", (62, 132, 74), 5, .12)
-
-
-def crate(wall, w, y, s):
-    """A provisions box, seen from its corner."""
-    q = s * .27
-    m = Matrix.Translation(Vector(wall.p(w, y, 0))) @ Matrix.Rotation(.5, 4, Vector(wall.R)) @ Matrix.Rotation(math.pi / 4, 4, "Y")
-    wall.k.box((-q, -q, -q), (q, q, q), "planks", (232, 150, 104), 0, matrix=m, scale=.4)
-    for a in (-1, 1):
-        for b in (-1, 1):
-            for lo, hi in (((-q, a * q, b * q), (q, a * q, b * q)), ((a * q, -q, b * q), (a * q, q, b * q)), ((a * q, b * q, -q), (a * q, b * q, q))):
-                e = s * .032
-                wall.k.box(np.array(lo) - e, np.array(hi) + e, "plain", (120, 130, 140), 0, matrix=m)
-
-
-def flasks(wall, w, y, s):
-    """The chemist's: a steel flask and a round green one."""
-    b = y - s * .46
-    spin(wall, w - s * .13, b, [(s * .12, 0), (s * .18, s * .1), (s * .19, s * .4), (s * .13, s * .58), (s * .06, s * .64), (s * .06, s * .72)], "plain", (156, 152, 156), 0)
-    spin(wall, w - s * .13, b, [(s * .1, s * .72), (s * .11, s * .8), (s * .06, s * .9)], "plain", (206, 206, 212), 0)
-    spin(wall, w + s * .2, b, [(s * .1, 0), (s * .17, s * .08), (s * .17, s * .18), (s * .06, s * .3)], "plain", (112, 146, 66), 18)
-    spin(wall, w + s * .2, b, [(s * .055, s * .3), (s * .05, s * .5), (s * .075, s * .53)], "plain", (120, 200, 210), 18)
-    wall.k.tube([wall.p(w + s * .19, b + s * .2, 40), wall.p(w + s * .28, b + s * .62, 40)], [s * .028] * 2, "plain", (226, 62, 58), n=5)
-
-
-def outfitter(wall, w, y, s):
-    """A dark bottle of air and a green can."""
-    b, left = y - s * .45, w - wall.sign * s * .2
-    spin(wall, left, b, [(s * .13, 0), (s * .16, s * .05), (s * .16, s * .6), (s * .09, s * .74), (s * .05, s * .76), (s * .05, s * .84)], "plain", (74, 74, 84), 0)
-    spin(wall, left, b, [(s * .175, s * .2), (s * .175, s * .26)], "plain", (190, 190, 196), 0)
-    a = wall.sign * s
-    c = (92, 138, 84)
-    for q0, q1, y0, y1, d in ((.0, .38, .0, .52, 34), (.06, .32, .56, .63, 26), (.06, .11, .5, .6, 26), (.27, .32, .5, .6, 26)):
-        wall.slab(w + a * q0, w + a * q1, b + s * y0, b + s * y1, -30, d, "plain", c, 9, 0)
-    for u, v in (((.05, .06), (.33, .46)), ((.33, .06), (.05, .46))):
-        wall.run([(w + a * u[0], b + s * u[1]), (w + a * v[0], b + s * v[1])], [(-7, 34), (-7, 42), (7, 42), (7, 34)], "plain", (64, 102, 62), open=True, step=0)
+def painted(wall, name, w, y, s):
+    """A shop's sign, painted flat on the glass of its door, as in 1997."""
+    i, (a, b) = SIGNS.index(name), wall.span(w - s / 2, w + s / 2)
+    u, v = i % 3 / 3, i // 3 / 2
+    poly(wall.k, wall.pts([(a, y - s / 2), (b, y - s / 2), (b, y + s / 2), (a, y + s / 2)], -24), wall.N, "signs",
+         U=[(u, v + .5), (u + 1 / 3, v + .5), (u + 1 / 3, v), (u, v)], flags=CUTOUT)
 
 
 def parchment(wall, w0, w1, y0, y1):
@@ -896,7 +845,7 @@ def harbour_long():
     W, E, N, S = box_walls(k, -4500, 4500, -2750, 2500)
     line = [(2500, 2250), (1750, 3250), (500, 3750), (-750, 3750), (-2000, 3250), (-2750, 2250)]
     front = [(-4500, 0), (4500, 0), (4500, 2000), (-4500, 2000)]
-    N.panel(front, "ashlar", ASHLAR, [shop_door(N, 2000, 3500, 0, 2000, lifebuoy), arched_window(N, -3000, -1750, 500, 1750)], step=900)
+    N.panel(front, "ashlar", ASHLAR, [shop_door(N, 2000, 3500, 0, 2000, "lifebuoy"), arched_window(N, -3000, -1750, 500, 1750)], step=900)
     S.panel(front, "ashlar", ASHLAR, [arched_window(S, 500, 1750, 500, 1750), arched_window(S, 2750, 4000, 500, 1750)], step=900)
     f = along(line)
     for w in (W, E):
@@ -1092,7 +1041,7 @@ def tavern():
     deck(k, -5750, -2500, -1300, 1800, 2, 2)
     k = House("tavern_door", "0fe1663bf099"); out.append(k)
     S, N, E = Wall(k, "+z", 2000, lean), Wall(k, "-z", -3350), Wall(k, "+x", 400)
-    N.panel([(-2500, 0), (400, 0), (400, 2000), (-2500, 2000)], "ashlar", ASHLAR, [shop_door(N, -1750, -250, 0, 1985, outfitter)])
+    N.panel([(-2500, 0), (400, 0), (400, 2000), (-2500, 2000)], "ashlar", ASHLAR, [shop_door(N, -1750, -250, 0, 1985, "outfitter")])
     E.panel([(-3350, 0), (-1300, 0), (-1300, 2000), (-3350, 2000)], "ashlar", ASHLAR)
     S.panel([(-2500, 0), (400, 0), (400, 2000), (-2500, 2000)], "ashlar", ASHLAR, step=900)
     edge(k, [(-2500, 1800), (400, 1800)])
@@ -1154,7 +1103,7 @@ def shop():
     W, E, N, S = box_walls(k, -3000, 3000, -1500, 2500)
     side = [(-1500, 0), (2500, 0), (2500, 2500), (500, 3000), (-1500, 3000)]
     sign = (-1990, -510, 1010, 1990)
-    S.panel([(-3000, 0), (3000, 0), (3000, 2500), (-3000, 2500)], "ashlar", ASHLAR, [shop_door(S, 500, 2000, 0, 2000, cocktail), sign])
+    S.panel([(-3000, 0), (3000, 0), (3000, 2500), (-3000, 2500)], "ashlar", ASHLAR, [shop_door(S, 500, 2000, 0, 2000, "cocktail"), sign])
     N.panel([(-3000, 0), (3000, 0), (3000, 3000), (-3000, 3000)], "ashlar", ASHLAR,
             [arched_window(N, -2000, -1000, 1750, 2750), arched_window(N, 1000, 2000, 1750, 2750)], step=900)
     W.panel(side, "ashlar", ASHLAR, [arched_window(W, 1000, 2000, 1000, 2000)])
@@ -1220,14 +1169,14 @@ def town():
     k = House("town_grocer", "b5e99f1c29f9"); out.append(k)
     W, S = Wall(k, "-x", -2200), Wall(k, "+z", 1650)
     W.panel([(-2500, 0), (1650, 0), (1650, 2000), (-2500, 2000)], "ashlar", ASHLAR, step=900)
-    S.panel([(-2200, 0), (900, 0), (900, 2000), (-2200, 2000)], "ashlar", ASHLAR, [shop_door(S, -750, 450, 0, 1985, flasks)])
+    S.panel([(-2200, 0), (900, 0), (900, 2000), (-2200, 2000)], "ashlar", ASHLAR, [shop_door(S, -750, 450, 0, 1985, "flasks")])
     quoins(k, None, 0, 1990, (S, -2200, 1), (W, 1650, -1), 330, 340, 210)
     cornice(k, [(900, -2500), (-2200, -2500), (-2200, 1650), (900, 1650)], 2000, 2250)
     flat_roof(k, [(-1950, -2250), (905, 1400)], 2212)
     k = House("town_store", "f30af3d60961"); out.append(k)
     W, S, E = Wall(k, "-x", 900), Wall(k, "+z", 2650), Wall(k, "+x", 5000)
     W.panel([(1650, 0), (2650, 0), (2650, 2000), (1650, 2000)], "ashlar", ASHLAR)
-    S.panel([(900, 0), (5000, 0), (5000, 2000), (900, 2000)], "ashlar", ASHLAR, [shop_door(S, 2000, 3200, 0, 1985, crate)], step=900)
+    S.panel([(900, 0), (5000, 0), (5000, 2000), (900, 2000)], "ashlar", ASHLAR, [shop_door(S, 2000, 3200, 0, 1985, "crate")], step=900)
     E.panel([(-2500, 0), (2650, 0), (2650, 2000), (-2500, 2000)], "ashlar", ASHLAR, step=900)
     quoins(k, None, 0, 1990, (S, 900, 1), (W, 2650, -1), 330, 340, 210)
     quoins(k, None, 0, 1990, (S, 5000, -1), (E, 2650, -1), 330, 340, 210)
@@ -1243,6 +1192,24 @@ def town():
         poly(k, [(a, 2366, c), (b, 2366, c), (b, 2366, d), (a, 2366, d)], Y, "plaster", TEAL)
     cornice(k, [(-1815, -1315), (-1815, 1815), (1815, 1815), (1815, -1315)], 2263, 2368, 200, 40, closed=True)
     cornice(k, [(-1052, -921), (1052, -921), (1052, 1313), (-1052, 1313)], 2300, 2368, 60, 20, closed=True)
+    k = House("town_tower", "a66328feca93", "bfe17fb46de4"); out.append(k)              # stands on town_small: the museum's tower
+    N, S, W, E = Wall(k, "-z", -928), Wall(k, "+z", 1313), Wall(k, "-x", -1052), Wall(k, "+x", 1052)
+    for w in (N, S):
+        w.panel([(-1052, 2368), (1052, 2368), (1052, 4500), (-1052, 4500)], "rubble", RUBBLE)
+    W.panel([(-928, 2368), (1313, 2368), (1313, 4500), (-928, 4500)], "rubble", RUBBLE)
+    niche, pane = (-263, 526, 3263, 3684), (-263, 526, 3815, 4078)
+    E.panel([(-928, 2368), (1313, 2368), (1313, 4500), (-928, 4500)], "rubble", RUBBLE, [niche, pane])
+    E.quad(*niche, -131, "plain", (38, 40, 48))
+    for z in niche[:2]:
+        k.box((921, 3263, z - 20), (1066, 3684, z + 20), "planks", DARK, 6)
+    k.box((921, 3233, -300), (1090, 3268, 563), "marble", STONE, 8)
+    k.box((921, 3684, -300), (1076, 3815, 563), "planks", DARK, 8)
+    window(E, *pane, nx=3, ny=1)
+    cornice(k, [(-1052, -928), (-1052, 1313), (1052, 1313), (1052, -928)], 4490, 4710, 263, 45, closed=True)
+    flat_roof(k, [(-800, -676), (800, 1061)], 4672)
+    k = House("town_beams", "0a0f045cadfd"); out.append(k)
+    for x in (-789, 526):
+        k.box((x, 3263, 1290), (x + 263, 3526, 1842), "planks", DARK, 14)
     k = House("town_pyramid", "18623f35f27c", "9bf104f35119"); out.append(k)
     S, E = Wall(k, "+z", 1904), Wall(k, "+x", 2857)
     door, w1, w2 = (476, 1619, 0, 1980), (-285, 380, 714, 1666), (-1190, -523, 714, 1666)

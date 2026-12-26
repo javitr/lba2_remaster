@@ -172,6 +172,7 @@ From C2, the secret scene (room 1, behind the bedroom door) is done, 2026-12-25,
 - [ ] **C3.6 · Cliffs** · hard polygon edges on cliffs; crowns of the round trees a little dark. The seabed and the storm went into C3.8.
 - [ ] **C3.7 · Play it** · the start of the game outdoors, on foot, in both weathers.
 - [x] **C3.8 · Water, wind, sky and places** · the user's notes on the island: a sea with real waves, shallows and foam, gusts in place of even waves in the leaves, painted skies, and places that open in the middle of a real game.
+- [x] **C3.9 · Faults seen in play** · sea missing in far island cells, the museum's tower still with 1997's roof, shop signs in relief instead of flat.
 
 The next island is cheapest where bodies repeat: 126 are in more than one island.
 

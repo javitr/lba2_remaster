@@ -105,12 +105,14 @@ void HdIsle_Begin(void) {
     View.origin[1] = CurrentCubeY * 32768.f;
     View.sea = Y_SEA;
     HdIsle_Camera(&View, Fill_ZBuffer_Factor);
-    /* The horizon only visits cells in the island. Complete the ocean on
-       the outside as well, including phantom cells around the camera. */
+    /* The horizon only visits the island's cells next to the current one.
+       Complete the ocean everywhere else: outside the island, in phantom cells
+       and in the island's cells too far away for their land to be drawn. */
     for (S32 z = -3; z <= 3; z++)
         for (S32 x = -3; x <= 3; x++) {
             S32 a = CurrentCubeX + x, b = CurrentCubeY + z;
-            if (a >= 0 && a < 16 && b >= 0 && b < 16 && (IsleMapIndex[16 * b + a] & 127))
+            if (abs(x) <= 1 && abs(z) <= 1 && a >= 0 && a < 16 && b >= 0 && b < 16 &&
+                (IsleMapIndex[16 * b + a] & 127))
                 continue;
             GpuIsleDraw *d = &View.draw[View.count++];
             d->cube = -1;

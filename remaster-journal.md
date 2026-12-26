@@ -105,3 +105,15 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Evidence: `remaster-work/runs/20261226-c38` (`sh.png` beaches, `up.png` skies, `wind.png` a row of pixels over time, `before-*`, `w7-*`). Rollback: revert the commit, rebuild, and pack both islands again.
 
 **Next TODO.** The user's opinion of the motion, water and sky in play. Then C3.5 (townspeople and the Dino-Fly) or C3.4.
+
+## 2026-12-26 · C3.9, three visual faults of the island seen by the user
+
+- Started. The roof of the museum's tower still shows 1997's picture; the shop doors' signs stand out in relief when they are flat pictures in 1997; a piece of the sea is missing far away. Signs' painting: GPT-6.2 Sol. Engine, models and pack: Claude (Opus 5.6).
+- **Sea.** The HD island drew water in the cells outside the island and in the island's cells next to Twinsen's, but not in island cells two or more away, whose land 1997 does not draw either. They are plain sea now (`HdIsle_Begin`, `HDISLE.CPP`).
+- **Museum's tower.** It was still a 1997 body: new models `town_tower` and `town_beams` in `isle_houses.py`, with the cornice and flat roof of its neighbours. No other placed body still in 1997's shape repeats those two roof pictures.
+- **Shop signs.** The five doors carry one flat picture each, from `art/isle/textures/signs.png` (new cutout layer `signs`), painted by Sol after 1997's page. The relief ones are gone. Chez Luc's gilt name and the inn's parchment board stay in relief: they are not on doors.
+- Checks: the hole seen with the previous engine and gone with this one from the same places; tower and signs looked at in the sun, tower and sea in the storm. Same state in software, off, HD and HD 4x in both weathers with a walk (`hide rain 1`); software and HD off pixel-identical to the previous engine in 4 captures each. `review.py --replay --self-test` 45 of 45. Host tests 141 of 143, the two known failures.
+- Not tested: a visible window, SDL3 GPU, other islands' seas (they have no HD pack yet).
+- Evidence: `remaster-work/runs/20261226-c39` (`hole.png` old above, new below; `final.png`, `crops.png`; `cam.sh` runs a script with the Auto camera). Installed in `packs-twinsen` and `hd-win64`. Rollback: revert the commit, rebuild, copy `art/isle/models-c38` over `models` without `town_tower` and `town_beams`, and pack both islands.
+
+**Next TODO.** As before: the user's opinion of the motion, water and sky in play. Then C3.5 (townspeople and the Dino-Fly) or C3.4.

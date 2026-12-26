@@ -36,7 +36,7 @@ GROUND = dict(grass=(3, 1.0, .95), dirt=(3.5, .8, .95), rock=(6, 2.2, .85), moss
               rubble=(3, 2.0, .85))
 SOLID = dict(ashlar=(3, 1.5, .8), plaster=(3, .6, .9), shingles=(3, 1.6, .8), slates=(3, 1.6, .6), planks=(2, 1.3, .8), bark=(1, 1.8, .95),
              palmbark=(1, 1.4, .95), marble=(2, .5, .6), iron=(1, .4, .45), plain=(1, .1, .6))
-CUT = ("leaves", "leaves2", "frond", "tufts", "turf", "flowers", "fern", "ivy")
+CUT = ("leaves", "leaves2", "frond", "tufts", "turf", "flowers", "fern", "ivy", "signs")
 
 # The 1997 ground page in squares of 32 texels, by row: what is there apart from grass, which its green gives away.
 _ = None
