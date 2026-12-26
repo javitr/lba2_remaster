@@ -89,3 +89,14 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Evidence: `remaster-work/runs/20261226-c35` (`final.png`, `people-heads.png`, `people-poses.png`) and `runs/dino`. Rollback: delete `body_*.hdp` but 000 and 026 from `packs-twinsen`; `astra/lba2cc-before-c35.exe` is the previous engine.
 
 **Next TODO.** The user's opinion of the people and the Dino-Fly. Then C3.10 (faces of the adults), C3.4 or C3.7.
+
+## 2026-12-26 · C3.10a, Zoe outdoors
+
+- Started. The user saw a sinister face on Zoe outside. Outdoors she is body 27 (with an umbrella), made by `people.py` from the 1997 mesh; indoors body 26, made by hand. Scope: a hand-made 27 from `zoe.py`. Claude (Opus 5.6).
+- **Done**, installed in `packs-twinsen`. `zoe.py` now also makes body 27: the same Zoé, the left forearm up, a closed hand and an umbrella with ribs and a handle. `people.py` no longer makes 27. `figure.py` lets parts named in `LOOSE` stand aside while the shade is baked: the cloth touches her head at rest and each left a dark mark on the other.
+- Checks: body 26's shapes come out identical; 27 looked at in ten poses and in the game by the Dino-Fly and by the house, beside 1997 and the old one; same state in software, off, HD and HD 4x. No engine change, so its tests were not run.
+- Weak: the cloth goes through her head in some poses, as in 1997. Not tested: a visible window, the kiss and other cutscenes played whole.
+- Bodies 203 and 204 (Zoé in a short dress with a pram, scene 48, late in the game) still have the automatic face.
+- Evidence: `remaster-work/runs/20261226-zoe` (`final.png`: 1997, before, now; `poses.png`). Rollback: copy `packs-c35/body_027.hdp` over the one in `packs-twinsen`; revert the commit.
+
+**Next TODO.** Bodies 203 and 204 from the hand-made Zoé, with C3.10 (faces of the adults).

@@ -1,6 +1,6 @@
 """A character from its shapes to a skinned, painted model.
 
-  blender -b --factory-startup -P figure.py -- twinsen|zoe|dinofly... [--shapes FILE.npz] [--out DIR] [--size 2048]
+  blender -b --factory-startup -P figure.py -- twinsen|zoe|zoe_umbrella|dinofly... [--shapes FILE.npz] [--out DIR] [--size 2048]
 
 Thins what assets/twinsen.py, zoe.py or dinofly.py made, unwraps it, bakes where each texel is and how
 open it is, paints from that, and exports body_NNN.glb with one joint per group of
@@ -16,7 +16,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 UNIT = 512.0
-BODY = dict(twinsen=0, zoe=26, dinofly=167, dinofly_rider=166, dinofly_wizard=168)
+BODY = dict(twinsen=0, zoe=26, zoe_umbrella=27, dinofly=167, dinofly_rider=166, dinofly_wizard=168)
 ap = argparse.ArgumentParser()
 ap.add_argument("who", choices=BODY)
 ap.add_argument("--shapes", type=Path)
@@ -224,7 +224,14 @@ tree.links.new(which.outputs["Fac"], both.inputs[0])
 seen = bake("part", both.outputs[0], 1)
 # -1 where no triangle lies. A texel half off its piece is an average with nothing, so its place and part are wrong.
 number = np.where(seen[..., 1] > .999, np.rint(seen[..., 0]).astype(int), 0) - 1
+# What touches the body only at rest, like a cloth over the head, stands aside so neither shades the other.
+loose = np.isin(part.astype(int) - 1, [i for i, name in enumerate(names) if name in getattr(look, "LOOSE", ())])
+aside = np.unique(np.array([f.vertices[:] for f in body.data.polygons])[loose])
+for v in aside:
+    body.data.vertices[int(v)].co.z += 4
 opening = bake("open", shade.outputs["Color"], 24)[..., 0]
+for v in aside:
+    body.data.vertices[int(v)].co.z -= 4
 
 # Shade is soft; a lone dark texel is a nick in the mesh.
 stack = np.stack([np.roll(opening, (y, x), (0, 1)) for y in range(-2, 3) for x in range(-2, 3)])
