@@ -110,3 +110,7 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Evidence: `remaster-work/runs/20261226-pram` (`final.png`: 1997, before, now). Rollback: copy both bodies from `packs-c35`; revert the commit.
 
 **Next TODO.** The user asks for C3.10 and then the island's interiors, mostly by Astra and Sol, using up ChatGPT's 5-hour quota each time.
+
+## 2026-12-26 · C3.10 and C4, faces of the adults and the island interiors
+
+- Started, at the user's request, using up ChatGPT's 5-hour quota as it renews. Astra (medium), one clone each: `paul` (room 7), `vecino` (9), `escuela` (37), `caras` (C3.10). Next: rooms 22, 14 and 8, which share stone walls, 15 (museum), and the tavern (3). Claude: the reference sheets (`assets/room_ref.py`), bakes, review, integration.

@@ -45,6 +45,7 @@ Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` o
 | What | How |
 |---|---|
 | Original as a model | `py remaster-tools/assets/export.py body N --clips 0 1` or `room N` |
+| What a modeller without the game's data needs of a room | from `assets`: `py room_ref.py 7`: 1997's picture, its blocks and where they stand, in `remaster-work/ref` |
 | Texture drawings | `py remaster-tools/blender/look_textures.py DIR`, then copy the new ones to `remaster-work/art/look-textures` |
 | House, room 0 | `$B -b --factory-startup -P remaster-tools/blender/house.py -- --out remaster-work/art/room_000` (2.5 min) |
 | Room 1 | the same with `den.py` and `room_001` |
