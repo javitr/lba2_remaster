@@ -106,3 +106,10 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
   - Waiting: `caminos` (Sol, in line): `paving.png` with grass in the joints and `kerb.png`. When it ends, look at them, copy them to `art/isle/textures`, pack both islands, test, install.
 - Evidence: `remaster-work/runs/20261226-r3` (`final.png`, `door2.png`), `20261226-kerb` (`final.png`: 1997, before, now). Rollback: delete those rooms and sprites; copy both `isle_*.hdp` from `packs-isle`; revert the commit.
 - In line for the quota (27 Dec 01:42): `taberna`, `tubos`, `mago`, `caminos`. Next: `bodega`, `equipaje` once the tavern is committed.
+
+## 2026-12-26 · Backup before cleaning
+
+- `backups/20261226_remaster_work.zip` (1.69 GB, 6382 files, git-ignored: it holds saves and art made from the game). It has the repository with its history, `hd-win64`, `packs-twinsen`, `art`, `ref`, `reference`, the briefs, `deps/sdl3` and the player folders. Not in it: the original game, Blender, the captures in `runs`, the clones and the trial packs.
+- Checked: extracted to another folder, every checksum right; `play.py` from there in soft and hd, scenes 42 and 9: states same; the pictures same except the street in HD, which also differs between two runs of the installed one (moving plants, sea and rain).
+- The sources of the island textures that only the clone `texo` had are now in `art/isle/texture-sources`.
+- Next: the user decides what to delete.

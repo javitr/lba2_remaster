@@ -13,3 +13,5 @@ __pycache__/
 *.png
 # The engine's own files (its .gitignore still applies).
 !/lba2-classic-community/**/*.png
+# Local backups: they hold saves and art made from the game.
+/backups/
