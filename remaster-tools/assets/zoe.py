@@ -1,19 +1,25 @@
 """Zoé's shapes: smooth solids on the 1997 skeleton, as meshes with bone weights.
 
-  py zoe.py     # writes art/zoe.npz and zoe_umbrella.npz
+  py zoe.py     # writes art/zoe.npz, zoe_umbrella.npz and zoe_pram.npz
+  py zoe.py zoe_pram       # only that one
 
 Body 26 at rest, in its own units: y up, z forward, feet at 0, crown near 1232.
 She expects a child, wears a red one-piece with straps that cross behind, green
 slippers and one fair lock in a green band. Sections were read off the 1997 mesh;
 face, hair and earrings follow the game's own portraits. See twinsen.py.
 Body 27, whom we meet outdoors, is the same Zoé with a forearm up and an umbrella in that hand.
+Bodies 203 and 204, at the end of the game, have the child in a pram, a short dress and bare legs. Their
+origin is half way up instead of at the feet, so everything of hers is made as for body 26 and lowered.
 """
+import sys
 from functools import partial
 
 import numpy as np
 
+import pram
 from figure import ball, blend, cut, join, loft, make, mirror, rigid, ring, sides, step, tube
 
+LOWER = np.array((0, 166.5, 0))
 GROUPS = 23             # with the umbrella two more: 23 its stick, 24 its cloth
 
 ARM = [(112, 952, -62, 34), (142, 903, -65, 31), (156, 832, -68, 27), (165, 745, -68, 22.5), (183, 666, -67, 19.5), (199, 600, -66, 15.5)]
@@ -27,12 +33,13 @@ TIP = [(0, 1205, -233, 43), (0, 1165, -254, 35), (0, 1118, -262, 20), (0, 1078, 
 
 
 # ---------------------------------------------------------------- the figure
-def trunk(p):
+def trunk(p, child=True):
     q = mirror(p)
     d = loft(p, [(455, 0, 6, 122, 98), (500, 0, 8, 148, 112), (545, 0, 6, 155, 117), (600, 0, 0, 142, 112), (655, 0, -10, 117, 98),
                  (710, 0, -20, 95, 85), (760, 0, -26, 84, 75), (810, 0, -28, 94, 74), (865, 0, -30, 113, 74), (915, 0, -38, 119, 68),
                  (960, 0, -48, 110, 58), (995, 0, -54, 78, 47), (1022, 0, -54, 44, 38)], 16, 2.15)
-    d = join(d, ball(p, (0, 632, 62), (112, 118, 106)), 62)              # the child
+    if child:
+        d = join(d, ball(p, (0, 632, 62), (112, 118, 106)), 62)
     return join(d, ball(q, (47, 852, 38), (46, 45, 43)), 26)
 
 
@@ -46,8 +53,8 @@ def arms(p, held=False):
     return tube(mirror(p), ARM)[0]
 
 
-def skin(p, held=False):
-    d = join(cut(trunk(p), p[..., 1] - 735, 4), arms(p, held), 30)
+def skin(p, held=False, child=True):
+    d = join(cut(trunk(p, child), p[..., 1] - 735, 4), arms(p, held), 30)
     d = join(d, neck(p), 34)
     return cut(d, 1024 - p[..., 1], 4)        # the head brings the rest of the neck
 
@@ -241,6 +248,75 @@ def cord(p):
     return join(d, ball(p, drop, (11, 14, 7)), 3)
 
 
+# ---------------------------------------------------------------- the short dress
+SKIRT = [(398, 0, 0, 152, 97), (470, 0, -4, 150, 98), (545, 0, -8, 146, 98), (600, 0, -12, 134, 96), (655, 0, -20, 114, 86), (710, 0, -25, 94, 75), (760, 0, -26, 86, 74)]
+
+
+def bare(p):
+    """uncovered() with an open back: only two thin straps cross it, from the shoulders to the waist."""
+    x, y, z = np.abs(p[..., 0]), p[..., 1], p[..., 2]
+    low = y - np.interp(x, [0, 30, 62, 84, 98, 112], [884, 892, 922, 972, 1030, 1060])
+    hole = np.minimum(x - np.interp(y, [860, 885, 930, 980, 1020], [136, 121, 112, 113, 118]), y - 862)
+    front = np.maximum(low, hole)
+    back = y - np.interp(x, [0, 40, 85, 110, 130], [776, 786, 822, 858, 866])
+    strap = np.maximum(np.abs(x - np.interp(y, [790, 900, 1020], [46, 74, 101])) - 8, 780 - y)
+    t = step(z, -62, -34)
+    return (front * t + np.minimum(back, strap) * (1 - t)) * .8
+
+
+def dress(p):
+    turn = np.arctan2(p[..., 0], p[..., 2])
+    d = join(trunk(p, False), cut(arms(p), p[..., 1] - 885, 8), 30) - 4
+    d = cut(d, -bare(p), 5)
+    fold = 2.5 * np.cos(11 * turn) * step(-p[..., 1], -560, -400)
+    d = join(cut(d, p[..., 1] - 735, 2), loft(p, SKIRT, 5, 2.15) - 3 + fold, 12)
+    d = join(d, ring(p, (0, 742, -26), 84, 5, squash=.90), 10)            # a narrow belt
+    inside = loft(p, [(y - 90 * (y < 400), x, z, a - 9, b - 9) for y, x, z, a, b in SKIRT[:3]], 20, 2.15) + fold
+    return cut(d, inside, 4)
+
+
+def bare_leg(p):
+    q = mirror(p)
+    d = loft(q, [(34, 81, 8, 21, 24), (60, 80, 9, 20, 24), (95, 79, 6, 25, 30), (165, 78, -2, 34, 40), (215, 77, 4, 34, 38), (268, 76, 11, 35, 39),
+                 (330, 76, 12, 41, 45), (420, 74, 8, 45, 52), (490, 72, 2, 50, 58)], 8, 2.1)
+    d = join(d, ball(q, (76, 272, 38), (20, 24, 16)), 18)                # the knee
+    return join(d, ball(q, (84, 24, 22), (28, 24, 52)), 16)              # the foot, down in its shoe
+
+
+def pump(p):
+    return shoe(p - (2, 0, 12))
+
+
+def waist(p, w):
+    """Weights of body 26 for a body with a joint more in the waist, whose groups are numbered otherwise."""
+    out = np.zeros_like(w)
+    for a, b in {4: 5, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11, 11: 12, 12: 13, 13: 14, 14: 15, 15: 16, 16: 17, 17: 18, 19: 20, 20: 21, 21: 22, 22: 23}.items():
+        out[:, b] = w[:, a]
+    body, low, high = w[:, 2] + w[:, 3], step(p[:, 1], 622, 705), step(p[:, 1], 705, 790)
+    out[:, 2], out[:, 3], out[:, 4] = body * (1 - low), body * (low - high), body * high
+    return out
+
+
+def lowered(f, p):
+    return f(p + LOWER)
+
+
+def renumbered(f, p):
+    return waist(p + LOWER, f(p + LOWER))
+
+
+def dress_bones(p):
+    down = step(-p[:, 1], -600, -450)
+    right = step(p[:, 0], -30, 30)
+    return blend(p, [(2, 1 - down), (8, down * right), (10, down * (1 - right))])
+
+
+def leg_bones(p):
+    shin, foot = step(-p[:, 1], -318, -218), step(-p[:, 1], -74, -40)
+    down = step(-p[:, 1], -600, -450)                                   # as the skirt over it
+    return blend(p, [(2, 1 - down)] + sides(p, 8, 10, down * (1 - shin)) + sides(p, 9, 11, shin * (1 - foot)) + sides(p, 19, 20, foot))
+
+
 # ---------------------------------------------------------------- bones
 def chest(p):
     """How much goes with the chest rather than the hips."""
@@ -318,6 +394,23 @@ UMBRELLA = PARTS | dict(
     handle=(handle, rigid(23), 2, (114, 590, 80, 152, 786, 170), 900),
 )
 
+
+
+def lower(field, bones, h, box, keep):
+    drop = np.tile(LOWER, 2)
+    return partial(lowered, field), partial(renumbered, bones), h, tuple(np.array(box) - drop), keep
+
+
+HERS = PARTS | dict(
+    skin=(partial(skin, child=False), skin_bones, *PARTS["skin"][2:]),
+    suit=(dress, dress_bones, 3.2, (-190, 384, -140, 190, 1060, 130), 7600),
+    leg=(bare_leg, leg_bones, 3, (-146, -4, -76, 146, 532, 86), 3600),
+    shoe=(pump, rigid(19, 20), 3, (-152, -4, -68, 152, 60, 162), 1400),
+)
+PRAM = {n: lower(*part) for n, part in HERS.items()} | pram.PARTS
+
 if __name__ == "__main__":
-    make("zoe", PARTS, GROUPS)
-    make("zoe_umbrella", UMBRELLA, GROUPS + 2)
+    only = [sys.argv.pop(1)] if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else ["zoe", "zoe_umbrella", "zoe_pram"]
+    for who, parts, groups in (("zoe", PARTS, GROUPS), ("zoe_umbrella", UMBRELLA, GROUPS + 2), ("zoe_pram", PRAM, 30)):
+        if who in only:
+            make(who, parts, groups)

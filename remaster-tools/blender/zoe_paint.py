@@ -80,7 +80,60 @@ LOOK = dict(skin=skin, suit=jersey_cloth, shoe=slipper, head=skin, hand=skin, ey
             canopy=cloth, ribs=lambda p: plain(p, "55565E", "7D7F88", 40), stick=lambda p: plain(p, "2A262C", "474049", 60),
             handle=lambda p: plain(p, "5A3218", "8A5228", 30))
 FACE = ("head", "eye")
-FAIR = ("hair", "lock", "tip", "skin", "hand", "cord")    # so fair that a crease between two parts shows as a crack
-SHEET = dict(head=1.9, eye=2.3, hand=1.2, hair=1.2, lock=1.2, tip=1.2, earring=1.4, cord=1.4, shoe=.9, canopy=.7, ribs=.5, stick=.6)
+FAIR = ("hair", "lock", "tip", "skin", "leg", "hand", "cord")    # so fair that a crease between two parts shows as a crack
+SHEET = dict(head=1.9, eye=2.3, hand=1.2, hair=1.2, lock=1.2, tip=1.2, earring=1.4, cord=1.4, shoe=.9, canopy=.7, ribs=.5, stick=.6,
+             tub=.62, rail=.5, bedding=.6, hood=.62, hoops=.5, bar=.6, arms=.5, chassis=.45, tyre_near=.45, tyre_far=.45, spokes_near=.4, spokes_far=.4)
 FLAT = dict(canopy=2)
+
+
+def dress_cloth(p):
+    """Red cotton with a fine weave, a belt and a stitched hem."""
+    c = mix(rgb("9A141B"), rgb("C42B2E"), step(clouds(p, 120, 5), .2, .8))
+    belt = step(9 - np.abs(p[..., 1] - 742), 0, 2)
+    hem = step(2 - np.abs(p[..., 1] - 412), 0, 1.5)
+    return mix(c, rgb("6E0D14"), belt * .8) * (.92 + .10 * noise(p, 4, 3) - .22 * hem)[..., None]
+
+
+def lacquer(p):
+    """Dark red-brown boards, varnished, inside and out."""
+    c = mix(rgb("44270F"), rgb("66421F"), clouds(p * (1, 3, .4), 90, 61))
+    return c * (.93 + .10 * noise(p * (1, 1, .15), 6, 62))[..., None]
+
+
+def drum(p):
+    """Black oilcloth, greyer inside and along its hoops."""
+    y, z = p[..., 1] - 369, -153 - p[..., 2]
+    r, turn = np.hypot(y / 313, z / 291) * 291, np.arctan2(z, y)
+    off = np.abs((turn + np.pi / 16) % (np.pi / 8) - np.pi / 16) * r
+    c = plain(p, "20201E", "383733", 90, 63) * (1 - .28 * step(4 - off, 0, 2.5))[..., None]
+    slack = .5 - .5 * np.cos(16 * turn)                                 # hood() of pram.py: the cloth is 7 thick
+    top, side = r - 291 + 9 * slack, np.abs(p[..., 0] - 595) - 168 + 4 * slack
+    inside = np.maximum(top, side) + np.clip(56 - np.abs(top - side), 0, None) ** 2 / 224 < -3.5
+    return np.where(inside[..., None], plain(p, "3A3D38", "4C504A", 60, 64), c)
+
+
+def quilt(p):
+    """Pale green, stitched in squares; the pillow is white."""
+    x, z = p[..., 0] - 595, p[..., 2] + 94
+    seam = np.minimum(np.abs(np.sin(x / 27)), np.abs(np.sin(z / 27))) * 27
+    c = plain(p, "A9C795", "C9E0B4", 70, 65) * (1 - .22 * step(3 - seam, 0, 2))[..., None]
+    return np.where((z < -150)[..., None], plain(p, "DDD9CC", "F3F0E6", 50, 66), c)
+
+
+def steel(p):
+    return plain(p, "8B8F96", "B4B8BE", 30, 67)
+
+
+LOOK.update(tub=lacquer, rail=steel, bedding=quilt, hood=drum, hoops=steel, bar=lambda p: plain(p, "5A3218", "8A5228", 40), arms=steel, chassis=steel,
+            tyre_near=lambda p: plain(p, "3A3A3E", "4E4E52", 50), tyre_far=lambda p: plain(p, "3A3A3E", "4E4E52", 50), spokes_near=steel, spokes_far=steel)
+HERS = ("skin", "suit", "leg", "shoe", "head", "hand", "eye", "hair", "lock", "tip", "band", "earring", "cord")
+
+
+def dress(who):
+    """With the pram her origin is higher and the red one-piece is a dress."""
+    if who == "zoe_pram":
+        LOOK.update(suit=dress_cloth, leg=skin)
+        LOOK.update({n: lambda p, look=LOOK[n]: look(p + (0, 166.5, 0)) for n in HERS})
+
+
 LOOSE = ("canopy", "ribs")

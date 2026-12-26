@@ -1,6 +1,6 @@
 """A character from its shapes to a skinned, painted model.
 
-  blender -b --factory-startup -P figure.py -- twinsen|zoe|zoe_umbrella|dinofly... [--shapes FILE.npz] [--out DIR] [--size 2048]
+  blender -b --factory-startup -P figure.py -- twinsen|zoe|zoe_umbrella|zoe_pram|dinofly... [--shapes FILE.npz] [--out DIR] [--size 2048]
 
 Thins what assets/twinsen.py, zoe.py or dinofly.py made, unwraps it, bakes where each texel is and how
 open it is, paints from that, and exports body_NNN.glb with one joint per group of
@@ -16,7 +16,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 UNIT = 512.0
-BODY = dict(twinsen=0, zoe=26, zoe_umbrella=27, dinofly=167, dinofly_rider=166, dinofly_wizard=168)
+BODY = dict(twinsen=0, zoe=26, zoe_umbrella=27, zoe_pram=203, dinofly=167, dinofly_rider=166, dinofly_wizard=168)
 ap = argparse.ArgumentParser()
 ap.add_argument("who", choices=BODY)
 ap.add_argument("--shapes", type=Path)

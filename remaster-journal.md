@@ -100,3 +100,13 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Evidence: `remaster-work/runs/20261226-zoe` (`final.png`: 1997, before, now; `poses.png`). Rollback: copy `packs-c35/body_027.hdp` over the one in `packs-twinsen`; revert the commit.
 
 **Next TODO.** Bodies 203 and 204 from the hand-made Zoé, with C3.10 (faces of the adults).
+
+## 2026-12-26 · C3.10b, Zoe with the pram
+
+- Started. Bodies 203 and 204 (scene 48, late in the game) from the hand-made Zoe: short dress, bare legs, pram. Claude (Opus 5.6).
+- **Done**, installed in `packs-twinsen`. `zoe.py zoe_pram` makes her from body 26's own shapes, lowered 166.5 and with one waist joint more: short dress with an open back, bare legs, pumps. The pram is `assets/pram.py`, whole: 1997 left out the faces its cameras could not see and the far hind wheel. One model serves 203 and 204, which share their skeleton. `poses.py` now draws groups that also move where the engine does.
+- Checks: eight poses; the final party (`vargame 157 2`, `cube 48`, about 4200 ticks) beside 1997 and the old one; same state in software, off, HD and, at the smallest window, HD 4x. `play.py` gives up after 90 s, so 4x at 1280x720 did not finish. No engine change, no engine tests.
+- Not tested: a visible window; 204 in play (no scene found that puts it on).
+- Evidence: `remaster-work/runs/20261226-pram` (`final.png`: 1997, before, now). Rollback: copy both bodies from `packs-c35`; revert the commit.
+
+**Next TODO.** The user asks for C3.10 and then the island's interiors, mostly by Astra and Sol, using up ChatGPT's 5-hour quota each time.

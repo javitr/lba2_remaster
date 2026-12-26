@@ -43,6 +43,9 @@ def posed(view):
         rows = np.round(rows).astype(int)
     rest, _ = body.pose()
     now, mats = body.pose(rows)
+    # Where each joint stands: its pivot and, for a group that also moves, how far it went.
+    first = np.concatenate([[0], np.cumsum(body.groups[:-1, 2])])
+    stands = [now[i] - mats[j] @ body.points[i] if body.groups[j, 2] else now[body.groups[j, 1]] for j, i in enumerate(first)]
     pivot = body.groups[:, 1]
     out = []
     for p in pack_body.read(path):
@@ -52,7 +55,7 @@ def posed(view):
             for j in np.unique(g[w[:, 0] > 0]):
                 at = g == j
                 r = rest[pivot[j]] if j else np.zeros(3)
-                q = now[pivot[j]] if j else np.zeros(3)
+                q = stands[j] if j else np.zeros(3)
                 v[at] += w[at] * ((p["place"][at] - r) @ mats[j].T + q)
                 n[at] += w[at] * (p["normal"][at] @ mats[j].T)
         out.append((v, n, p["colour"], p["uv"], None if p["image"] is None else np.asarray(p["image"])))

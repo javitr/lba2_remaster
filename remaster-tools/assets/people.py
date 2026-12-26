@@ -30,11 +30,11 @@ BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 sys.path.insert(0, str(ROOT / "remaster-tools/blender"))
 from twinsen_paint import clouds, noise  # noqa: E402
 
-# 156 and 174 are only see-through faces: they stay 1997's.  26 and 27, Zoé, are made by hand in zoe.py.
+# 156 and 174 are only see-through faces: they stay 1997's.  26, 27, 203 and 204, Zoé, are made by hand in zoe.py.
 FIRST = [34, 37, 39, 46, 47, 48, 49, 51, 52, 54, 59, 61, 63, 84, 104, 114, 117, 134, 135, 136, 137, 148, 151, 160, 161, 162,
          165, 169, 170, 171, 172, 173, 176, 177, 208, 209, 210, 32, 123, 113, 40]
 REST = [25, 44, 45, 50, 53, 60, 64, 70, 85, 108, 110, 111, 115, 116, 118, 139, 149, 150, 152, 153, 154, 155, 157, 158, 159, 163, 164,
-        178, 179, 180, 181, 182, 183, 184, 185, 186, 187, *range(189, 208)]
+        178, 179, 180, 181, 182, 183, 184, 185, 186, 187, *range(189, 203), *range(205, 208)]
 ELEPHANT = {39, 54, 59, 60, 104, 136, 139, 151, 152, 169, 185, 190, 208}
 RABBIT = {32, 40, 63, 64, 111, 113, 117, 118, 134, 135, 148, 149, 150, 160, 161, 172, 183, 184, 199}
 HARD = {70, 71, 72, 73, 157, 158, 159, 165, 181, 182, 209, 210}         # built things: every edge stays

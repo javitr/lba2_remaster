@@ -53,7 +53,7 @@ Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` o
 | A sprite actor of the house | add `--sprite 100` and use `art/sprite_100` (18 s) |
 | Pack them | `py remaster-tools/blender/pack_room.py --cube 0` or `--sprite 100`, with `--out remaster-work/packs-c15` |
 | Character | `py remaster-tools/assets/twinsen.py`, then `$B -b --factory-startup -P remaster-tools/blender/figure.py -- twinsen`, then `py remaster-tools/assets/pack_body.py MODEL.glb --body 0` |
-| Zoé | `py remaster-tools/assets/zoe.py`, then `figure.py -- zoe` (26) or `zoe_umbrella` (27, outdoors), then `pack_body.py`. To see her by the Dino-Fly: `vargame 253 0`, `vargame 40 14`, `cube 49`, `teleport actor 4` |
+| Zoé | `py remaster-tools/assets/zoe.py`, then `figure.py -- zoe` (26) `zoe_umbrella` (27, outdoors) or `zoe_pram` (203; pack it as 203 and as 204), then `pack_body.py`. To see her by the Dino-Fly: `vargame 253 0`, `vargame 40 14`, `cube 49`, `teleport actor 4` |
 | Everyone else | from `assets`: `py people.py --all --jobs 16 --pack ../../remaster-work/packs-c35` (6 min, uses the installed Blender 5.2), or body numbers instead of `--all` |
 | The Dino-Fly | `py remaster-tools/assets/dinofly.py`, then `figure.py -- dinofly` (167), `dinofly_rider` (166) or `dinofly_wizard` (168), then `pack_body.py` |
 | Who is in a scene | from `assets`: `py cast.py 42 43`: actors, bodies and clips |
