@@ -44,3 +44,10 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Checked after: kerb scenes in soft, off and hd same; `review.py --replay --self-test` 45 of 45; `test_play.py` and `test_go.py` 4/4 each; the four queued tasks still waiting, their references in place.
 - The user moved the first backup zip to another disk at 23:50; that is the good copy. A second one with the same name was made in `backups` after the cleaning and read back, checksums right; the user may delete it.
 - Next: the queue renews at 01:42; see `remaster-work/astra/NEXT-SESSION.md`.
+
+## 2026-12-27 · The night's queue (C3.10, C3.11, C4, C5)
+
+- Waiting for the quota (01:42), in order: `taberna`, `tubos`, `mago`, `caminos` (Sol), `cofre` (room 18) and `alcoba` (room 35). `cofre` starts the sewers' family with `sewer_parts.py`, `alcoba` the desert's with `desert_parts.py`; neither needs the tavern.
+- Ready, not queued: `bodega`, `equipaje` (after the tavern is in git), `cintas`, `equipajes` (after `equipaje`), `escaleras` (28, after `cofre`), `salon` (40, after `alcoba`).
+- Finished phases moved to `remaster-plan-done.md`, older entries to the archive: the plan is 9 KB, the journal 8.
+- Next: as each task ends, review, bake, compare with 1997, install, commit; then queue what it unlocks.
