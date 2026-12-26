@@ -114,3 +114,8 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 ## 2026-12-26 · C3.10 and C4, faces of the adults and the island interiors
 
 - Started, at the user's request, using up ChatGPT's 5-hour quota as it renews. Astra (medium), one clone each: `paul` (room 7), `vecino` (9), `escuela` (37), `caras` (C3.10). Next: rooms 22, 14 and 8, which share stone walls, 15 (museum), and the tavern (3). Claude: the reference sheets (`assets/room_ref.py`), bakes, review, integration.
+- **Progress, 2026-12-26.** Astra wrote every room and `faces.py`; Sol painted (new compositions, not 1997's); Claude baked, reviewed, tested. One round of corrections for the faces, pharmacy, neighbour and museum; Claude then lightened the pharmacy's stone.
+  - Installed in `packs-twinsen`: rooms 7, 37, 22, and the faces of 37, 44-48, 61, 84, 85, 153-155, 170, 180, 189, 201.
+  - Checks: rooms 7, 37, 22 and scenes 3 and 42: state as in 1997 in soft, off, hd (1280x720) and hd4 (640x360, not scene 3); furniture hides Twinsen as in 1997. Bodies 49 and 186, not listed, rebuilt byte for byte. `test_faces.py`, 5 of 5. No engine change, so no `review.py`. Not seen in play: 61, 84, 170, 180, 189, 201.
+  - Evidence: `remaster-work/runs/20261226-rooms`, `20261226-c310`, `rooms`. Rollback: delete `room_007`, `room_022`, `room_037.hdp`; the old bodies are in `remaster-work/packs-c310-before`.
+  - Open: final bakes and tests of 9, 14, 15; room 8 (`taquilla`) and the sprite actors 120, 121, 122, 130, 145, 231 (`objetos`) with Astra. TODO: the tube people's faces (49, 186, 187, 191, 205, 206), tavern (3).
