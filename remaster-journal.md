@@ -119,5 +119,5 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - The user approved it. 16.3 GB freed; the project is 7.9 GB without `backups`. Deleted from `remaster-work`: the single captures and old packs, blends and programs in `runs` (the sheets, logs, scripts and `runs/rooms` stay), the 25 clones of finished GPT tasks (briefs and answers stay), `packs-c16 -c310-before -c35 -c4 -copy -dino -h4 -same -isle`, `flat-*`, `build-sdl2`, and the Blender and SDL3 installers.
 - So the rollbacks that older entries place in `packs-isle` and `packs-c310-before` are gone: repack from the commit instead. The finished tasks cannot be resumed.
 - Checked after: kerb scenes in soft, off and hd same; `review.py --replay --self-test` 45 of 45; `test_play.py` and `test_go.py` 4/4 each; the four queued tasks still waiting, their references in place.
-- The first backup zip had left `backups` at 23:50, before the deletion, and was on no connected disk (moved by the user?). Made again under the same name after the cleaning and read back, checksums right.
+- The user moved the first backup zip to another disk at 23:50; that is the good copy. A second one with the same name was made in `backups` after the cleaning and read back, checksums right; the user may delete it.
 - Next: the queue renews at 01:42; see `remaster-work/astra/NEXT-SESSION.md`.
