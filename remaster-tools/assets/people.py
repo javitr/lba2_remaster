@@ -23,6 +23,7 @@ from scipy.ndimage import map_coordinates
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+import faces as portraits
 import lba2data as L, models as M
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -417,11 +418,30 @@ def build(number):
     body = M.Body(L.hqr("BODY.HQR").entry(number))
     v, tri, uv, tag, w, hard = shape(number, body)
     v = raise_patches(v, tri)
+    rest, _ = body.pose()
+    face = portraits.FACES.get(number)
+    if face:
+        tri, uv, tag, skin = portraits.prepare(face, body, rest, tri, uv, tag)
     v, tri, w, strip, stag = lips(v, tri, tag, w, body)
     tri, tag = np.vstack([tri, strip]), np.concatenate([tag, stag])
     uv = np.concatenate([uv, np.zeros((len(strip), 3, 2))])
-    rest, _ = body.pose()
-    for k, (ev, et, ew, _, _) in enumerate(extras(body, rest)):
+    more = extras(body, rest)
+    if face:
+        if face.bridge:
+            v, tri, uv, tag, w = portraits.shape_nose(face, v, tri, uv, tag, w, hard)
+        head = np.array([face.group in body.point_group[list(f[0])] for f in body.faces])[tag]
+        glass = head & (np.array([f[1] for f in body.faces])[tag] == 16) if face.glasses else np.zeros(len(tag), bool)
+        fv, ft, slots = portraits.sculpt(face, v[tri[head & ~glass]], v[tri[glass]] if glass.any() else None)
+        fw = np.zeros((len(fv), len(body.groups)))
+        fw[:, face.group] = 1
+        first = len(body.faces) + len(more)
+        tri = np.vstack([tri, ft + len(v)])
+        v, w = np.vstack([v, fv]), np.vstack([w, fw])
+        tag = np.concatenate([tag, first + slots])
+        uv = np.concatenate([uv, np.zeros((len(ft), 3, 2))])
+    for k, (ev, et, ew, _, _) in enumerate(more):
+        if number == 189 and ev[:, 2].mean() > 90 and abs(ev[:, 1].mean() - 1164) < 22:
+            continue                # old lashes and eye dots
         tri = np.vstack([tri, et + len(v)])
         v, w = np.vstack([v, ev]), np.vstack([w, ew])
         tag = np.concatenate([tag, np.full(len(et), len(body.faces) + k)])
@@ -432,7 +452,13 @@ def build(number):
     if w.shape[1] > 4:              # taken off evenly, so neighbours never jump
         w = np.maximum(w - np.sort(w, 1)[:, -5][:, None], 0)
     w /= w.sum(1, keepdims=True)
-    return dict(v=v, tri=tri, tag=tag, src=uv, w=w, n=corner_normals(v, tri, hard, tag))
+    normals = corner_normals(v, tri, hard, tag)
+    if face:
+        # Detached patches left unused vertices with no normal for Blender's AO rays.
+        used, index = np.unique(tri.ravel(), return_inverse=True)
+        return dict(v=v[used], tri=index.reshape(-1, 3), tag=tag, src=uv, w=w[used],
+                    n=normals, first=first, skin=skin)
+    return dict(v=v, tri=tri, tag=tag, src=uv, w=w, n=normals)
 
 
 # ---------------------------------------------------------------- paint
@@ -558,7 +584,17 @@ def paint(number, body, d, uv, ao):
     pal = L.palette().astype(float) / 255
     more = extras(body, body.pose()[0])
     labels = np.array([label_of(body, i) for i in range(len(body.faces))] + [1000 + k for k in range(len(more))])
+    if number == 201:
+        # Unify forehead and cheeks before detecting colour boundaries.
+        face = portraits.FACES[number]
+        skin = [i for i, (pts, col, _, _) in enumerate(body.faces)
+                if col == face.skin and face.group in body.point_group[list(pts)]]
+        labels[skin] = np.bincount(labels[skin]).argmax()
     colour = np.array([pal[max(l, 0)] if l < 1000 else pal[more[l - 1000][3]] for l in labels])
+    if "first" in d:
+        count = portraits.LINE + 1
+        labels = np.r_[labels, 1000 + len(more) + np.arange(count)]
+        colour = np.vstack([colour, np.tile(colour[d["skin"]], (count, 1))])
     rgb = colour[t]
     for window in {w[0] for w in body.windows if w}:
         big = enlarge(window)
@@ -617,6 +653,8 @@ def paint(number, body, d, uv, ao):
             c[mine] = c[mine] * (1 - glint[:, None]) + .95 * glint[:, None]
 
     paint_eyes(c, t, p, body, number)
+    if "first" in d:
+        portraits.paint(portraits.FACES[number], c, t - d["first"], p, colour[d["skin"]])
     # Shade where the body closes on itself, warm; a little light from above.
     s = np.clip(shade, 0, 1)[:, None]
     c = c * (1 - (1 - s) * np.array([.52, .60, .62]))
@@ -684,8 +722,10 @@ def run(job):
             try:
                 made[n] = build(n)
                 body = M.Body(L.hqr("BODY.HQR").entry(n))
-                np.savez(Path(tmp) / f"{n}.npz", v=made[n]["v"], tri=made[n]["tri"],
-                         large=np.isin(made[n]["tag"], list(eyes(body, body.pose()[0]))))
+                d = made[n]
+                large = (d["tag"] == d["first"] + portraits.WHITE if "first" in d else
+                         np.isin(d["tag"], list(eyes(body, body.pose()[0]))))
+                np.savez(Path(tmp) / f"{n}.npz", v=d["v"], tri=d["tri"], large=large)
             except Exception as e:
                 said.append(f"{n:4} FAILED {type(e).__name__}: {e}")
         r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", str(ROOT / "remaster-tools/blender/people.py"), "--", tmp],
