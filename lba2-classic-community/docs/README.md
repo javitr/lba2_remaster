@@ -110,6 +110,7 @@ doc is now history: where it disagrees with the code, the code wins.
 | Doc | Status | Description |
 |-----|--------|-------------|
 | [remaster-plan.md](plan/remaster-plan.md) | Proposed | New 3D rooms, props and characters drawn over the original simulation, one scenario at a time, starting with Twinsen's house. |
+| [remaster-plan-done.md](plan/remaster-plan-done.md) | Implemented | Finished cards of the remaster plan, with the first probe. |
 | [AUTOMATION_RESEARCH.md](plan/AUTOMATION_RESEARCH.md) | Implemented | Phase 1 findings behind the CLI harness: what could be driven from outside the game loop, and at what cost. |
 | [AUTOMATION_PLAN.md](plan/AUTOMATION_PLAN.md) | Implemented | Design trail for the `CONTROL` module (`--load`, `--exec`, `--tick`, `--dump-state`), with as-built notes on where the implementation diverged. See [CONTROL.md](CONTROL.md) for usage. |
 | [FIXED_DT_RESEARCH.md](plan/FIXED_DT_RESEARCH.md) | Implemented | Phase 1 mapping of the engine's loop classes and which of them wall-clock timing makes irreproducible. |

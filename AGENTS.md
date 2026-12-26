@@ -53,8 +53,8 @@ These never get cut: state equal to 1997, HD off pixel-identical, `review.py --r
 
 ## Records and limits
 
-- Before a task append a dated start entry to the journal with its ID and scope. Before handing off record: status, changes, exact checks and evidence paths, what was not tested, rollback and the next TODO. Under 15 lines. Keep earlier entries as they are; when the journal passes 20 KB, move the oldest whole to the archive.
-- Tick a plan checkbox only after verification.
+- Before a task append a dated start entry to the journal with its ID and scope. Before handing off record: status, changes, exact checks and evidence paths, what was not tested, rollback and the next TODO. Under 15 lines. Keep earlier entries as they are; when the journal passes 12 KB, move the oldest whole to the archive.
+- Tick a plan checkbox only after verification, and move the finished card whole to [the finished plan](lba2-classic-community/docs/plan/remaster-plan-done.md). Keep the plan under 12 KB.
 - Keep the original launcher, build and player saves intact. Use isolated profiles for tests.
 - The game's data is read-only. Anything made from it stays in `remaster-work`, which git ignores.
 - Commit and push each finished task to `origin`, with the GitHub noreply address. Never to the engine's upstream.
