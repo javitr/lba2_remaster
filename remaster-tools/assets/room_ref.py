@@ -64,6 +64,60 @@ def split(room, own, size, block):
     return best
 
 
+def sprite(n):
+    """A sprite actor's 1997 picture as colour indexes, 0 where nothing is drawn."""
+    e = L.hqr("SPRITES.HQR").entry(n)
+    w, h, p = e[8], e[9], 12
+    out = np.zeros((h, w), np.uint8)
+    for y in range(h):
+        runs, p, x = e[p], p + 1, 0
+        for _ in range(runs):
+            kind, k = e[p] >> 6, (e[p] & 63) + 1
+            p += 1
+            if kind == 1:
+                out[y, x:x + k] = np.frombuffer(e[p:p + k], np.uint8)
+                p += k
+            elif kind:
+                out[y, x:x + k] = e[p]
+                p += 1
+            x += k
+    return out
+
+
+def sprites(number, picture, win):
+    """The sprite actors: each alone and in its place, and lines with where. Only those of SPRITES.HQR, 100 and up."""
+    spots = np.frombuffer(L.hqr("RESS.HQR").entry(5), "<i2").reshape(-1, 8)
+    pal = np.array(L.palette()).reshape(-1, 3).astype(np.uint8)
+    found, lines = [], []
+    for a in C.actors(number):
+        n, (px, py, pz) = a[6], a[5]
+        if not a[1] & C.SPRITE or a[1] & 1 << 18 or not 100 <= n < len(spots):
+            continue
+        s = sprite(n)
+        h, w = s.shape
+        x = round(24 * (px - pz) / 512) + int(spots[n][0])
+        y = round(12 * (px + pz) / 512 - 15 * py / 256) + int(spots[n][1])
+        one = Image.fromarray(pal[s]).resize((w * 2, h * 2), Image.NEAREST)
+        mask = Image.fromarray(np.uint8(s > 0) * 255).resize(one.size, Image.NEAREST)
+        left, top = 40 + 2 * (x - win[0]), 16 + 2 * (y - win[1])
+        whole = picture.copy()
+        whole.paste(one, (left, top), mask)
+        alone = Image.new("RGB", (400, 400), "#406040")
+        alone.paste(one, (200 - w, 200 - h), mask)
+        found.append((n, a[0], alone, whole.crop((left + w - 200, top + h - 200, left + w + 200, top + h + 200))))
+        lines.append(f"actor {a[0]}, sprite {n}: at world ({px}, {py}, {pz}); its picture covers x {x}..{x + w}, y {y}..{y + h} in "
+                     f"WINDOW pixels; box in world units from the actor (xmin xmax ymin ymax zmin zmax) {spots[n][2:].tolist()}")
+    if found:
+        sheet = Image.new("RGB", (404 * min(len(found), 4), 806 * ((len(found) + 3) // 4)))
+        for i, (n, actor, alone, placed) in enumerate(found):
+            at = i % 4 * 404, i // 4 * 806
+            sheet.paste(alone, at)
+            sheet.paste(placed, (at[0], at[1] + 402))
+            ImageDraw.Draw(sheet).text((at[0] + 4, at[1] + 4), f"sprite {n}, actor {actor}", fill="white")
+        sheet.save(OUT / f"room_{number:03}_sprites.png")
+    return lines
+
+
 def main(number):
     room = L.Room(number)
     rgb, mask = drawn(room)
@@ -126,6 +180,9 @@ def main(number):
     for a in C.actors(number):
         px, py, pz = a[5]
         lines.append(f"{a[0]}: {px / 512:.2f} {py / 256:.2f} {pz / 512:.2f}" + ("  a sprite, such as a door" if a[1] & C.SPRITE else ""))
+    moving = sprites(number, Image.open(OUT / f"room_{number:03}.png").convert("RGB"), win)
+    if moving:
+        lines += ["", f"Sprite actors, in room_{number:03}_sprites.png:", *moving]
     (OUT / f"room_{number:03}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(number, "window", win, "types", len(tiles), "lines", len(lines))
 

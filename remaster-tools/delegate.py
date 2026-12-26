@@ -3,6 +3,11 @@
   py delegate.py run NAME ROLE BRIEF.md [--with FILE ...]        ROLE: code, hard, model or image
   py delegate.py resume NAME BRIEF.md          go on with the same conversation
   py delegate.py quota                         the ChatGPT quota, as last reported
+  py delegate.py line                          who is working and who waits
+
+With --wait after run or resume, the task stands in line: at most two Astra tasks work at once, in the
+order they were given; none starts with the 5-hour quota nearly spent; one that the quota cuts goes on
+by itself when it renews. Give each task its own background command, and each tells you when it ends.
 
 --with copies references (captures, models) into remaster-work/ref of the clone, where git
 ignores them. They go to OpenAI: see AGENTS.md for what may.
@@ -12,6 +17,7 @@ answer, the events and the settings go beside it. The roles are in AGENTS.md. Ru
 the background: a task takes minutes. It spends the user's ChatGPT quota.
 """
 import argparse
+import ctypes
 import datetime
 import json
 import os
@@ -70,6 +76,99 @@ def quota():
     return "; ".join(f"{name}: {used:.0f}% used, renews {ends:%d %b %H:%M}" for name, used, ends in limits_now()) or "unknown"
 
 
+ASTRA_AT_ONCE = 2
+START_BELOW = 88                        # percent of a quota used; a room costs 5 to 10
+
+
+def alive(pid):
+    """Is this process still running? os.kill(pid, 0) would end it on Windows."""
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    handle = k.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return False
+    code = ctypes.c_ulong()
+    k.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code))
+    k.CloseHandle(ctypes.c_void_p(handle))
+    return code.value == 259
+
+
+def line():
+    """[(ticket, name, model, working)] in order. A ticket whose process is gone is dropped."""
+    out = []
+    for f in sorted((WORK / "line").glob("*.json")):
+        try:
+            t = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):       # being written, or just gone
+            continue
+        if alive(t["pid"]):
+            out.append((f.name, t["name"], t["model"], t["working"]))
+        else:
+            f.unlink(missing_ok=True)
+    return out
+
+
+def may_start(tickets, mine, limits):
+    """Is it this ticket's turn? Those of its model go in order; other models do not hold it up."""
+    if any(used >= START_BELOW for _, used, _ in limits):
+        return False
+    model = next(m for t, _, m, _ in tickets if t == mine)
+    same = [(t, working) for t, _, m, working in tickets if m == model]
+    if sum(working for _, working in same) >= (ASTRA_AT_ONCE if "astra" in model else 4):
+        return False
+    return next(t for t, working in same if not working) == mine
+
+
+class Turn:
+    """A place in the line, held until the task ends."""
+    def __init__(self, name, model):
+        (WORK / "line").mkdir(parents=True, exist_ok=True)
+        self.file = WORK / "line" / f"{time.time_ns()}-{name}.json"
+        self.says = dict(name=name, model=model, pid=os.getpid(), working=False)
+        self.write()
+
+    def write(self):
+        part = self.file.with_suffix(".part")
+        part.write_text(json.dumps(self.says), encoding="utf-8")
+        part.replace(self.file)
+
+    def wait(self):
+        self.says["working"] = False
+        self.write()
+        while not may_start(line(), self.file.name, limits_now()):
+            time.sleep(20)
+        self.says["working"] = True
+        self.write()
+
+    def leave(self):
+        self.file.unlink(missing_ok=True)
+
+
+def cut(name):
+    """Did the quota stop the last turn?"""
+    if any(used >= 97 for _, used, _ in limits_now()):
+        return True
+    tail = (WORK / f"{name}-events.jsonl").read_text(encoding="utf-8", errors="replace").splitlines()[-5:]
+    return any("usage limit" in x.lower() or "rate limit" in x.lower() for x in tail)
+
+
+def in_line(name, settings, brief, thread, prepare=lambda: None):
+    turn = Turn(name, settings["model"])
+    try:
+        turn.wait()
+        prepare()
+        code = launch(name, settings, brief, thread)
+        for _ in range(4):
+            if code == 0 or not settings["thread"] or not cut(name):
+                break
+            print(f"{name}: the quota cut it; it goes on when it renews", flush=True)
+            turn.wait()
+            code = launch(name, settings, "The quota cut you off. Look at what is already in the files and finish the task.", settings["thread"])
+        return code
+    finally:
+        turn.leave()
+
+
 def report(name):
     """Commands worth a look, tokens, and the answer."""
     count, odd, errors, usage, thread = 0, [], set(), {}, None
@@ -124,18 +223,25 @@ def main():
     p.add_argument("role", choices=ROLES)
     p.add_argument("brief", type=Path)
     p.add_argument("--with", dest="refs", type=Path, nargs="+", default=[])
+    p.add_argument("--wait", action="store_true")
     p = sub.add_parser("resume")
     p.add_argument("name")
     p.add_argument("brief", type=Path)
+    p.add_argument("--wait", action="store_true")
     sub.add_parser("quota")
+    sub.add_parser("line")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     if a.do == "quota":
         return print(quota())
+    if a.do == "line":
+        for _, name, model, working in line():
+            print(f"{name}: {model}, {'working' if working else 'waiting'}")
+        return
     if not re.fullmatch(r"[a-z0-9-]+", a.name):
         sys.exit("NAME: lower-case letters, digits and dashes")
     spent = [f"{name} until {ends:%d %b %H:%M}" for name, used, ends in limits_now() if used >= 97]
-    if spent:
+    if spent and not a.wait:
         sys.exit("The ChatGPT quota is spent: " + ", ".join(spent))
     WORK.mkdir(parents=True, exist_ok=True)
     brief = a.brief.read_text(encoding="utf-8")
@@ -143,7 +249,8 @@ def main():
     (WORK / f"{a.name}-answer.md").unlink(missing_ok=True)          # of an earlier turn
     if a.do == "resume":
         settings = json.loads(state.read_text(encoding="utf-8"))
-        return sys.exit(launch(a.name, settings, brief, settings["thread"]))
+        go = in_line if a.wait else launch
+        return sys.exit(go(a.name, settings, brief, settings["thread"]))
     for f in a.refs:
         inside = (ROOT / "remaster-work").resolve() in f.resolve().parents
         if not f.is_file() or f.suffix.lower() not in SENDABLE or not inside or any("player" in p.lower() for p in f.resolve().parts):
@@ -152,19 +259,26 @@ def main():
         sys.exit("two references have the same name")
     if (WORK / a.name).exists():
         sys.exit(f"{WORK / a.name} exists: use another name, or resume")
-    if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip():
-        print("note: uncommitted changes here are not in the clone")
-    subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(WORK / a.name)], check=True)
-    subprocess.run(["git", "remote", "remove", "origin"], cwd=WORK / a.name, check=True)
-    if a.refs:
-        ref = WORK / a.name / "remaster-work" / "ref"
-        ref.mkdir(parents=True)
-        for f in a.refs:
-            shutil.copy(f, ref)
-        print("sent:", ", ".join(f.name for f in a.refs))
+
+    def prepare():
+        if subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip():
+            print("note: uncommitted changes here are not in the clone")
+        subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(WORK / a.name)], check=True)
+        subprocess.run(["git", "remote", "remove", "origin"], cwd=WORK / a.name, check=True)
+        if a.refs:
+            ref = WORK / a.name / "remaster-work" / "ref"
+            ref.mkdir(parents=True)
+            for f in a.refs:
+                shutil.copy(f, ref)
+            print("sent:", ", ".join(f.name for f in a.refs))
+
     model, effort = ROLES[a.role]
     rules = RULES.format(deps=(ROOT / "remaster-work/deps/sdl3").as_posix())
-    sys.exit(launch(a.name, dict(role=a.role, model=model, effort=effort), rules + brief))
+    settings = dict(role=a.role, model=model, effort=effort)
+    if a.wait:                          # cloned when its turn comes, so with what was committed by then
+        sys.exit(in_line(a.name, settings, rules + brief, None, prepare))
+    prepare()
+    sys.exit(launch(a.name, settings, rules + brief))
 
 
 if __name__ == "__main__":

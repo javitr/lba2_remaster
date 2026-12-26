@@ -4,10 +4,11 @@ import sys
 from pathlib import Path
 
 import bpy
+import bmesh
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house_kit import M, box, frame, lathe, paint, rod, sheet, smooth_profile, solid
+from house_kit import M, box, frame, lathe, paint, rod, scene, sheet, smooth_profile, solid
 from house_parts import LAMPS, aim, bake, fill, light, options
 from stone_parts import (arch, checked_floor, counter, display, globe_lamp, potted_plant,
                          post, register, shelf, stone_corner, stone_wall)
@@ -83,9 +84,9 @@ def vase(x,z):
                (.4,6.41),(.49,6.55),(.49,6.73),(.42,6.84),(.36,6.73),(.33,6.34),
                (.39,5.31),(.36,4.35),(0,4.3)]
     curve = smooth_profile(profile, 5)
-    lathe("urn", c, curve, "ceramic")
+    urn = lathe("urn", c, curve, "ceramic")
     outer = curve[:31]
-    lathe("rim", c, [(.493,6.58),(.502,6.66),(.493,6.71)], "celadon")
+    rim = lathe("rim", c, [(.493,6.58),(.502,6.66),(.493,6.71)], "celadon")
     for t in (pi/4, pi*1.25):
         def point(s,h,relief=.012):
             (r0,h0),(r1,h1) = next((a,b) for a,b in zip(outer,outer[1:]) if a[1] <= h < b[1])
@@ -99,6 +100,7 @@ def vase(x,z):
                     w = sin(pi*u)
                     return point(sign*u*(.83-.04*k), h+.31*u+.135*w*(2*v-1), .006+.04*w*sin(pi*v))
                 sheet("fern", frond, 12, 6, "celadon", thick=.022)
+    return urn, rim
 
 
 def stool(x,z):
@@ -122,7 +124,7 @@ def stool(x,z):
 
 
 for z in (6.5,9.5):
-    vase(12.5,z)
+    pot = vase(12.5,z)
 for x in (5.5,8.5):
     stool(x,12.5)
 
@@ -152,6 +154,51 @@ aim(key, (10,9,3))
 for at, k, size in LAMPS:
     light("POINT", "lamp", at, "FFD3A2", 92*k, shadow_soft_size=size)
 fill("A9ABB2", .5)
-bake(a, WINDOW)
+
+
+def umbrella():
+    # Keep the second vase's mouth, clipped on the same three edges as the sprite.
+    for o in pot:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        for point, normal in (((56/24,0,0), (-1,-1,0)), ((84/24,0,0), (1,1,0)),
+                              ((0,0,-168/30), (12,-12,-30))):
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                                   plane_co=point, plane_no=normal, clear_outer=True)
+        bm.to_mesh(o.data)
+        bm.free()
+        o.visible_camera = True
+
+    # Tied folds and a crook bent in the plane facing the camera.
+    def folds(u,v):
+        t = 2*pi*u
+        r = (.11+.10*v+.014*cos(9*t)) * (1-.18*sin(pi*v)**6)
+        return 12.46-.11*v+r*cos(t), 6.62+.88*v+.046*cos(9*t), 9.54+r*sin(t)
+    sheet("umbrella", folds, 72, 12, "leather_tan", thick=.009)
+    lathe("strap", (12.4,9.54), [(.15,7.02),(.155,7.12)], "arm")
+    hook = [(12.46,6.7,9.54)]
+    for i in range(21):
+        t = pi*i/20
+        hook.append((12.1+.095*cos(t), 8.5+.28*sin(t), 9.55-.095*cos(t)))
+    hook.append((12.005,8.24,9.645))
+    for p,q in zip(hook,hook[1:]):
+        rod("crook", p, q, .033, "arm")
+    for x,z,dx,h,mat in ((12.33,9.61,-.14,7.86,"linen"), (12.57,9.43,.08,7.99,"cream"),
+                         (12.62,9.57,.14,7.62,"linen")):
+        def roll(u,v):
+            t = 3.8*pi*u
+            r = .044+.041*u
+            return x+dx*v+r*cos(t), 6.62+(h-6.62)*v, z+r*sin(t)
+        sheet("roll", roll, 48, 3, mat, thick=.008)
+    return (6574, 1792, 5089), (52, 123, 88, 172)
+
+
+if a.sprite is None:
+    bake(a, WINDOW)
+else:
+    for o in set(scene.objects):
+        o.visible_camera = False
+    at, window = {130: umbrella}[a.sprite]()
+    bake(a, window, at=at)
 
 # No separate paintings in room 22. The jar labels are plain ruled white paper.

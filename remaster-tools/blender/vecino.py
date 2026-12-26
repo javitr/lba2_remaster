@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import bpy
+import bmesh
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -260,6 +261,8 @@ def seat(x, z, y, r):
 
 
 # Move the school's (2, 2, 7) corner to (6, 3, 1).
+if a.sprite == 145:
+    before_desk = set(scene.objects)
 with frame(4, 1, -6):
     TOP = 4.83
     for x in (2.24, 4.77):
@@ -317,6 +320,8 @@ with frame(4, 1, -6):
     lathe("reflector", (4.05, 7.28), [(.317, 6.425), (.285, 6.48), (.15, 6.65), (0, 6.69)], "paste", 48)
     lathe("bulb", (4.05, 7.28), smooth_profile([(0, 6.33), (.09, 6.42), (.083, 6.61), (0, 6.69)], 4), "bulb", 32)
 # Light positions are read after the local frame has been popped.
+if a.sprite == 145:
+    desk = set(scene.objects) - before_desk
 LAMPS.append(((8.05, 7.17, 1.35), .19, .23))
 
 # 118. Rolled plans in a tapered wooden holder. The cut ends show the winding.
@@ -357,7 +362,37 @@ moon = light("AREA", "window_light", (1.6, 8.2, 12), "8FC2E0", 14, size=2, size_
 aim(moon, (5, 3, 12.45))
 moon.visible_camera = False
 fill("8AA2BC", .42)
-bake(a, WINDOW)
+
+
+def desktop():
+    # Cut the finished meshes after bevel and displacement, keeping their original UVs.
+    # In local Blender coordinates the window axes are 24(X+Y), 12(X-Y)-30Z.
+    graph = bpy.context.evaluated_depsgraph_get()
+    for o in desk:
+        bm = bmesh.new()
+        bm.from_object(o, graph)
+        # Half planes a*u + b*v <= c around the old drawing and chair back.
+        for p, q, c in ((-1, 0, -121), (1, 0, 193), (-.5, -1, -73),
+                        (.5, -1, 71), (-.5, 1, -19), (.5, 1, 151)):
+            if not bm.faces:
+                break
+            normal = (24*p + 12*q, 24*p - 12*q, -30*q)
+            point = (c/(24*p), 0, 0) if not q else (0, 0, -c/(30*q))
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:],
+                                   plane_co=point, plane_no=normal, clear_outer=True)
+        o.modifiers.clear()
+        bm.to_mesh(o.data)
+        bm.free()
+    return (4337, 1393, 978), (117, -3, 197, 70)
+
+
+if a.sprite is None:
+    bake(a, WINDOW)
+else:
+    at, window = {145: desktop}[a.sprite]()
+    for o in set(scene.objects) - desk:
+        o.visible_camera = False
+    bake(a, window, at=at)
 
 # Paintings, both 1.06 by 1.14 (53:57), upright, full bleed, without the gilt frame.
 # vecino_profile.png (53): warm tan face in right profile, high dark brown ponytail

@@ -636,7 +636,95 @@ study = light("AREA", "study_fill", (23.3, 16.8, 29.6), "D9F0FF", 62, size=3.8)
 aim(study, (20.6, 11.6, 27.8))
 study.visible_camera = False
 fill("8AA2BC", .483)
-bake(a, WINDOW, steps, proxy)
+
+
+def door_leaf():
+    # Both openings share this leaf. Soften the shadow of the first lintel.
+    key.data.angle = math.radians(65)
+    M["frost"] = paint("frost", "B7D5DB", .29, coat=.35, dirt=.12)
+    with frame(50.39, 3, 55):
+        box("panel", 0, 0, 0, .11, 3.67, 2, "door", .012, 1)
+        box("glass", .01, 3.6, .08, .08, 7.77, 1.92, "frost", .006, carve=False)
+        for z in (0, 1.86):
+            box("stile", 0, 0, z, .16, 7.86, z + .14, "wood", .012, 2)
+        for y, h in ((0, .56), (3.4, .3), (7.66, .2)):
+            box("rail", 0, y, .14, .16, y + h, 1.86, "wood", .012, 1)
+        for z in (.17, 1.77):
+            box("bead", .1, .61, z, .155, 3.35, z + .06, "arm", .014)
+        for y in (.61, 3.23):
+            box("bead", .1, y, .23, .155, y + .12, 1.77, "arm", .014)
+        box("mullion", .06, 3.7, .97, .14, 7.66, 1.03, "door", .009)
+        for y in (4.96, 6.28):
+            box("bar", .06, y, .14, .135, y + .12, 1.86, "door", .009)
+    return (25856, 768, 28160), (-163, 1098, -103, 1249)
+
+
+def caretaker():
+    M["caretaker"] = picture("caretaker", "54939C")
+    # Stand clear of the hidden switchboard. The opening is 1.02 by 1.36 bricks.
+    with frame(46.45, 6.7, 49.27):
+        box("back", 0, 0, 0, 1.5, 3.44, .06, "door", .01)
+        sheet("portrait", lambda u, v: (.24 + 1.02*u, .36 + 2.72*v, .07),
+              1, 1, "caretaker", thick=0)
+        for t, w, d in ((0, .24, .12), (.025, .04, .16), (.19, .05, .15)):
+            for x in (t, 1.5 - t - w):
+                trim("stile", x, 1.5*t, .055, x+w, 3.44-1.5*t, d, mat="gold")
+            for y in (1.5*t, 3.44 - 1.5*(t+w)):
+                trim("rail", t+w, y, .055, 1.5-t-w, y+1.5*w, d, mat="gold")
+    return (23552, 1536, 25057), (-75, 992, -27, 1072)
+
+
+def console_top(button):
+    # The sloping tray drops towards the louvres on the +x face.
+    with frame(20.04, 11.92, 28 if button else 26):
+        def slope(x):
+            return 1.34 - .75*x
+
+        def end(z, lip=False):
+            # The feed conceals the triangular side below the lever.
+            low = 0 if button else 1.19
+            return [(0, 1.3 if lip else low, z), (.98, .56 if lip else 0, z),
+                    (.98, slope(.98) + (.1 if lip else 0), z), (0, 1.44 if lip else 1.34, z)]
+
+        solid("tray", end(.01), end(.99), "console", bevel=.018, carve=False)
+        for z in (.01, .91):
+            solid("lip", end(z, True), end(z+.08, True), "console", bevel=.012, carve=False)
+        trim("back", 0, 1.28, .01, .08, 1.44, .99, mat="console")
+        trim("grille", .97, 0, .08, 1, .52, .92, mat="panel")
+        trim("vent", .999, .16, .17, 1.01, .31, .83, mat="iron")
+        for border, lift, mat in ((.13, .025, "iron"), (.18, .045, "panel")):
+            def plate(u, v):
+                x = border + u*(1-2*border)
+                return x, slope(x)+lift, 1-border - v*(1-2*border)
+            sheet("plate", plate, 1, 1, mat, thick=.012)
+        if button:
+            lathe("socket", (.5, .5), [(.14, .84), (.14, 1.2), (.1, 1.27), (.1, 1.43)], "iron")
+            lathe("button", (.5, .5), smooth_profile([(0, 1.35), (.16, 1.35), (.21, 1.46),
+                                                       (.18, 1.6), (0, 1.65)]), "wire")
+        else:
+            bead(.45, 1.08, .5, .115, "iron")
+            rod("lever", (.45, 1.09, .5), (.21, 1.68, .5), .046, "steel")
+            rod("grip", (.26, 1.54, .5), (.18, 1.78, .5), .085, "console")
+            bead(.18, 1.78, .5, .085, "console")
+    if button:
+        return (10726, 3343, 14817), (-219, 372, -163, 424)
+    return (10496, 3215, 13537), (-171, 348, -115, 400)
+
+
+if a.sprite is None:
+    bake(a, WINDOW, steps, proxy)
+else:
+    room = set(scene.objects)
+    at, window = {120: door_leaf, 121: caretaker, 122: lambda: console_top(False),
+                  231: lambda: console_top(True)}[a.sprite]()
+    for o in room:
+        o.visible_camera = False
+        # The leaf serves two doorways: without the walls' shade its rim is not black.
+        if a.sprite == 120 and o.type != "LIGHT":
+            o.hide_render = True
+    for o in proxy:
+        o.hide_render = True
+    bake(a, window, at=at)
 
 # Painter's list, width:height, upright, no frames or hardware.
 # museo_sitter.png 4:5 (62) - chest portrait, round tan bald head with a long nose,

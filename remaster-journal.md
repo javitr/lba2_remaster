@@ -119,3 +119,9 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
   - Checks: rooms 7, 37, 22 and scenes 3 and 42: state as in 1997 in soft, off, hd (1280x720) and hd4 (640x360, not scene 3); furniture hides Twinsen as in 1997. Bodies 49 and 186, not listed, rebuilt byte for byte. `test_faces.py`, 5 of 5. No engine change, so no `review.py`. Not seen in play: 61, 84, 170, 180, 189, 201.
   - Evidence: `remaster-work/runs/20261226-rooms`, `20261226-c310`, `rooms`. Rollback: delete `room_007`, `room_022`, `room_037.hdp`; the old bodies are in `remaster-work/packs-c310-before`.
   - Open: final bakes and tests of 9, 14, 15; room 8 (`taquilla`) and the sprite actors 120, 121, 122, 130, 145, 231 (`objetos`) with Astra. TODO: the tube people's faces (49, 186, 187, 191, 205, 206), tavern (3).
+- **Handoff, 2026-12-26 21:20.** ChatGPT's 5-hour quota is spent (96%, renews 27 Dec 01:42).
+  - Also installed: room 14 (shop) and sprite 130 (pharmacy's umbrellas); state as in 1997 in soft, off, hd, and hd4 at 640x360. The scripts of 9, 15, 8 and of sprites 120, 121, 122, 145, 231 are accepted; sprites are baked in `art/sprite_NNN` with 64 samples.
+  - Final bakes were running when this was written: room_009, room_015, room_008. A room is ready when `runs/rooms/NAME/final--light.log` says BAKED light. Then pack, test, install and record them.
+  - New tools: `delegate.py --wait` and `line` (two Astra tasks at most, waits for the quota, goes on after a cut; `test_delegate.py`, 3 of 3; not yet used on a real task); `room_ref.py` also gives the sprite actors.
+  - Ready for GPT, started with `bash remaster-work/astra/go.sh NAME`: `taberna`, `tubos`, `mago`; after the tavern is committed `bodega`, `equipaje`; after that one `cintas`, `equipajes`.
+  - TODO, small: the goods on the shop's benches are still 1997 sprites.

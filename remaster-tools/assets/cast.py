@@ -31,7 +31,7 @@ def wardrobe(number):
 
 
 def actors(scene):
-    """[(index, flags, character, generic body, generic animation, (x, y, z))]"""
+    """[(index, flags, character, generic body, generic animation, (x, y, z), sprite)]"""
     d, p = L.hqr("SCENE.HQR").entry(scene + 1), 0
 
     def get(form):
@@ -49,7 +49,7 @@ def actors(scene):
     out = []
     for n in range(1, get("h")[0]):
         flags, character = get("Ih")
-        body, anim, _, x, y, z, *_ = get("BhhhhhBhhhB")
+        body, anim, picture, x, y, z, *_ = get("BhhhhhBhhhB")
         get("4hhB")
         if flags & 1 << 18:             # ANIM_3DS
             get("Ih")
@@ -57,7 +57,7 @@ def actors(scene):
         for _ in range(2):
             size, = get("H")
             p += size
-        out.append((n, flags, character, body, anim, (x, y, z)))
+        out.append((n, flags, character, body, anim, (x, y, z), picture))
     return out
 
 
@@ -67,7 +67,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     seen = collections.defaultdict(list)
     for s in a.scenes:
-        for n, flags, character, body, anim, at in actors(s):
+        for n, flags, character, body, anim, _, _ in actors(s):
             if not flags & SPRITE and character >= 0:
                 seen[character].append(f"{s}:{n}{'' if body == 255 else f'/{body}'}{'i' if flags & INVISIBLE else ''}")
     for c, where in sorted(seen.items()):
