@@ -93,3 +93,16 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
   - New tools: `delegate.py --wait` and `line` (two Astra tasks at most, waits for the quota, goes on after a cut; `test_delegate.py`, 3 of 3; not yet used on a real task); `room_ref.py` also gives the sprite actors.
   - Ready for GPT, started with `bash remaster-work/astra/go.sh NAME`: `taberna`, `tubos`, `mago`; after the tavern is committed `bodega`, `equipaje`; after that one `cintas`, `equipajes`.
   - TODO, small: the goods on the shop's benches are still 1997 sprites.
+
+## 2026-12-26 · C3.10 and C4 continued, and the kerbs of the island's paths
+
+- Started. Queue: `taberna`, `tubos`, `mago` (Astra). Claude (Opus 5.6): rooms 9, 15 and 8 packed, tested and installed; then the kerbs that edge the paths in 1997, lost in HD, with a new paving with grass in its joints (the user's request, with a picture of the style).
+- **Rooms 9, 15 and 8 done**, installed in `packs-twinsen` with sprites 145, 120, 121, 122 and 231.
+  - Fault found and mended: the museum's upper door, once open, came out through the front of its HD wall. The engine now also keeps HD sprites inside 1997's clip rectangle, 4 pixels wider (`HD_SPRITE_SLACK`, `OBJECT.CPP`).
+  - Checks: state as in 1997 in soft, off, hd and hd4 at 640x480 for the three rooms; 9 and 8 also in soft, off and hd at 1280x720; both museum doors and the lever in use. `review.py`, 45 of 45; host tests, 141 of 143 (the usual two).
+  - Not tested: the museum at a larger size; the button only pressed, with no change seen in 1997 either; the house's door open (locked at the start of a new game), which uses the same new clip.
+- **C3.11, kerbs done**, installed for sun and storm. `pack_isle.py` reads where 1997's page has edging stones and lays 1394 hewn blocks there, one in eight ochre, with grass at their foot. No engine change: they go with the plants, so they cast no shadow of their own.
+  - Checks: streets of scenes 42 and 43 in the sun (soft, off, hd at 1280x720) and 42 in the storm: state as in 1997. Not tested: hd4 outdoors, frame rate in a window, the other islands (they have no pack yet).
+  - Waiting: `caminos` (Sol, in line): `paving.png` with grass in the joints and `kerb.png`. When it ends, look at them, copy them to `art/isle/textures`, pack both islands, test, install.
+- Evidence: `remaster-work/runs/20261226-r3` (`final.png`, `door2.png`), `20261226-kerb` (`final.png`: 1997, before, now). Rollback: delete those rooms and sprites; copy both `isle_*.hdp` from `packs-isle`; revert the commit.
+- In line for the quota (27 Dec 01:42): `taberna`, `tubos`, `mago`, `caminos`. Next: `bodega`, `equipaje` once the tavern is committed.

@@ -35,7 +35,7 @@ GROUND = dict(grass=(3, 1.0, .95), dirt=(3.5, .8, .95), rock=(6, 2.2, .85), moss
               pavingx=(4, 1.6, .75), cobbles=(3, 1.8, .75), sand=(4, .7, .95), slab=(4, 1.0, .8), seabed=(6, .7, .95), soil=(2.5, 1.0, .95),
               rubble=(3, 2.0, .85))
 SOLID = dict(ashlar=(3, 1.5, .8), plaster=(3, .6, .9), shingles=(3, 1.6, .8), slates=(3, 1.6, .6), planks=(2, 1.3, .8), bark=(1, 1.8, .95),
-             palmbark=(1, 1.4, .95), marble=(2, .5, .6), iron=(1, .4, .45), plain=(1, .1, .6))
+             palmbark=(1, 1.4, .95), marble=(2, .5, .6), kerb=(1, .8, .8), iron=(1, .4, .45), plain=(1, .1, .6))
 CUT = ("leaves", "leaves2", "frond", "tufts", "turf", "flowers", "fern", "ivy", "signs")
 
 # The 1997 ground page in squares of 32 texels, by row: what is there apart from grass, which its green gives away.
@@ -52,7 +52,13 @@ PAGE = [["paving", "seabed", "rock", "cobbles", "paving", "seabed", "grass", "gr
 MEAN = dict(grass=(92, 120, 50), dirt=(132, 101, 73), rock=(122, 116, 122), mossrock=(108, 112, 94), paving=(142, 136, 124), cobbles=(126, 118, 124),
             sand=(214, 188, 142), slab=(186, 178, 162), seabed=(196, 194, 150), soil=(82, 62, 48), rubble=(160, 148, 130), ashlar=(170, 168, 162),
             plaster=(222, 214, 198), shingles=(150, 88, 62), slates=(112, 104, 136), planks=(146, 104, 70), bark=(120, 88, 62), palmbark=(140, 106, 72),
-            marble=(206, 204, 198), iron=(70, 80, 88))
+            marble=(206, 204, 198), kerb=(214, 211, 204), iron=(70, 80, 88))
+# The rows of square stones that edge the streets of 1997's page: x0, y0, x1, y1.
+KERB = ((208, 32, 218, 80), (192, 80, 218, 89), (240, 48, 256, 57), (240, 48, 249, 64), (246, 64, 256, 96), (230, 80, 240, 96),
+        (224, 86, 240, 96), (240, 160, 250, 192))
+KERB_WIDE, KERB_HIGH = 215, 46              # world units; low enough for shoes that walk through it
+KERB_TINT = np.array([(150, 147, 141), (168, 163, 154), (134, 132, 130), (158, 150, 136), (176, 170, 158), (186, 146, 98), (164, 128, 98)])
+KERB_ODDS = (.2, .2, .17, .17, .14, .07, .05)       # grey, and now and then an ochre one
 BANK = {1: "dirt", 6: "sand", 14: "slab", 4: "slab"}         # flat colours: earth, beach, walls, the dome's floor
 
 # The scenery page (256 texels): x0, y0, x1, y1 of the walls and boards that repeat, and the new material for them.
@@ -373,9 +379,9 @@ def height_at(c, x, z):
     return np.where(c.turn[j, i], b, a)
 
 
-def plants(mesh, c, grassy, bloom, normals, at, layers, rng):
-    """Tufts of grass and wild flowers as crossed cards, in groups the engine can fade by distance."""
-    def cards(x, z, wide, high, cell, layer, tint, blades=2):
+def plants(mesh, c, grassy, bloom, normals, at, layers, rng, page):
+    """Kerbs, tufts of grass and wild flowers as crossed cards: what the engine draws with the cube but without a shadow."""
+    def cards(x, z, wide, high, cell, layer, tint, blades=2, rng=rng):
         n = len(x)
         if not n:
             return
@@ -403,6 +409,15 @@ def plants(mesh, c, grassy, bloom, normals, at, layers, rng):
         mesh.add(P, N, U, C, layers.index(layer), CUTOUT | LEAF | SWAY, W, (q + [0, 1, 2, 0, 2, 3]))
 
     first = mesh.ni
+    own = np.random.default_rng(1997 + c.number)            # so the meadows stay as they were
+    stones, foot = kerbs(mesh, c, page, layers, own)
+    if len(foot):
+        lush = nd.zoom(own.uniform(0, 1, (24, 24)), 11, order=3)
+        lush = lush[(foot[:, 1] * 4).astype(int), (foot[:, 0] * 4).astype(int)]
+        foot, lush = foot[lush > .52], lush[lush > .52]
+        n = len(foot)
+        tint = np.c_[np.clip(own.uniform(.7, 1.0, (n, 1)) * (1, 1, .88), 0, 1) * 255, np.full(n, 255)].astype(np.uint8)
+        cards(foot[:, 0], foot[:, 1], own.uniform(90, 190, n), own.uniform(45, 95, n) + 60 * np.clip(lush - .6, 0, 1), own.integers(0, 4, n), "turf", tint, rng=own)
     S = grassy.shape[0]
     n = 64 * 64 * 26
     x, z = rng.uniform(0, 64, n), rng.uniform(0, 64, n)
@@ -431,7 +446,106 @@ def plants(mesh, c, grassy, bloom, normals, at, layers, rng):
         fx, fz = np.clip(fx, 0, 63.99), np.clip(fz, 0, 63.99)
     n = len(fx)
     cards(fx, fz, rng.uniform(120, 180, n), rng.uniform(190, 330, n), kind, "flowers", np.full((n, 4), 255, np.uint8))
-    return first, mesh.ni - first
+    return first, mesh.ni - first, stones
+
+
+def kerb_sides(c, page):
+    """Where 1997 edges a street with stones: (64, 64, 4) for the sides -z, +z, -x, +x of each tile; the lone corners (z, x, dz, dx)."""
+    stone = np.zeros((256, 256), bool)
+    for x0, y0, x1, y1 in KERB:
+        stone[y0:y1, x0:x1] = True
+    texel, _ = c.painted(page, FINE)
+    m = ((texel >= 0) & stone.ravel()[np.maximum(texel, 0)]).reshape(64, FINE, 64, FINE).transpose(0, 2, 1, 3)
+    a, b, e = 2, 9, FINE - 9                        # a strip near the side; the corners tell nothing
+    mean = lambda q: q.mean((2, 3))
+    f = np.s_[3:-3]                                 # nearly the whole side: a kerb that only passes its end fills five eighths
+    sides = np.stack([mean(m[:, :, a:b, f]), mean(m[:, :, e:-a, f]), mean(m[:, :, f, a:b]), mean(m[:, :, f, e:-a])], -1) > .8
+    lone = []
+    for dz, zs in ((0, np.s_[a:b]), (1, np.s_[e:-a])):
+        for dx, xs in ((0, np.s_[a:b]), (1, np.s_[e:-a])):
+            hit = (mean(m[:, :, zs, xs]) > .7) & ~sides[..., dz] & ~sides[..., 2 + dx]
+            lone += [(z, x, dz, dx) for z, x in np.argwhere(hit)]
+    return sides, lone
+
+
+def kerbs(mesh, c, page, layers, rng):
+    """The kerbs of 1997's streets as hewn blocks, and where grass may grow at their foot: points in tiles."""
+    sides, lone = kerb_sides(c, page)
+    w, foot, blocks = KERB_WIDE / T, [], []                 # a block: x0, z0, x1, z1 in tiles
+    for s in range(4):                                      # stretches of tiles in a row, cut in blocks of uneven length
+        along_x = s < 2
+        grid = sides[..., s] if along_x else sides[..., s].T
+        for line in range(64):
+            row = np.flatnonzero(np.diff(np.r_[0, grid[line].astype(int), 0]))
+            for i, j in row.reshape(-1, 2):
+                a, b = float(i), float(j)
+                if not along_x:                             # the other direction takes the corner
+                    a += w * sides[i, line, 0]
+                    b -= w * sides[j - 1, line, 1]
+                n = max(1, round((b - a) / .85))
+                cut = np.linspace(a, b, n + 1)
+                cut[1:-1] += rng.uniform(-.2, .2, n - 1)
+                near = line + (s % 2) * (1 - w)
+                for p, q in zip(cut, cut[1:]):
+                    blocks.append((p, near, q, near + w) if along_x else (near, p, near + w, q))
+                m = int((b - a) * 9)
+                t, off = rng.uniform(a, b, m), np.where(rng.uniform(size=m) < .6, w + rng.uniform(.02, .1, m), rng.uniform(-.08, -.01, m))
+                off = line + (off if s % 2 == 0 else 1 - off)
+                foot.append(np.stack([t, off] if along_x else [off, t], 1))
+    blocks += [(x + dx * (1 - w), z + dz * (1 - w), x + dx * (1 - w) + w, z + dz * (1 - w) + w) for z, x, dz, dx in lone]
+    if not blocks:
+        return 0, np.zeros((0, 2))
+    B, n = np.array(blocks) * T, len(blocks)
+    B += np.array([5, 0, -5, 0]) * (rng.uniform(.6, 1.6, (n, 1))) + np.array([0, 5, 0, -5]) * (rng.uniform(.6, 1.6, (n, 1)))
+    high = KERB_HIGH + rng.uniform(-9, 9, n)
+    tint = KERB_TINT[rng.choice(len(KERB_TINT), n, p=KERB_ODDS)] * rng.uniform(.92, 1.08, (n, 1))
+    # Three rings of eight points, corners cut: the foot under the ground, the shoulder, the top a little smaller.
+    ring = np.array([(0, 0, 1, 0), (1, 0, -1, 0), (1, 0, 0, 1), (1, 1, 0, -1), (1, 1, -1, 0), (0, 1, 1, 0), (0, 1, 0, -1), (0, 0, 0, 1)], float)
+    P = []
+    skew = rng.uniform(-5, 5, (n, 8))
+    for inset, chamfer, level in ((0, 20, None), (2, 22, .68), (17, 24, 1)):
+        x = B[:, [0]] + inset + (B[:, [2]] - B[:, [0]] - 2 * inset) * ring[:, 0] + ring[:, 2] * chamfer
+        z = B[:, [1]] + inset + (B[:, [3]] - B[:, [1]] - 2 * inset) * ring[:, 1] + ring[:, 3] * chamfer
+        base = height_at(c, np.clip(x / T, 0, 63.999), np.clip(z / T, 0, 63.999))
+        y = base - 30 if level is None else base + high[:, None] * level + skew * level
+        P.append(np.stack([x, y, z], -1))
+    P = np.stack(P, 1)                                      # block, ring, corner, xyz
+    V, UV, C = [], [], []
+    slide = rng.uniform(0, 1, (n, 2))
+    for r in (0, 1):                                        # the sides, then the worn edge
+        for i in range(8):
+            j = (i + 1) % 8
+            q = np.stack([P[:, r, i], P[:, r, j], P[:, r + 1, j], P[:, r + 1, i]], 1)
+            V.append(q)
+            along = np.linalg.norm(q[:, 1] - q[:, 0], axis=1) / T
+            up = np.linalg.norm(q[:, 3] - q[:, 0], axis=1) / T
+            zero = np.zeros(n)
+            UV.append(np.stack([np.stack([zero, zero], 1), np.stack([along, zero], 1), np.stack([along, up], 1), np.stack([zero, up], 1)], 1) + slide[:, None] + i * .13)
+            C.append(np.broadcast_to(np.array([150, 150, 240, 240] if r == 0 else [240, 240, 255, 255], float), (n, 4)))
+    middle = P[:, 2].mean(1)
+    middle[:, 1] += 3
+    for i in range(8):
+        j = (i + 1) % 8
+        q = np.stack([P[:, 2, i], P[:, 2, j], middle, middle], 1)
+        V.append(q); UV.append(q[..., [0, 2]] / T + slide[:, None]); C.append(np.full((n, 4), 255.))
+    V, UV, C = np.stack(V, 1), np.stack(UV, 1), np.stack(C, 1)          # block, face, corner
+    flat = np.cross(V[:, :, 1] - V[:, :, 0], V[:, :, 2] - V[:, :, 0])
+    outward = V.mean(2) - (P[:, 1].mean(1)[:, None] - (0, 30, 0))
+    turn = (flat * outward).sum(-1) < 0
+    flat[turn] *= -1
+    flat /= np.maximum(np.linalg.norm(flat, axis=-1, keepdims=True), 1e-6)
+    N = np.repeat(flat[:, :, None], 4, 2)
+    N[:, 8:16, 0:2] = N[:, 8:16, 0:2] * .5 + N[:, 0:8, 0:2] * .5        # the edge rounds from the side to the top
+    N[:, 8:16, 2:4] = N[:, 8:16, 2:4] * .4 + np.array([0, .6, 0])
+    N /= np.linalg.norm(N, axis=-1, keepdims=True)
+    order = np.where(turn[..., None], [0, 2, 1, 0, 3, 2], [0, 1, 2, 0, 2, 3])
+    index = (np.arange(n * 24).reshape(n, 24, 1) * 4 + order)
+    top = np.where(turn[:, 16:, None], [0, 2, 1], [0, 1, 2]) + np.arange(n * 24).reshape(n, 24, 1)[:, 16:] * 4
+    index = np.r_[index[:, :16].ravel(), top.ravel()]
+    shade = np.concatenate([np.broadcast_to(tint[:, None, None], (n, 24, 4, 3)), C[..., None]], -1)
+    mesh.add(V.reshape(-1, 3), N.reshape(-1, 3), UV.reshape(-1, 2), shade.reshape(-1, 4).clip(0, 255).astype(np.uint8), layers.index("kerb"), 0, 0, index)
+    foot = np.concatenate(foot) if foot else np.zeros((0, 2))
+    return n, foot[(foot > .01).all(1) & (foot < 63.99).all(1)]
 
 
 # -------------------------------------------------------------------- scenery
@@ -627,7 +741,7 @@ def main():
         g = ground(mesh, c, isle, low, solid, wet, normals, shade)
         free = nd.binary_erosion(solid[z:z + 64, x:x + 64]).repeat(S // 64, 0).repeat(S // 64, 1)
         steepness = steep[s] > .78
-        p = plants(mesh, c, local[grass] * free * steepness, bloom[s], normals, (z, x), layers, rng)
+        p = plants(mesh, c, local[grass] * free * steepness, bloom[s], normals, (z, x), layers, rng, isle.ground)
         maps = np.zeros((2, SPLAT, SPLAT, 4), np.uint8)
         for k, i in enumerate(order):
             maps[k // 4, ..., k % 4] = np.round(nd.zoom(local[i], SPLAT // S, order=1).clip(0, 1) * 255) if SPLAT != S else np.round(local[i] * 255)
@@ -637,9 +751,9 @@ def main():
         aux[..., 1] = 255 * deep[z * k:(z + 64) * k, x * k:(x + 64) * k].clip(0, 1)
         aux[..., 2] = 255 * (.25 + shore[z * k:(z + 64) * k, x * k:(x + 64) * k] * .75 / 4).clip(0, 1)
         lamps = lights(isle, c)
-        cubes.append(np.array([c.x, c.y, *g, *p, *order, *[0xffffffff] * (8 - len(order)), len(lamps)], "<u4").tobytes()
+        cubes.append(np.array([c.x, c.y, *g, *p[:2], *order, *[0xffffffff] * (8 - len(order)), len(lamps)], "<u4").tobytes()
                      + np.array(lamps, "<f4").tobytes() + maps.tobytes() + aux.tobytes())
-        print(f"cube {c.number} at {c.x},{c.y}: ground {g[1] // 3} plants {p[1] // 3} triangles, {', '.join(names[i] for i in order)}, {len(lamps)} lamps")
+        print(f"cube {c.number} at {c.x},{c.y}: ground {g[1] // 3} plants {p[1] // 3} triangles, {p[2]} kerbstones, {', '.join(names[i] for i in order)}, {len(lamps)} lamps")
 
     made, table = {}, []
     for path in sorted((ART / "models").glob("*.npz")):

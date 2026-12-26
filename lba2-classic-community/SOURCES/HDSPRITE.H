@@ -9,9 +9,12 @@
  * It is hd/sprite_NNN.hdp, NNN the sprite's number: the object baked in the
  * light of its room as the fixed view sees it, with the depth of every texel
  * (HDPACK.H). The actor moves it, so the room's own depth hides a door that
- * slides into its wall, and the 1997 clip rectangle is not needed. The engine
- * still decides where the actor is and when. Without a pack, with a damaged one
+ * slides into its wall. The 1997 clip rectangle, a little wider, stops one that
+ * would come out of the wall's far end. The engine still decides where the actor is and when. Without a pack, with a damaged one
  * or in a 1997 room, the 1997 sprite stays. */
+
+/* 1997 pixels the clip rectangle grows by, where the depth decides. */
+#define HD_SPRITE_SLACK 4
 
 /* For AffOneObject: the sprite of an actor at a world point. TRUE when drawn,
    with ScreenXMin to ScreenYMax round it as after AffGraph. */

@@ -591,8 +591,9 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   sprite's number, when the room is drawn from its pack. It is one picture in
   the room's own layout ([`HDPACK.H`](../SOURCES/HDPACK.H)), placed and as deep
   as seen from its actor's point, so it moves with the actor and changes with
-  the actor's sprite. The room's depth hides a door that slides into its wall,
-  in place of the 1997 clip rectangle. `GpuRenderer_DrawPicture` tests it
+  the actor's sprite. The room's depth hides a door that slides into its wall;
+  the 1997 clip rectangle, `HD_SPRITE_SLACK` pixels wider, stops one that slides
+  out of the wall's far end. `GpuRenderer_DrawPicture` tests it
   against that depth and does not write it: the room is drawn once, and the
   shut door's depth would stay to hide whoever walks through. No pack, or a
   damaged one, leaves the 1997 sprite.

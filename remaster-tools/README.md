@@ -74,6 +74,7 @@ py shared.py                               # which scenery bodies the islands sh
 ```
 
 - Light, sky, sea, fog and exposure of each weather are in `WEATHER` of `pack_isle.py`; ground materials in `PAGE`, their colours in `MEAN`; walls and boards of what is still 1997's in `OBJECT`.
+- The kerbs of the streets are stones made by `kerbs()` where the 1997 page shows them (`KERB`); their size and colours are the `KERB_` constants. They are packed with the cube's plants, so they cast no shadow.
 - The skies are paintings, `art/isle/sky/citabau_1.png` to `_3` and `citadel_1` to `_3`: thirds of the turn, horizon at the foot, plain at both ends. `sky`, `dim` and `haze` in `WEATHER` tone them. How the wind, waves and foam look is in the constants at the top of the engine's `ISLE_GL.CPP`.
 - `go.py` starts from a save of the engine's test corpus in the right chapter, never from a new game: the opening scene keeps hold of Twinsen. A place can name its save in `places.txt`.
 - Models are Blender scripts on `blender/isle_kit.py`: `isle_plants.py`, `isle_street.py`, `isle_houses.py`. Each names the body keys it replaces, so a model serves every island that has that body.

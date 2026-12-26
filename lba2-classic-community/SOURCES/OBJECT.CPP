@@ -5702,6 +5702,11 @@ S32 AffOneObject(T_SORT *pt) {
                          ptrobj->Obj.Y,
                          ptrobj->Obj.Z, num);
 
+        /* A door may slide further than its HD wall is thick: keep the 1997 rectangle, a little
+           wider, so that the room's depth still draws the edge of the jamb. */
+        if (ptrobj->Flags & SPRITE_CLIP)
+            SetClip(ISO_PX(ptrobj->Info - HD_SPRITE_SLACK) + XpOrgw, ISO_PX(ptrobj->Info1 - HD_SPRITE_SLACK) + YpOrgw,
+                    ISO_PX(ptrobj->Info2 + 1 + HD_SPRITE_SLACK) - 1 + XpOrgw, ISO_PX(ptrobj->Info3 + 1 + HD_SPRITE_SLACK) - 1 + YpOrgw);
         if (HdSprite_Draw(num, ptrobj->Obj.X, ptrobj->Obj.Y, ptrobj->Obj.Z)) {
             SetClip(ScreenXMin, ScreenYMin, ScreenXMax, ScreenYMax);
         } else if (ptrobj->Flags & SPRITE_CLIP) {

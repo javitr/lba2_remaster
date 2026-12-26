@@ -174,6 +174,7 @@ From C2, the secret scene (room 1, behind the bedroom door) is done, 2026-12-25,
 - [x] **C3.8 · Water, wind, sky and places** · the user's notes on the island: a sea with real waves, shallows and foam, gusts in place of even waves in the leaves, painted skies, and places that open in the middle of a real game.
 - [x] **C3.9 · Faults seen in play** · sea missing in far island cells, the museum's tower still with 1997's roof, shop signs in relief instead of flat.
 - [ ] **C3.10 · Faces of the adults** · real eyes, noses and mouths for the tall people and the tube ones, which keep the plain marks of 1997.
+- [ ] **C3.11 · Paths** · the rows of stones that edge the streets in 1997, as hewn kerbs with grass at their foot (done); a new paving with grass in its joints and a stone texture for the kerbs (Sol).
 
 The next island is cheapest where bodies repeat: 126 are in more than one island.
 
