@@ -19,7 +19,7 @@ import cast as C
 import lba2data as L
 
 OUT = Path(__file__).resolve().parents[2] / "remaster-work/ref"
-W, H = 2600, 1800
+W, H = 3600, 3400
 SHAPES = {0: "air", 1: "full"}
 
 

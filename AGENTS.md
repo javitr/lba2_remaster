@@ -27,7 +27,7 @@ The user has asked for this work to be delegated, so launching these agents need
 - Do it yourself when it takes under about ten calls. A brief and a review cost more than that.
 - What a task has cost: Sol, a 130-line tool with tests, 0.7 million tokens and about 4% of ChatGPT's 5-hour quota; Astra high, one engine change, 14.5 million and about 40%. Start with Sol.
 - Prefer ChatGPT when both can do it. See its quota with `py remaster-tools/delegate.py quota`. When it runs out, use Claude or wait; do not buy more.
-- One writer per file at a time. Independent tasks run at the same time.
+- One writer per file at a time. Independent tasks may run at the same time, but **at most two Astra tasks at once**: start the next when one ends. If the 5-hour quota runs out with many open, none may have a result.
 - **What may go to OpenAI:** this repository, text written for the task and, since the user allowed it on 25 December 2026, captures and models of the original game and the art made from them. Send only the files the task needs, with `--with`. Never the game's own data files, the player's saves or the user's details. The permission covers these agents only: nothing made from the game is committed or published.
 
 ### Briefs and reviews
