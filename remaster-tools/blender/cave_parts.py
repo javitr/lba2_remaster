@@ -112,17 +112,17 @@ def _boulder(rng, x, y, z, w, h, d, angle=0):
     o.scale = (w, d, h*.5)
 
 
-def crag_material():
+def crag_material(tones=("191716", "504D47", "7E7B73", "B2AFA6"), hollow="141212"):
     """Grey rock, black in the clefts and pale along the folds; the mesh carries how deep each point lies."""
     n = Nodes("crag")
     v = n.uv(1, 1, "Object")
     grit = n.noise(v, 11, 5, .7)
     depth = n.new("ShaderNodeAttribute", attribute_name="fold")
-    c = n.ramp(depth.outputs["Color"], (.04, "191716"), (.24, "504D47"), (.50, "7E7B73"), (.80, "B2AFA6"))
+    c = n.ramp(depth.outputs["Color"], *zip((.04, .24, .50, .80), tones))
     c = n.mix(n.ramp(grit, (.36, .5), (.62, 0.)), c, "2E2B29")
     ao = n.new("ShaderNodeAmbientOcclusion", samples=6)
     ao.inputs["Distance"].default_value = .16
-    return n.done(n.surface(n.mix(ao.outputs["AO"], "141212", c), .86, n.bump(grit, .5, .03), spec=.22))
+    return n.done(n.surface(n.mix(ao.outputs["AO"], hollow, c), .86, n.bump(grit, .5, .03), spec=.22))
 
 
 M["crag"] = crag_material()
@@ -137,6 +137,19 @@ def _fold(p):
     small = 1-min(1, abs(noise.noise(q*3.9+Vector((9, 2, 5))))*2.4)
     lump = .5+.5*noise.noise(p*1.15+Vector((4, 4, 4)))
     return max(0, min(1, .56*big+.26*small+.40*lump-.02))
+
+
+def soft_fold(p):
+    """Broad worn lumps with a few thin clefts. A room uses it with `cave_parts.FOLD[0] = soft_fold`."""
+    q = p+Vector((noise.noise(p*1.1), noise.noise(p*1.1+Vector((31, 7, 3))), noise.noise(p*1.1+Vector((5, 40, 8)))))*.45
+    q = Vector((q.x, q.y, q.z*1.7))
+    lump = .5+.5*noise.noise(q*1.25)
+    knob = .5+.5*noise.noise(q*3.1+Vector((9, 2, 5)))
+    cleft = max(0, 1-abs(noise.noise(q*1.05+Vector((4, 14, 4))))*11)
+    return max(0, min(1, .16+.62*lump+.38*knob-.42*cleft))
+
+
+FOLD = [_fold]
 
 
 def rock_wall(axis, x, y, z, length, height, seed, width=1, fine=13):
@@ -161,8 +174,10 @@ def rock_wall(axis, x, y, z, length, height, seed, width=1, fine=13):
             out = Vector((0, 1, 0))
         out.normalize()
         s = [core[i]+out[i]*skin for i in range(3)]
-        f = _fold(P(x+s[0], y+2*s[1], z+s[2]))
-        s = [s[i]+out[i]*(deep*(f-1)+.03) for i in range(3)]
+        f = FOLD[0](P(x+s[0], y+2*s[1], z+s[2]))
+        # The foot stands on the edge of its cells: no dark gap over the floor.
+        foot = min(1, .15+s[1]*2)
+        s = [s[i]+out[i]*(deep*(f-1)*foot+.03) for i in range(3)]
         points[key] = bm.verts.new(P(x+s[0], y+2*s[1], z+s[2]))
         depth[points[key]] = f
         return points[key]
@@ -312,7 +327,7 @@ def worn_floor(x, y, z, w, d, rows, seed):
                 end = min(stop, math.floor(a+j%2*.5)+1-j%2*.5)
                 tone = "sett%d" % rng.randrange(4)
                 def sett():
-                    box("sett", a+.009,y-.14,b+.01, end-.009,y,b+.49,
+                    box("sett", a+.016,y-.14,b+.018, end-.016,y,b+.482,
                         tone, rng.uniform(.009,.016), carve=False)
                 linked(("sett", tone, end-a, rng.randrange(4)), a,y,b, sett)
                 a = end
