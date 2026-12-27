@@ -53,3 +53,4 @@ embarcadero | 32 | | El embarcadero del ascensor
 base3      | 23 | | Base de la Luna: la entrada con ascensor y comedor
 base2      | 13 | | Base de la Luna: el dormitorio y comedor
 mina       | 11 | | La mina: el altar y las estatuas
+mina3      | 12 | | La mina: la cinta y el almacén
