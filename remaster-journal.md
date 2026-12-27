@@ -59,3 +59,8 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Installed in `packs-twinsen`. Evidence: `runs/20261227-paths` (`look.png`, `look2.png`, `tubes.png`). Rollback: `art/isle/textures/paving-before.png` and pack again; for the bodies, `people.py` of the commit before.
 - `go.sh` was edited while tasks ran, and bash reads it as it goes: `tubos` ended with a syntax error after its work was done, no harm. Copy it, never edit it in use.
 - The tavern baked at the first try; one round of corrections is on its way, and its poster.
+
+## 2026-12-27 · C4, room 18: the sewers' treasure chamber
+
+- `cofre.py` and `sewer_parts.py` by Astra; the director closed a gap in the right wall, the dark flecks on the caps and raised the light. Lid of the casket as sprite 137. `remaster-work/final.sh SCRIPT ROOM SPRITE...` does the three final bakes.
+- soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same. The lid opening was not seen. Evidence: `runs/20261227-cofre`. Rollback: delete `room_018.hdp` and `sprite_137.hdp` from `packs-twinsen`.
