@@ -10,7 +10,7 @@ def print_stock(name, colour):
     return picture_material(name, file, .74) if (TEX / file).is_file() else paint(name, colour, .74)
 
 
-M.update(kraft=paint("kraft", "AE815F", .86, bump=.45), gum=paint("gum", "51473E", .46),
+M.update(kraft=paint("kraft", "86695A", .86, bump=.45), gum=paint("gum", "51473E", .46),
          shipping=print_stock("shipping", "AA7957"), monogram=print_stock("monogram", "946D56"),
          slat=wood("slat", "112328", "254044", "43605C"),
          batten=wood("batten", "0F2026", "19353A", "355257"),

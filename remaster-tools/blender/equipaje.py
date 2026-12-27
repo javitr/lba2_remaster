@@ -14,6 +14,7 @@ from stone_parts import _arc, _sweep, checked_floor, post, stone_corner, stone_w
 from tavern_parts import railing, sofa
 from baggage_parts import carton, conveyor, crate, floor_arrow, portal, print_stock
 
+M["hatch"] = paint("hatch", "2C2730", .5, .4, bump=.4)
 WINDOW = (-288, 544, 960, 1536)
 a = options()
 
@@ -419,17 +420,17 @@ def lever(side):
 
 def platform():
     with frame(53,2,58):
-        box("deck",.02,0,.02,1.98,.115,1.98,"rail_steel",.012,carve=False)
+        box("deck",.02,0,.02,1.98,.115,1.98,"hatch",.012,carve=False)
         for u in (.015,1.89):
-            box("flange",u,0,.015,u+.095,.183,1.985,"rail_cast",.009,carve=False)
-            box("flange",.11,0,u,1.89,.183,u+.095,"rail_cast",.009,carve=False)
+            box("flange",u,0,.015,u+.095,.183,1.985,"iron",.009,carve=False)
+            box("flange",.11,0,u,1.89,.183,u+.095,"iron",.009,carve=False)
         for s in (-1,1):
             def strap(h):
                 return [(1+s*(u-1),h,v) for u,v in ((.08,.16),(.16,.08),(1.92,1.84),(1.84,1.92))]
-            solid("strap",strap(.11),strap(.17),"rail_cast",bevel=.008,carve=False)
+            solid("strap",strap(.11),strap(.17),"iron",bevel=.008,carve=False)
         for u in (.08,1.92):
             for v in (.08,1.92):
-                lathe("rivet",(u,v),[(.035,.175),(.031,.19),(0,.192)],"rail_steel",16)
+                lathe("rivet",(u,v),[(.035,.175),(.031,.19),(0,.192)],"rail_cast",16)
     return (27647,512,30207), (-171,1297,-67,1355)
 
 
