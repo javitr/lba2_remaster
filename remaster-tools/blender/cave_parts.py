@@ -28,8 +28,9 @@ def pool_material(name, shallow=False):
 M.update(
     backwater=pool_material("backwater"),
     shallows=pool_material("shallows", True),
-    limestone=stone("limestone", "393537", "75736B", "ACA99B", .108),
-    worn=stone("worn", "56514E", "827F76", "AAA69A", .032),
+    limestone=stone("limestone", "303632", "62695F", "969E90", .065),
+    worn=stone("worn", "3D4641", "696F65", "969E90", .032),
+    cleft=paint("cleft", "262C29", .94, bump=.6),
     damp=stone("damp", "223139", "425D62", "889891", .022),
     blued=paint("blued", "1D3445", .36, .58, bump=.36, coat=.18),
     edge=paint("edge", "58737B", .35, .68),
@@ -74,63 +75,116 @@ def sweep(name, rings, mat):
     return o
 
 
+# Shared, chipped blocks centred on the origin. Local Z follows the course
+# normal, so the very same stones can turn through the crown of the arch.
+_rocks = {}
+
+
+def _boulder(rng, x, y, z, w, h, d, angle=0):
+    variant = rng.randrange(20)
+    if variant in _rocks:
+        o = _rocks[variant].copy()
+        scene.collection.objects.link(o)
+    else:
+        cut = random.Random(731+variant)
+        bm = bmesh.new()
+        # Split each corner into three fracture points. The convex envelope
+        # leaves broad planes between the breaks rather than rounded pebbles.
+        for i in (-1,1):
+            for j in (-1,1):
+                for k in (-1,1):
+                    chip = cut.uniform(.13,.36)
+                    for axis in range(3):
+                        p = [s*(.5-cut.uniform(0,.055)) for s in (i,j,k)]
+                        p[axis] *= 1-chip*cut.uniform(1,2.1)
+                        bm.verts.new(p)
+        bmesh.ops.convex_hull(bm, input=list(bm.verts))
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+        o = add("rubble", bm, "limestone", .009, carve=False, segments=1)
+        _rocks[variant] = o
+    # The parent stretches height for the game camera. Rotate before that
+    # stretch, in physical brick units, and respect the caller's local frame.
+    origin = P(x,y,z)
+    across = P(x+1,y,z)-origin
+    o.location = origin
+    o.rotation_euler = (0, angle, math.atan2(across.y, across.x))
+    o.scale = (w, d, h*.5)
+
+
 def rock_wall(axis, x, y, z, length, height, seed, width=1):
-    """A continuous broken lip, leaning folds and differently eroded feet."""
+    """Staggered rubble with a recessed dark core behind the open joints."""
     rng = random.Random(seed)
     rand = rng.uniform
-    rings = []
-    s = 0
-    while s < length:
-        end = min(length, s + rand(.52, 1.56))
-        depth, lean, drop = rand(.76, 1), rand(-.18, .18), rand(.04, .56)
-        for t, bulge in ((0, 0), (.23, .66), (.53, 1), (.81, .83)):
-            u = s+t*(end-s)
-            if u >= length-.045:
-                break
-            reach = .65+(depth-.65)*bulge
-            top = height - rand(.02, .22) - .29*(1-bulge)
-            foot = (1-bulge)*rand(.36, .96)+drop*bulge
-            section = ((.06, foot+.12), (.015, .53*height), (.04, top-.43),
-                       (.27, top-.04), (.49, top), (.74, top-rand(.07,.38)),
-                       (reach, .76*height), (reach-rand(.01,.17), .54*height),
-                       (reach, .34*height), (.92*reach, foot), (.48, foot+.06))
-            ring = []
-            for d, h in section:
-                a = u + min(u, length-u, .48)*2*(lean*(h/height-.5)+rand(-.047,.047))
-                b = width*min(1, max(0, d+rand(-.048,.048)))
-                ring.append((x+a, y+h, z+b) if axis == "x" else (x+b, y+h, z+a))
-            rings.append(ring)
-        s = end
-    rings.append([(x+length, h, b) if axis == "x" else (a, h, z+length)
-                  for a, h, b in rings[-1]])
-    sweep("crag", rings, "limestone" if axis == "x" else "cave")
-    # Keep the inside of a bank continuous beneath its irregular overhang.
-    if axis == "x":
-        box("bank", x,y,z, x+length,y+height-.64,z+.36*width, "cave", 0)
-    else:
-        box("bank", x,y,z, x+.36*width,y+height-.64,z+length, "cave", 0)
+    rows = max(1, round(height/1.8))
+    pitch = height/rows
+    along_x = axis == "x"
+    dx, dz = (length, .61*width) if along_x else (.61*width, length)
+    box("bank", x,y+.16,z, x+dx,y+height-.37,z+dz, "cleft", 0)
+    phases = [rand(0,math.tau) for _ in range(rows+1)]
+
+    def seam(i, u):
+        return y+i*pitch+.14*pitch*math.sin(1.86*u+phases[i])
+
+    for row in range(rows):
+        u = 0
+        while u < length:
+            remaining = length-u
+            span = rand(.46,.79) if not u and row%2 else rand(.65,1.08)
+            if remaining <= 1.15:
+                span = remaining
+            else:
+                span = min(span, remaining-.42)
+            centre = u+span/2
+            bottom = seam(row,centre)-.19 if row else y+rand(-.08,.24)
+            if not row and rng.random() < .18:
+                bottom = y-rand(.21,.38)
+            top = seam(row+1,centre)+.19 if row+1 < rows else y+height-rand(-.07,.26)
+            # Width varies independently of the course above. Leave some
+            # exposed shoulders for highlights, especially near the water.
+            reach = width*rand(.80,1.02)
+            depth = reach-width*rand(0,.12)
+            offset = reach-depth/2
+            span3d = min(1.2,span+.115)
+            a,b = (centre,offset) if along_x else (offset,centre)
+            w,d = (span3d,depth) if along_x else (depth,span3d)
+            _boulder(rng,x+a,(bottom+top)/2,z+b,w,top-bottom,d)
+            u += span
 
 
 def rock_arch(x, y, z, width, height, seed, depth=1):
-    """Horseshoe cut through rough limestone. One sweep through both jambs."""
+    """Broken jambs and radial stones following the original elliptical opening."""
     rng = random.Random(seed)
     rise = width*.57
     radius = (width-depth)/2
     spring = height-rise-depth
-    path = [(0, spring*i/12) for i in range(12)]
-    path += [(math.pi*i/32, spring) for i in range(33)]
-    path += [(math.pi, spring*i/12) for i in reversed(range(12))]
+    cx, cz = x+width/2, z+depth/2
+    # Mortar stays well inside the ring and never crosses the opening.
     rings = []
-    for t, h in path:
-        ring = []
-        for i in range(12):
-            a = math.tau*i/12
-            r = depth*rng.uniform(.39, .51)
-            u = width/2-(radius+r*math.cos(a))*math.cos(t)
-            v = h+(rise+2*r*math.cos(a))*math.sin(t)
-            ring.append((x+u, y+v, z+depth/2+r*math.sin(a)))
-        rings.append(ring)
-    sweep("natural arch", rings, "limestone")
+    path = [(0,0)] + [(math.pi*i/24,spring) for i in range(25)] + [(math.pi,0)]
+    for t,h in path:
+        rings.append([(cx-(radius+r*depth)*math.cos(t),
+                       y+h+(rise+2*r*depth)*math.sin(t), cz+b*depth)
+                      for r,b in ((-.29,-.29),(.29,-.29),(.29,.29),(-.29,.29))])
+    sweep("arch joints", rings, "cleft")
+    for sign in (-1,1):
+        count = max(1,round(spring/1.65))
+        lo = 0
+        for i in range(count):
+            hi = spring if i == count-1 else spring*(i+1)/count+rng.uniform(-.18,.18)
+            _boulder(rng,cx+sign*radius,y+(lo+hi)/2,cz,
+                     depth*rng.uniform(.91,1.02),hi-lo+.22,depth*rng.uniform(.86,1))
+            lo = hi
+    count = max(5,round(math.pi*(radius+rise/2)/1.44))
+    left = 0
+    for i in range(count):
+        right = math.pi if i == count-1 else (i+1+rng.uniform(-.12,.12))*math.pi/count
+        t = (left+right)/2
+        tangent = math.hypot(radius*math.sin(t), rise*.5*math.cos(t))
+        angle = math.atan2(radius*math.sin(t), rise*.5*math.cos(t))
+        _boulder(rng,cx-radius*math.cos(t),y+spring+rise*math.sin(t),cz,
+                 depth*rng.uniform(.88,1.01),2*(right-left)*(tangent+.36*depth),
+                 depth*rng.uniform(.89,1),angle)
+        left = right
 
 
 def water(x, y, z, w, d, seed):

@@ -86,8 +86,8 @@ X_RUNS = (
 
 
 def conveyor(x, y, z, length, width, turn=0):
-    """Nine drums per brick. Each run shares one mesh, with a colour
-    boundary sliding across the shafts in steps of three drums."""
+    """Five drums per brick. Each run shares one mesh, with a dark sleeve that
+    slides across the shafts drum by drum, as the lightning of 1997."""
     with frame(x,y,z,turn,width,length):
         trim("pan", .08,-.98,0,width-.08,-.87,length, mat="iron")
         for u in (0,width-.095):
@@ -95,18 +95,20 @@ def conveyor(x, y, z, length, width, turn=0):
             trim("lip", u,-1,0,u+.095,-.9,length, mat="iron", bevel=.009)
         for v in (.04,length-.12):
             trim("tie", .08,-.86,v,width-.08,-.81,v+.08)
+        for v in (0,length-.03):
+            trim("end", .02,-.98,v,width-.02,-.13,v+.03)
         for j in range(3*length):
             v = (j+.5)/3
             for u in (0,width):
                 rod("pin", (u-.018,-.43,v), (u+.018,-.43,v), .056, "iron")
         bm = bmesh.new()
-        radius = .054
+        radius = .097
         circle = [(2*radius*(sin(k*pi/8)-1),radius*cos(k*pi/8)) for k in range(16)]
-        for i in range(9*length):
-            v = (i+.5)/9
-            step = (0,1,2,3,2,1)[(i//3)%6]
-            left = .09 + (width-.18)*step/6
-            right = left + (width-.18)/2
+        for i in range(5*length):
+            v = (i+.5)/5
+            step = (0,1,2,3,4,2)[i%6]
+            left = .09 + (width-.18)*step*.145
+            right = left + (width-.18)*.42
             # The end rings finish inside the channel. Shared rings keep the
             # sleeve flush with the pale metal and the crown exactly at y.
             cuts = [(.09,0),(left,1),(right,0),(width-.09,0)]
@@ -377,7 +379,7 @@ def slab(x, y, z, w, d, rim=False):
         solid("roof_flag",edge(.012),edge(.988),"roof",bevel=.024,carve=False)
         return
     trim("flag", x+.012,y-(.4 if rim else .99),z+.012,
-         x+w-.012,y,z+d-.012, mat="paving", bevel=.019)
+         x+w-.012,y,z+d-.012, mat="flag", bevel=.019)
 
 
 for z in range(13,19):
@@ -499,6 +501,7 @@ def elbow(k):
 
 
 _sweep("chain_corner", [[elbow(k)[i] for k in range(21)] for i in range(3)])
+trim("corner_core", 30.15,5,46.4,30.85,6.7,47.85, mat="mortar")
 dress_ends()
 
 for z in (41,43,45):

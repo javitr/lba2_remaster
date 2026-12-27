@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house_kit import M, Nodes, box, frame, lathe, paint, rod, scene, sheet, smooth_profile, solid
 from house_parts import LAMPS, aim, bake, fill, light, options
 from stone_parts import sendell
-from sewer_parts import barrel, course, crystals, pillar_lamp, spikes
+from sewer_parts import barrel, course, crystals, pillar_lamp, spikes, stone
 from cave_parts import (barred_window, cluster, linked, railing, rock_arch, rock_wall,
                         slab, sweep, water, worn_floor)
 
@@ -25,16 +25,20 @@ def calcite():
     v = n.uv(1, 1, "Object")
     grain = n.noise(v, 7, 4)
     c = n.ramp(n.new("ShaderNodeLayerWeight").outputs["Facing"],
-               (0, "F0C09B"), (.35, "B88668"), (.75, "423838"), (1, "14292D"))
-    return n.done(n.surface(c, .33, n.bump(grain, .4, .024), coat=.32))
+               (0, "978D7F"), (.35, "736D62"), (.75, "49473F"), (1, "333631"))
+    return n.done(n.surface(c, .66, n.bump(grain, .4, .024), spec=.25))
 
 
 M.update(
     calcite=calcite(),
+    cave=stone("grotto walls", "303833", "5E675F", "929C90", .14),
+    coping=stone("grotto coping", "454F49", "788278", "A8B1A2", .042),
+    bedrock=stone("grotto bedrock", "39423E", "657068", "969F90", .066),
+    slate=stone("grotto flags", "38413B", "606960", "889286", .028),
     seal=paint("seal", "414047", .4, .55),
     return_green=paint("return_green", "167E83", .23, .42, coat=.56),
     honey=paint("honey", "DA9958", .46, bump=.17, coat=.18),
-    fang=paint("fang", "C4BFB6", .31, .18),
+    fang=paint("fang", "EEEDE3", .38, .08),
     bronze=paint("bronze", "57474A", .35, .63, bump=.42))
 
 
@@ -259,7 +263,7 @@ def spire(x,y,z,height,radius,lean,seed,root):
     for i in range(33):
         t = i/32
         a = phase+t*math.tau*4.4
-        r = radius*(1-t)**.81
+        r = radius*(1-t)**1.11
         # Bend the root into the bank or wall on hanging clusters.
         bend = max(0, 1-3*t)**2
         cx = x+.15*r*math.cos(a)+lean*t*t+root[0]*bend
@@ -393,4 +397,3 @@ else:
     for o in proxy:
         o.hide_render = True
     bake(a, window, at=at)
-
