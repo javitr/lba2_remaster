@@ -14,7 +14,7 @@ from base_parts import bead, hose, plate
 sin, cos, pi = math.sin, math.cos, math.pi
 FOLD[0] = soft_fold
 M.update(
-    crag=crag_material(("10141C", "19242E", "34414B", "53636A"), "090D14"),
+    crag=crag_material(("1B262C", "33454C", "536A72", "7D9297"), "0F161A"),
     shale=stone("shale", "121924", "293640", "504757", .045),
     porphyry=stone("porphyry", "372331", "664A49", "926C5D", .035),
     worn=stone("worn", "1D3039", "43353D", "845E50", .05),

@@ -145,6 +145,7 @@ add_subdirectory(hd_skin)
 add_subdirectory(iso_world_zo)
 add_subdirectory(sprite_decode)
 add_subdirectory(gpu_blend_walk)
+add_subdirectory(flow_dot)
 add_subdirectory(gpu_present_dirty)
 
 if(LBA2_BUILD_ASM_EQUIV_TESTS)

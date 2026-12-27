@@ -16,7 +16,7 @@ About a minute. It leaves the game in `remaster-work/hd-win64/lba2cc.exe`, which
 wait
 ```
 
-Expected: 45 comparisons `ok`, and 140 of 142 tests. `test_console_script` (it does not compile on Windows) and `test_crash_report` always fail.
+Expected: 45 comparisons `ok`, and 142 of 144 tests. `test_console_script` (it does not compile on Windows) and `test_crash_report` always fail.
 
 ## Try something in the game
 

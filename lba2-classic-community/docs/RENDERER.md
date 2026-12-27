@@ -472,6 +472,8 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   the flag off the hook declines so the dot takes `BoxFlow` exactly as
   before.
 
+  In HD rooms and islands, OpenGL uses one draw per flow with soft, motion-stretched quads, translucent water and additive sparks. The live palette supplies RGB, and the bank of the colour selects the effect. Each quad tests the scene depth at its dot and preserves the depth and palette index of the target. The original 2×2 Log punch and recovery bounds still apply. The wider quads live in the scene target, which restores the terrain before redrawing objects. Use `hdflow 0` for the 2×2 path, which also serves other scenes and backends.
+
 - **`HdScene`: a new room and depth in an interior.** cfg key `HdScene`, cvar
   `hdscene`, default 0; [`HDSCENE.CPP`](../SOURCES/HDSCENE.CPP). It reads
   only where `GpuScene` draws the room and the backend draws pictures

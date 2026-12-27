@@ -134,6 +134,8 @@ typedef struct GpuVertex {
 // Backend entry table. Every function pointer has the C ABI (backends are
 // C++98 translation units that export an extern "C" table via the
 // GpuRendererBackendGL / GpuRendererBackendSDL3GPU symbols below).
+struct GpuFlowDot;
+
 typedef struct GpuRendererBackend {
     const char *identifier;
 
@@ -277,6 +279,9 @@ typedef struct GpuRendererBackend {
     // Present the room through this 256-byte luminance curve. NULL restores identity.
     void (*SetToneCurve)(const U8 *curve);
     S32 (*PrepareBodyLight)(const struct GpuPicture *texture);
+    // One flow in the scene target, with GEQUAL and RGB-only blending. Optional.
+    S32 (*DrawDots)(const struct GpuFlowDot *dots, U32 count, const U32 *palette,
+                    const GpuDrawParams *params);
 } GpuRendererBackend;
 
 //──────────────────────────────────────────────────────────────────────────

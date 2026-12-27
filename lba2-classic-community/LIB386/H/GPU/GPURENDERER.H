@@ -376,6 +376,17 @@ S32 GpuRenderer_DrawScaleSprite(S32 x, S32 y, S32 factorx, S32 factory,
 // index 0 unconditionally: BoxFlow wrote all four texels even at colour 0.
 S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot);
 
+typedef struct GpuFlowDot {
+    float x, y;       // Centre in engine pixels
+    float dx, dy;     // Projected displacement in engine pixels
+    float radius;
+    U16 depth, depthBottom; // Second row is used by the legacy fallback
+    U8 colour;
+} GpuFlowDot;
+S32 GpuRenderer_HasFlowDots(void);
+// Dots have passed the legacy 2x2 clip test. Success punches their Log footprint.
+S32 GpuRenderer_DrawFlowDots(const GpuFlowDot *dots, U32 count);
+
 // Blend sprites (GpuScene phase 3): ScaleSpriteTransp's transpTable compose
 // on the GPU. GpuBlend_Walk (GPUBLEND_WALK.H) reproduces the software
 // walk's sampling and Screen* publication; the backend uploads the walk's

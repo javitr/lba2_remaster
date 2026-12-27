@@ -1741,6 +1741,40 @@ S32 GpuRenderer_DrawScaleSprite(S32 x, S32 y, S32 factorx, S32 factory,
 // software test is row-constant. The clipped 2x2 footprint in Log is
 // punched unconditionally: BoxFlow wrote all four texels even at colour 0,
 // and index 0 is the present's hole either way.
+static void PunchFlowDot(S32 x, S32 y) {
+    for (S32 row = 0; row < 2; row++) {
+        U8 *logRow = (U8 *)Log + TabOffLine[y + row];
+        logRow[x] = 0;
+        logRow[x + 1] = 0;
+    }
+}
+
+S32 GpuRenderer_HasFlowDots(void) {
+    return s_active && GpuScene && Log != NULL && s_backend->DrawDots != NULL;
+}
+
+S32 GpuRenderer_DrawFlowDots(const GpuFlowDot *dots, U32 count) {
+    if (!GpuRenderer_HasFlowDots())
+        return FALSE;
+    if (count == 0)
+        return TRUE;
+
+    const U32 *palette = GL_GetPaletteLUT();
+    if (palette == NULL)
+        return FALSE;
+
+    GpuDrawParams params;
+    GpuRenderer_FlushBatch();
+    PictureParams(&params, FALSE);
+    if (!s_backend->DrawDots(dots, count, palette, &params))
+        return FALSE;
+
+    s_drawnSincePresent = TRUE;
+    for (U32 i = 0; i < count; i++)
+        PunchFlowDot((S32)dots[i].x - 1, (S32)dots[i].y - 1);
+    return TRUE;
+}
+
 S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
     GpuBrickRect rect;
     GpuVertex *v;
@@ -1838,12 +1872,7 @@ S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
         s_batchTriCount += 2;
     }
 
-    for (row = 0; row < 2; row++) {
-        U8 *logRow = (U8 *)Log + TabOffLine[y + row];
-        logRow[x] = 0;
-        logRow[x + 1] = 0;
-    }
-
+    PunchFlowDot(x, y);
     return 1;
 }
 
@@ -3736,6 +3765,10 @@ S32 GpuRenderer_DrawBlendSprite(S32 x, S32 y, S32 factorx, S32 factory,
     (void)transPal;
     return 0;
 }
+S32 GpuRenderer_HasFlowDots(void) { return FALSE; }
+
+S32 GpuRenderer_DrawFlowDots(const GpuFlowDot *, U32) { return FALSE; }
+
 S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
     (void)x;
     (void)y;

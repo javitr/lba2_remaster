@@ -16,6 +16,7 @@
 #include <SYSTEM/WINDOW.H>
 #include <GPU/GPURENDERER.H> /* GpuPicture */
 #include <GPU/GPURENDERER_BACKEND.H>
+#include <GPU/FLOWDOT.H>
 
 #include <stdio.h>
 
@@ -1146,6 +1147,7 @@ static S32 GL_CreateContext(U32 resX, U32 resY) {
 
 static void GL_DestroyCapture(void); /* with the window composite */
 static void GL_DestroyPictures(void); /* with GL_DrawPicture */
+static void GL_DestroyDots(void);
 static void GL_DestroyBodies(void);   /* with GL_DrawBody */
 
 static void GL_DestroyContext(void) {
@@ -1156,6 +1158,7 @@ static void GL_DestroyContext(void) {
     GL_IsleFree();
     GL_DestroyCapture();
     GL_DestroyPictures();
+    GL_DestroyDots();
     GL_DestroyBodies();
     if (s_overlayTex) {
         glDeleteTextures(1, &s_overlayTex);
@@ -2912,9 +2915,181 @@ static S32 GL_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertices,
     return TRUE;
 }
 
-/* ── Backend vtable ─────────────────────────────────────────────────────── */
+static const char *s_dotVertSrc =
+    GLSL_VERT_HEADER
+    "attribute vec3 aPos;\n"
+    "attribute vec2 aLocal;\n"
+    "attribute vec4 aColour;\n"
+    "uniform vec2 uScreenScale;\n"
+#ifdef USE_GLES2
+    "varying mediump vec2 vLocal;\n"
+    "varying mediump vec4 vColour;\n"
+#else
+    "varying vec2 vLocal;\n"
+    "varying vec4 vColour;\n"
+#endif
+    "void main() {\n"
+    "    gl_Position = vec4(aPos.x * uScreenScale.x - 1.0, 1.0 - aPos.y * uScreenScale.y, aPos.z, 1.0);\n"
+    "    vLocal = aLocal;\n"
+    "    vColour = aColour;\n"
+    "}\n";
+
+static const char *s_dotFragSrc =
+    GLSL_FRAG_HEADER
+#ifdef USE_GLES2
+    "varying mediump vec2 vLocal;\n"
+    "varying mediump vec4 vColour;\n"
+#else
+    "varying vec2 vLocal;\n"
+    "varying vec4 vColour;\n"
+#endif
+    "void main() {\n"
+    "    float d = length(vLocal);\n"
+    "    float core = 1.0 - smoothstep(0.35, 1.0, d);\n"
+    "    vec3 rgb = vColour.rgb;\n"
+    "    float peak = max(rgb.r, max(rgb.g, rgb.b));\n"
+    "    if (vColour.a > 0.5) {\n"
+    "        float halo = 1.0 - smoothstep(0.25, 1.8, d);\n"
+    "        vec3 hot = mix(rgb, peak * vec3(1.0, 0.80, 0.45), 0.55);\n"
+    "        gl_FragColor = vec4(hot * core + rgb * (0.40 * halo), 0.0);\n"
+    "    } else {\n"
+    "        float glint = 1.0 - smoothstep(0.05, 0.31, length(vLocal + vec2(0.25, 0.28)));\n"
+    "        float opacity = (1.0 - smoothstep(0.58, 1.08, d)) * (0.70 + 0.24 * glint);\n"
+    "        vec3 water = mix(rgb * (0.84 + 0.16 * core), vec3(peak), 0.6 * glint);\n"
+    "        gl_FragColor = vec4(water * opacity, opacity);\n"
+    "    }\n"
+    "}\n";
+
+typedef struct {
+    float x, y, z, u, v;
+    U8 rgba[4]; // Alpha selects the spark shape.
+} GlDotVertex;
+
+static GLuint s_dotProgram, s_dotVbo;
+static S32 s_dotProgramFailed;
+static GlDotVertex *s_dotVertices;
+static U32 s_dotCapacity;
+
+static void GL_DestroyDots(void) {
+    if (s_dotProgram)
+        glDeleteProgram(s_dotProgram);
+    if (s_dotVbo)
+        glDeleteBuffers(1, &s_dotVbo);
+    free(s_dotVertices);
+    s_dotProgram = s_dotVbo = 0;
+    s_dotProgramFailed = FALSE;
+    s_dotVertices = NULL;
+    s_dotCapacity = 0;
+}
+
+static S32 GL_DotProgram(void) {
+    if (!s_dotProgram && !s_dotProgramFailed) {
+        const GLuint vert = CompileShader(GL_VERTEX_SHADER, s_dotVertSrc);
+        const GLuint frag = CompileShader(GL_FRAGMENT_SHADER, s_dotFragSrc);
+        if (vert && frag)
+            s_dotProgram = LinkProgram(vert, frag);
+        if (vert)
+            glDeleteShader(vert);
+        if (frag)
+            glDeleteShader(frag);
+        s_dotProgramFailed = !s_dotProgram;
+        if (s_dotProgram)
+            glGenBuffers(1, &s_dotVbo);
+    }
+    return s_dotVbo != 0;
+}
+
+static void GL_PackDot(GlDotVertex *out, const GpuFlowDot &dot, U32 rgb) {
+    static const float corners[6][2] = {
+        {-1.8f, -1.8f}, {1.8f, -1.8f}, {1.8f, 1.8f},
+        {-1.8f, -1.8f}, {1.8f, 1.8f}, {-1.8f, 1.8f},
+    };
+    const float length = sqrtf(dot.dx * dot.dx + dot.dy * dot.dy);
+    const float ax = length > 0.0f ? dot.dx / length : 1.0f;
+    const float ay = length > 0.0f ? dot.dy / length : 0.0f;
+    const float stretch = 1.0f + fminf(length / (2.0f * dot.radius), 3.0f);
+    const U8 r = (U8)(rgb >> 16), g = (U8)(rgb >> 8), b = (U8)rgb;
+    const U8 spark = FlowDot_IsSpark(dot.colour) ? 255 : 0;
+    for (U32 i = 0; i < 6; i++) {
+        const float u = corners[i][0], v = corners[i][1];
+        out[i].x = dot.x + dot.radius * (ax * stretch * u - ay * v);
+        out[i].y = dot.y + dot.radius * (ay * stretch * u + ax * v);
+        out[i].z = 1.0f - 2.0f * dot.depth / 65535.0f;
+        out[i].u = u;
+        out[i].v = v;
+        out[i].rgba[0] = r;
+        out[i].rgba[1] = g;
+        out[i].rgba[2] = b;
+        out[i].rgba[3] = spark;
+    }
+}
+
+static S32 GL_DrawDots(const GpuFlowDot *dots, U32 count, const U32 *palette,
+                       const GpuDrawParams *params) {
+    if (!s_fbo || !Window_GLMakeCurrent() || !GL_DotProgram())
+        return FALSE;
+
+    if (count > s_dotCapacity) {
+        GlDotVertex *grown = (GlDotVertex *)realloc(s_dotVertices, (size_t)count * 6 * sizeof(*grown));
+        if (!grown)
+            return FALSE;
+        s_dotVertices = grown;
+        s_dotCapacity = count;
+    }
+
+    U32 vertices = 0;
+    for (U32 i = 0; i < count; i++) {
+        if (dots[i].colour != 0) {
+            GL_PackDot(s_dotVertices + vertices, dots[i], palette[dots[i].colour]);
+            vertices += 6;
+        }
+    }
+    if (!vertices)
+        return TRUE;
+
+    glBindFramebuffer(GL_FRAMEBUFFER, s_fbo);
+    glViewport(0, 0, (GLsizei)s_fboWidth, (GLsizei)s_fboHeight);
+    glUseProgram(s_dotProgram);
+    glUniform2f(glGetUniformLocation(s_dotProgram, "uScreenScale"), params->screenScale[0], params->screenScale[1]);
+    glBindBuffer(GL_ARRAY_BUFFER, s_dotVbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vertices * sizeof(*s_dotVertices)), s_dotVertices, GL_STREAM_DRAW);
+
+    const GLint aPos = glGetAttribLocation(s_dotProgram, "aPos");
+    const GLint aLocal = glGetAttribLocation(s_dotProgram, "aLocal");
+    const GLint aColour = glGetAttribLocation(s_dotProgram, "aColour");
+    glEnableVertexAttribArray(aPos);
+    glEnableVertexAttribArray(aLocal);
+    glEnableVertexAttribArray(aColour);
+    glVertexAttribPointer(aPos, 3, GL_FLOAT, GL_FALSE, sizeof(GlDotVertex), (const void *)offsetof(GlDotVertex, x));
+    glVertexAttribPointer(aLocal, 2, GL_FLOAT, GL_FALSE, sizeof(GlDotVertex), (const void *)offsetof(GlDotVertex, u));
+    glVertexAttribPointer(aColour, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(GlDotVertex), (const void *)offsetof(GlDotVertex, rgba));
+
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_GEQUAL);
+    glDepthMask(GL_FALSE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+    glEnable(GL_BLEND);
+    // Premultiplied water and additive sparks (source alpha zero) share a draw.
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    GL_ScissorTo(params);
+    glDrawArrays(GL_TRIANGLES, 0, vertices);
+
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_DEPTH_TEST);
+    glDisableVertexAttribArray(aPos);
+    glDisableVertexAttribArray(aLocal);
+    glDisableVertexAttribArray(aColour);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glUseProgram(0);
+    return TRUE;
+}
 
 #include "ISLE_GL.CPP"
+
+/* ── Backend vtable ─────────────────────────────────────────────────────── */
 
 const GpuRendererBackend GpuRendererBackendGL = {
     "opengl",
@@ -2949,6 +3124,7 @@ const GpuRendererBackend GpuRendererBackendGL = {
     GL_DrawBody,
     GL_SetToneCurve,
     GL_PrepareBodyLight,
+    GL_DrawDots,
 };
 
 #endif /* USE_GPURENDERER */

@@ -16,6 +16,7 @@
 #include "../DISTRIB.H"
 #include "../EXPLOITFIX.H"          // fix_exploits
 #include "../FOLLOWCAM.H"           // cam_* cvars and the camtrace toggle
+#include "../FLOW.H"
 #include "../OPTIONS/OPTIONS_RUN.H" // Options_RegisterCommands (menutrace)
 #include "../PLAYACF.H"
 #include "../RETAILFIX.H" // fix_* cvars
@@ -3169,6 +3170,7 @@ void Console_RegisterAll(void) {
     /* Camera tuning (see docs/CONTROLLER.md). The mouse and stick cvars are
      * registered from their settings tables, with ConfigFile_RegisterCvars. */
     FollowCam_RegisterCvars();
+    Flow_RegisterCvars();
     RetailFix_RegisterCvars();
     SceneKeep_RegisterCvars();
     ExploitFix_RegisterCvars();

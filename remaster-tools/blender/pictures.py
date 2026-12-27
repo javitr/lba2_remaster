@@ -809,6 +809,63 @@ def base_screen():
     return im
 
 
+def base2_officer():
+    """Room 13's portrait: a stiff little officer in a black hat and a buttoned greatcoat, on sea green."""
+    import cv2
+    w, h = 960, 1320
+    im = ground(w, h, "43937C", "2F7B67")
+    blend(im, np.clip((noise(w, h, 260, 3) - .45) * 2, 0, 1) * .25, "26695A")
+
+    def shape(points, colour, soft=2.5):
+        poly(im, curve([*points, points[0]]), colour, soft)
+
+    def shade(points, colour, strength, soft):
+        m = np.zeros((h, w, 3), "f")
+        poly(m, curve([*points, points[0]]), (1, 1, 1), soft)
+        blend(im, m[..., 0] * strength, colour)
+    shade([(.42, .93), (.72, .9), (.86, .95), (.5, .985)], "1C5244", .7, 26)
+    # The far arm, the skirt of the coat, the near arm.
+    shape([(.27, .46), (.21, .5), (.22, .62), (.25, .74), (.31, .74), (.32, .55)], "1C1416")
+    shape([(.32, .415), (.25, .47), (.29, .62), (.31, .80), (.37, .92), (.50, .955), (.62, .93),
+           (.655, .80), (.66, .60), (.71, .47), (.60, .415), (.46, .43)], "2E2226")
+    shade([(.33, .46), (.42, .46), (.44, .70), (.47, .92), (.40, .90), (.34, .72)], "57454A", .75, 20)
+    shade([(.56, .48), (.68, .50), (.64, .75), (.60, .92), (.54, .93)], "150E11", .8, 18)
+    shape([(.62, .43), (.73, .47), (.775, .60), (.765, .745), (.695, .75), (.68, .62)], "241A1D")
+    shade([(.655, .47), (.70, .49), (.73, .60), (.725, .72), (.705, .72)], "4B3B3F", .7, 12)
+    for x, y in ((.275, .755), (.728, .765)):
+        shape([(x - .035, y - .004), (x + .036, y - .008), (x + .028, y + .036), (x - .02, y + .036)], "C99A72")
+        stroke(im, [(x - .042, y - .012), (x + .042, y - .016)], .02, "B98A3C", 2)
+    stroke(im, [(.462, .45), (.475, .68), (.505, .94)], .006, "140D10", 2)
+    for i in range(3):
+        for x in (.36, .57):
+            u, v = x + .008 * i, .51 + .085 * i
+            ball(im, u, v, .0165, "70501F", .2)
+            ball(im, u - .004, v - .003, .0115, "CFA04C", .4)
+            ball(im, u - .010, v - .007, .004, "F6E0A4", .6)
+    # The long pale face, turned a little to his right, over a high collar.
+    shape([(.345, .22), (.60, .22), (.60, .33), (.565, .405), (.485, .445), (.41, .415), (.36, .34)], "D9AC84")
+    shade([(.52, .25), (.60, .25), (.59, .35), (.54, .42), (.49, .435), (.53, .35)], "8F6348", .8, 12)
+    shade([(.37, .25), (.43, .25), (.44, .34), (.42, .385), (.38, .33)], "F1CDA6", .7, 12)
+    shape([(.31, .43), (.36, .40), (.47, .455), (.58, .395), (.65, .43), (.60, .475), (.47, .49), (.36, .475)], "181113")
+    shade([(.35, .425), (.46, .47), (.58, .425), (.47, .475)], "4A3A3E", .8, 5)
+    for x, y in ((.40, .288), (.515, .292)):
+        shade([(x - .045, y - .012), (x + .045, y - .012), (x + .03, y + .016), (x - .03, y + .016)], "5B3A2C", .8, 6)
+        ball(im, x, y, .0085, "0E0A0A", .3)
+        ball(im, x - .004, y - .004, .0024, "E8E0D0", .5)
+    stroke(im, [(.445, .275), (.428, .33), (.418, .347), (.448, .354)], .009, "A3714F", 3)
+    stroke(im, [(.415, .384), (.45, .378), (.492, .386)], .009, "7A3D31", 2.5)
+    # The hat: a tall crown folded back, the brim down over the brow.
+    shape([(.30, .185), (.32, .09), (.40, .038), (.50, .045), (.60, .10), (.66, .20), (.60, .245), (.44, .235)], "120E10")
+    shade([(.34, .16), (.36, .09), (.42, .06), (.45, .08), (.41, .17)], "493F42", .8, 14)
+    shape([(.13, .185), (.22, .19), (.34, .205), (.50, .235), (.66, .24), (.84, .222), (.87, .236), (.72, .276),
+           (.54, .278), (.36, .25), (.22, .225)], "0B0809")
+    stroke(im, [(.15, .19), (.33, .211), (.51, .242), (.68, .246), (.84, .228)], .007, "5A4D4F", 2.5)
+    ball(im, .345, .128, .015, "8E5A2A", .2)
+    ball(im, .340, .124, .008, "E3B45E", .5)
+    im = cv2.GaussianBlur(im, (0, 0), 1.2)
+    return oil(im, 5, .8, 13)
+
+
 def main():
     import cv2
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -817,7 +874,7 @@ def main():
     ap.add_argument("--draft", action="store_true")
     a = ap.parse_args()
     drawn = dict(poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
-                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, **{f"canal_seal_{i}": (lambda i=i: canal_seal(i)) for i in range(4)}, canal_plate=canal_plate, escuela_planet=escuela_planet, base_screen=base_screen)
+                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, **{f"canal_seal_{i}": (lambda i=i: canal_seal(i)) for i in range(4)}, canal_plate=canal_plate, escuela_planet=escuela_planet, base_screen=base_screen, base2_officer=base2_officer)
     names = a.only or [*SCENES, *drawn]
     a.out.mkdir(parents=True, exist_ok=True)
 

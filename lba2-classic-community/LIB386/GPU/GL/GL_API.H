@@ -114,6 +114,7 @@ typedef ptrdiff_t GLintptr;
     X(GLenum, glCheckFramebufferStatus, (GLenum target))                                                      \
     X(void, glClear, (GLbitfield mask))                                                                       \
     X(void, glClearColor, (GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha))                          \
+    X(void, glColorMask, (GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha))                     \
     X(void, glCompileShader, (GLuint shader))                                                                 \
     X(void, glCopyTexSubImage2D,                                                                              \
       (GLenum target, GLint level, GLint xoffset, GLint yoffset, GLint x, GLint y, GLsizei width,             \

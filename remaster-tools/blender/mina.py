@@ -179,11 +179,11 @@ for x in (33, 37):
         LAMPS.append(((x+.5, 8.24, z+.5), .19, .36))
 
 bpy.context.view_layer.update()
-key = light("SUN", "key", (24, 38, 27), "FFE9D2", 1.3, angle=math.radians(20))
+key = light("SUN", "key", (24, 38, 27), "FFEFDF", 2.1, angle=math.radians(20))
 aim(key, (12, 5, 21))
 for at, k, size in LAMPS:
     light("POINT", "lamp", at, "FFD0A0", 125*k, shadow_soft_size=size)
-fill("8AA2BC", .4)
+fill("93B0BC", .75)
 
 
 def door_leaf():

@@ -1,10 +1,13 @@
 #include "C_EXTERN.H"
 #include "DIRECTORIES.H"
 #include "HDSCENE.H"
+#include "HDISLE.H"
+#include "CONSOLE/CONSOLE.H"
 
 #include <SYSTEM/LE.H>
 #include <3D/CAMERA.H>       // IsoScale, ISO_PX: the interior view's scale (ISOVIEW.H)
-#include <GPU/GPURENDERER.H> // GpuRenderer_DrawFlowDot
+#include <GPU/FLOWDOT.H>
+#include <GPU/GPURENDERER.H>
 #include <GPU/RENDER_GL.H>   // GpuScene
 #include <POLYGON/POLY.H>    // GET_ZO
 
@@ -472,6 +475,57 @@ typedef struct {
 
 static T_FLOW_GPUDOT *ListFlowGpuDots = NULL;
 static S32 NbFlowGpuDotsCap = 0;
+static GpuFlowDot *HdFlowDots;
+static S32 HdFlowDotsCapacity;
+static S32 HdFlow = TRUE;
+
+void Flow_RegisterCvars(void) {
+    Console_RegisterCvar("hdflow", &HdFlow, CONSOLE_CVAR_BOOL, "Soft flow particles in HD scenes");
+}
+
+static S32 Flow_PrepareHdDots(S32 count) {
+    if (!HdFlow || !GpuRenderer_HasFlowDots() || !(HdScene_HasRoomPicture() || HdIsle_Active()))
+        return FALSE;
+#ifdef LBA_EDITOR
+    if (CubeMode != CUBE_EXTERIEUR && !(FlagInfos & INFO_BOX_FLOW))
+        return FALSE;
+#endif
+    if (count > HdFlowDotsCapacity) {
+        GpuFlowDot *grown = (GpuFlowDot *)realloc(HdFlowDots, (size_t)count * sizeof(*grown));
+        if (!grown)
+            return FALSE;
+        HdFlowDots = grown;
+        HdFlowDotsCapacity = count;
+    }
+    return TRUE;
+}
+
+static void Flow_ProjectHdDot(GpuFlowDot *out, const S_PART_FLOW *flow, const S_ONE_DOT *dot, S32 exterior) {
+    const S32 x = Xp, y = Yp;
+    const S32 rx = X0, ry = Y0, rz = Z0;
+    const S32 priorY = FlowDot_PreviousY(dot->Y, dot->X - flow->OrgX, dot->Z - flow->OrgZ,
+                                         dot->Vx, dot->Vy, dot->Vz, dot->Poids);
+    out->x = (float)x + 1.0f;
+    out->y = (float)y + 1.0f;
+    out->dx = out->dy = 0.0f;
+    out->radius = 1.25f;
+    out->colour = (U8)dot->Couleur;
+
+    LongWorldRotatePoint(dot->X - dot->Vx, priorY, dot->Z - dot->Vz);
+    if (LongProjectPoint(X0, Y0, Z0)) {
+        const float trail = 1.5f;
+        out->dx = ((float)x - (float)Xp) * trail;
+        out->dy = ((float)y - (float)Yp) * trail;
+    }
+    X0 = rx;
+    Y0 = ry;
+    Z0 = rz;
+    Xp = x;
+    Yp = y;
+
+    out->depth = exterior ? 0 : HdScene_DotDepth(dot->X, dot->Y, dot->Z);
+    out->depthBottom = out->depth;
+}
 
 /* A particle dot at the interior view's scale (ISOVIEW.H). BoxFlow, which the
    ASM equivalence tests pin, draws the 1997 2x2 block, top-left at (x, y); at
@@ -513,6 +567,7 @@ S32 AffParticleFlow(S_PART_FLOW *ptrf) {
 
     defer = (GpuRenderer_IsActive() && GpuScene &&
              CubeMode == CUBE_EXTERIEUR);
+    const S32 hd = Flow_PrepareHdDots(ptrf->NbDot);
 
     ClearScreenMinMax();
     ptrd = ptrf->PtrListDot;
@@ -524,7 +579,11 @@ S32 AffParticleFlow(S_PART_FLOW *ptrf) {
 
             LongWorldRotatePoint(X0, Y0, Z0);
             if (LongProjectPoint(X0, Y0, Z0)) {
-                if (defer) {
+                if (hd) {
+                    // Same admission and Log footprint as GpuRenderer_DrawFlowDot.
+                    if (Xp >= ClipXMin && Xp < ClipXMax && Yp >= ClipYMin && Yp < ClipYMax)
+                        Flow_ProjectHdDot(&HdFlowDots[dotN++], ptrf, ptrd, defer);
+                } else if (defer) {
                     if (dotN >= NbFlowGpuDotsCap) {
                         S32 newCap = NbFlowGpuDotsCap ? NbFlowGpuDotsCap * 2 : 64;
                         T_FLOW_GPUDOT *grown =
@@ -605,19 +664,36 @@ S32 AffParticleFlow(S_PART_FLOW *ptrf) {
             /* Row r's z0Int: same U32 accumulation and >>16 the software
                sweep does, so GEQUAL and the ZBuf test decide alike. A dot
                outside the swept rows takes the nearest one's depth. */
-            const S32 dotY = ListFlowGpuDots[i].y < rowTop   ? rowTop
-                             : ListFlowGpuDots[i].y > rowBot ? rowBot
-                                                             : ListFlowGpuDots[i].y;
+            const S32 y = hd ? (S32)HdFlowDots[i].y - 1 : ListFlowGpuDots[i].y;
+            const S32 dotY = y < rowTop ? rowTop : y > rowBot ? rowBot : y;
             U32 r = (U32)(dotY - rowTop);
             U16 zoTop = (U16)(((U32)scaledZ1 + (U32)incZ * r) >> 16);
             U16 zoBot = (U16)(((U32)scaledZ1 + (U32)incZ * (r + 1)) >> 16);
 
-            if (!GpuRenderer_DrawFlowDot(ListFlowGpuDots[i].x,
+            if (hd) {
+                HdFlowDots[i].depth = zoTop;
+                HdFlowDots[i].depthBottom = zoBot;
+            } else if (!GpuRenderer_DrawFlowDot(ListFlowGpuDots[i].x,
                                          ListFlowGpuDots[i].y,
                                          ListFlowGpuDots[i].coul, zoTop,
                                          zoBot)) {
                 BoxFlow(ListFlowGpuDots[i].x, ListFlowGpuDots[i].y,
                         ListFlowGpuDots[i].coul);
+            }
+        }
+    }
+
+    if (hd && !GpuRenderer_DrawFlowDots(HdFlowDots, dotN)) {
+        for (S32 i = 0; i < dotN; i++) {
+            const GpuFlowDot &dot = HdFlowDots[i];
+            const S32 x = (S32)dot.x - 1, y = (S32)dot.y - 1;
+            if (!GpuRenderer_DrawFlowDot(x, y, dot.colour, dot.depth, dot.depthBottom)) {
+                if (defer) {
+                    BoxFlow(x, y, dot.colour);
+                } else {
+                    BoxFlowIso(x, y, dot.colour);
+                    HdScene_DrewInLog();
+                }
             }
         }
     }

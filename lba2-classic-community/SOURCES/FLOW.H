@@ -82,6 +82,7 @@ typedef struct {
 
 extern S_PART_FLOW ListPartFlow[MAX_FLOWS];
 extern S_ONE_DOT *ListFlowDots;
+extern void Flow_RegisterCvars(void);
 
 #ifndef LBA_EDITOR
 //extern T_HQR_HEADER	*HQR_Flows ;
