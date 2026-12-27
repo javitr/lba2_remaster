@@ -50,3 +50,4 @@ refectorio | 27 | | La sala de piedra: aula y comedor
 base       | 31 | | Base de la Luna, la gran sala
 platillo   | 41 | | El platillo por dentro
 embarcadero | 32 | | El embarcadero del ascensor
+base3      | 23 | | Base de la Luna: la entrada con ascensor y comedor
