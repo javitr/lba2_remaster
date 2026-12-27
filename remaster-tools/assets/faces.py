@@ -1,4 +1,4 @@
-"""Adult faces in rest coordinates. X across, Y up, Z towards the viewer."""
+"""Faces in rest coordinates. X across, Y up, Z towards the viewer."""
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -25,10 +25,34 @@ class Face:
     folds: bool = False
 
 
+@dataclass(frozen=True)
+class Tube(Face):
+    # Marks cross animation groups and share colours with props. For tubes
+    # remove and repaint name original polygon indices, not palette entries.
+    iris: tuple = (.12, .43, .68)
+    lid: float = .61
+    stretch: float = 2.45
+    mouth_group: int = None
+    child: "Tube" = None
+
+
 TALL = Face(17, 28, (16,), (35, 1276, 23), (1218, 48, -7, 5), (1243, 13, 16), bridge=True)
 OLD = Face(6, 32, (201,), (62, 1196, 31), (1070, 30, -7, 5),
            iris=(.15, .53, .66), lid=.22, tilt=.23, brow=True, folds=True)
+MUSICIAN = Tube(3, 84, (0, 1, 2, 3, 4), (44, 874, 36), (625, 78, 4, 10), (760, 23, 24),
+                repaint=(27, 28))
+CHILD = Tube(8, 86, (5, 6), (26, 388, 21), (292, 23, 4, 6), (325, 11, 12),
+             repaint=(1, 2, 7, 8, 9, 10), mouth_group=7, lid=.69)
 FACES = {
+    186: replace(MUSICIAN, eye=(44, 890, 36), stretch=2.2, repaint=(9, 10)),
+    187: MUSICIAN,
+    191: Tube(3, 82, (3, 4), (47, 915, 38), (640, 84, 27, 12), (790, 24, 25),
+              repaint=(0, 1, 2, 5, 6, 7, 8, 13, 14), lid=.72, lower=.5, tilt=-.06),
+    205: Tube(4, 85, (3, 4), (40, 870, 33), (652, 32, 3, 19), (758, 18, 19),
+              repaint=(0, 11, 12, 13, 14, 371, 372, 373), lash=.11, rouge=True,
+              tilt=.09, lid=.68, child=CHILD),
+    206: Tube(2, 86, (6, 7), (26, 351, 21), (259, 42, -10, 7), (290, 12, 13),
+              repaint=(0, 1, 2, 3, 4, 5, 8, 9, 10, 11), lid=.35, tilt=.22),
     37: replace(TALL, tilt=.16, brow=True, repaint=(16,), lower=.51),
     44: replace(TALL, skin=24, remove=(176, 67), eye=(39, 1300, 25), lid=.26, tilt=.12,
                 mouth=(1216, 27, -2, 8), nose=(1254, 14, 17), rouge=True, lash=.065),
@@ -57,6 +81,9 @@ def prepare(face, body, rest, tri, uv, tag):
     source = np.arange(len(keep))
     skin = []
     x, y, r = face.eye
+    if isinstance(face, Tube):
+        keep[list(face.remove)] = False
+        source[list(face.repaint)] = -1
     for i, (points, colour, _, _) in enumerate(body.faces):
         ids = list(points)
         if not np.all(body.point_group[ids] == face.group):
@@ -66,6 +93,8 @@ def prepare(face, body, rest, tri, uv, tag):
             continue
         if colour == face.skin:
             skin.append(((abs(a) - x)**2 + (b - y)**2, i))
+        if isinstance(face, Tube):
+            continue
         if colour in face.repaint and (colour not in face.remove or b < y - r):
             source[i] = -1
         elif colour in face.remove:
@@ -74,6 +103,22 @@ def prepare(face, body, rest, tri, uv, tag):
     source[source < 0] = skin_tag
     good = keep[tag]
     return tri[good], uv[good], source[tag[good]], skin_tag
+
+
+def tube_surface(face, body, tag):
+    """Include skin next to the sewn panels, even inside 205's Cupid's bow."""
+    groups = {face.group}
+    for i in face.repaint:
+        groups.update(body.point_group[list(body.faces[i][0])])
+    return np.array([colour == face.skin and any(g in groups for g in body.point_group[list(pts)])
+                     for pts, colour, _, _ in body.faces])[tag]
+
+
+def tube_groups(face, tri, slots, count):
+    groups = np.full(count, face.group)
+    if face.mouth_group is not None:
+        groups[tri[(slots == LIP) | (slots == LINE)]] = face.mouth_group
+    return groups
 
 
 def cast(surface, x, y):
@@ -187,6 +232,17 @@ def sculpt(face, surface, glasses=None):
         slope = side * face.tilt * u
         low = slope - face.lower * span
         high = slope + face.lid * span
+        if isinstance(face, Tube):
+            # Stretch the opening without pushing the cornea farther out.
+            rows = np.vstack([slope-span, low-.22*span, low-.10*span, low-.04*span,
+                              np.linspace(low, high, 9), high+.04*span, high+.09*span,
+                              high+.19*span, slope+span])
+            roll = np.array([-.12, .02, .10, .09, *([0]*9), .10, .12, .04, -.12])
+            dome = np.sqrt(np.maximum(0, 1.01-u*u-(rows-slope)**2))
+            depth = r * (.58*dome - .12 + roll[:, None]*span)
+            patch(side*cx + r*np.broadcast_to(u, rows.shape), cy + r*face.stretch*rows,
+                  depth, [LID]*4 + [WHITE]*8 + [LID]*4)
+            continue
         # The white ends at the lid margins. A rolled edge, then a shallow crease.
         rows = np.vstack([slope - span, low - .24*span, low - .1*span, low - .04*span,
                           np.linspace(low, high, 7), high + .05*span, high + .16*span,
@@ -208,12 +264,17 @@ def sculpt(face, surface, glasses=None):
         y, width, reach = face.nose
         u, v = np.meshgrid(np.linspace(-1, 1, 11), np.linspace(-1, 1, 11))
         radius = u*u + v*v
-        patch(width*u, y + width*(1.38*v + .32*v*v),
+        rise = v if isinstance(face, Tube) else 1.38*v + .32*v*v
+        patch(width*u, y + width*rise,
               reach*(np.sqrt(np.maximum(0, 1-radius)) - .13), NOSE)
 
     y, width, bend, thick = face.mouth
     u, v = np.meshgrid(np.linspace(-1, 1, 17), [-1, -.76, -.48, -.21, -.16, .16, .21, .5, .76, 1])
     taper = np.sqrt(1.015 - u*u)
+    if isinstance(face, Tube) and face.rouge:
+        # Cupid's bow above the seam, a point below.
+        taper *= np.where(v > 0, .54 + .65*np.exp(-((abs(u)-.48)/.32)**2),
+                          1.22 - .75*abs(u))
     profile = np.array([-.24, .38, .78, .65, .4, .4, .72, .87, .4, -.24])
     patch(width*u, y + bend*u*u + thick*v*taper, thick*(profile[:, None]*taper - .08*u*u),
           [LIP]*4 + [LINE] + [LIP]*4)
@@ -230,12 +291,18 @@ def paint(face, c, slot, p, skin):
     x, y, r = face.eye
     q = p[eye, :2].copy()
     q[:, 0] = (abs(q[:, 0]) - x) / r
-    q[:, 1] = (q[:, 1] - y) / r - face.tilt*q[:, 0]
+    if isinstance(face, Tube):
+        q[:, 1] = (q[:, 1] - y) / (r*face.stretch) - face.tilt*q[:, 0]
+    else:
+        q[:, 1] = (q[:, 1] - y) / r - face.tilt*q[:, 0]
     if face.lash:
         span = np.sqrt(np.maximum(0, 1.01 - q[:, 0]**2))
         gap = face.lid*span - q[:, 1]
         ink = np.clip((face.lash*span*(1 + .3*q[:, 0]) - gap)/.035 + .5, 0, 1)
-    q = (q + (.09, .035)) / (.41, .47)
+    if isinstance(face, Tube):
+        q = (q + (.13, .045)) / (.56, .31)
+    else:
+        q = (q + (.09, .035)) / (.41, .47)
     radius = np.linalg.norm(q, axis=1, keepdims=True)
     iris = np.array(face.iris) * (1.12 - .38*np.clip(q[:, 1:], -1, 1))
     iris *= 1 - .5*np.clip((radius-.73)*4, 0, 1)
@@ -246,6 +313,15 @@ def paint(face, c, slot, p, skin):
     c[eye] = colour + (1-colour)*np.clip((.26-glint)*11, 0, 1)
     if face.lash:
         c[eye] += ink[:, None] * (np.array([.095, .055, .045]) - c[eye])
+        if isinstance(face, Tube):
+            lid = slot == LID
+            u = (abs(p[lid, 0])-x)/r
+            v = (p[lid, 1]-y)/(r*face.stretch) - face.tilt*u
+            h = v - face.lid*np.sqrt(np.maximum(0, 1.01-u*u))
+            # Three tapered lashes swept out from the eye liner.
+            dist = np.min(abs(u[:, None] - .65*h[:, None] - [.02, .32, .61]), axis=1)
+            ink = np.clip((.09 - .35*h - dist)/.035, 0, 1) * (h >= -.01)
+            c[lid] += ink[:, None] * (np.array([.095, .055, .045]) - c[lid])
 
     # Work in the skin's existing paint, preserving grain and lighting.
     if face.bridge or face.folds:

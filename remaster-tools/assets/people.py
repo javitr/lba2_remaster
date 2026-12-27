@@ -420,26 +420,42 @@ def build(number):
     v = raise_patches(v, tri)
     rest, _ = body.pose()
     face = portraits.FACES.get(number)
+    child = face.child if isinstance(face, portraits.Tube) else None
     if face:
         tri, uv, tag, skin = portraits.prepare(face, body, rest, tri, uv, tag)
+        if child:
+            tri, uv, tag, child_skin = portraits.prepare(child, body, rest, tri, uv, tag)
     v, tri, w, strip, stag = lips(v, tri, tag, w, body)
     tri, tag = np.vstack([tri, strip]), np.concatenate([tag, stag])
     uv = np.concatenate([uv, np.zeros((len(strip), 3, 2))])
     more = extras(body, rest)
-    if face:
-        if face.bridge:
-            v, tri, uv, tag, w = portraits.shape_nose(face, v, tri, uv, tag, w, hard)
-        head = np.array([face.group in body.point_group[list(f[0])] for f in body.faces])[tag]
-        glass = head & (np.array([f[1] for f in body.faces])[tag] == 16) if face.glasses else np.zeros(len(tag), bool)
-        fv, ft, slots = portraits.sculpt(face, v[tri[head & ~glass]], v[tri[glass]] if glass.any() else None)
+    first = len(body.faces) + len(more)
+    for portrait in (face, child):
+        if portrait is None:
+            break
+        if portrait.bridge:
+            v, tri, uv, tag, w = portraits.shape_nose(portrait, v, tri, uv, tag, w, hard)
+        if isinstance(portrait, portraits.Tube):
+            original = tag < len(body.faces)
+            head = portraits.tube_surface(portrait, body, tag[original])
+            fv, ft, slots = portraits.sculpt(portrait, v[tri[original][head]])
+        else:
+            head = np.array([face.group in body.point_group[list(f[0])] for f in body.faces])[tag]
+            glass = head & (np.array([f[1] for f in body.faces])[tag] == 16) if face.glasses else np.zeros(len(tag), bool)
+            fv, ft, slots = portraits.sculpt(face, v[tri[head & ~glass]], v[tri[glass]] if glass.any() else None)
         fw = np.zeros((len(fv), len(body.groups)))
-        fw[:, face.group] = 1
-        first = len(body.faces) + len(more)
+        if isinstance(portrait, portraits.Tube):
+            fw[np.arange(len(fv)), portraits.tube_groups(portrait, ft, slots, len(fv))] = 1
+        else:
+            fw[:, face.group] = 1
         tri = np.vstack([tri, ft + len(v)])
         v, w = np.vstack([v, fv]), np.vstack([w, fw])
-        tag = np.concatenate([tag, first + slots])
+        offset = portraits.LINE + 1 if portrait is child else 0
+        tag = np.concatenate([tag, first + offset + slots])
         uv = np.concatenate([uv, np.zeros((len(ft), 3, 2))])
     for k, (ev, et, ew, _, _) in enumerate(more):
+        if number == 205:           # all eight rods were lashes on the old rectangles
+            continue
         if number == 189 and ev[:, 2].mean() > 90 and abs(ev[:, 1].mean() - 1164) < 22:
             continue                # old lashes and eye dots
         tri = np.vstack([tri, et + len(v)])
@@ -456,8 +472,11 @@ def build(number):
     if face:
         # Detached patches left unused vertices with no normal for Blender's AO rays.
         used, index = np.unique(tri.ravel(), return_inverse=True)
-        return dict(v=v[used], tri=index.reshape(-1, 3), tag=tag, src=uv, w=w[used],
-                    n=normals, first=first, skin=skin)
+        result = dict(v=v[used], tri=index.reshape(-1, 3), tag=tag, src=uv, w=w[used],
+                      n=normals, first=first, skin=skin)
+        if child:
+            result["child_skin"] = child_skin
+        return result
     return dict(v=v, tri=tri, tag=tag, src=uv, w=w, n=normals)
 
 
@@ -592,7 +611,7 @@ def paint(number, body, d, uv, ao):
         labels[skin] = np.bincount(labels[skin]).argmax()
     colour = np.array([pal[max(l, 0)] if l < 1000 else pal[more[l - 1000][3]] for l in labels])
     if "first" in d:
-        count = portraits.LINE + 1
+        count = (portraits.LINE + 1) * (2 if "child_skin" in d else 1)
         labels = np.r_[labels, 1000 + len(more) + np.arange(count)]
         colour = np.vstack([colour, np.tile(colour[d["skin"]], (count, 1))])
     rgb = colour[t]
@@ -653,8 +672,18 @@ def paint(number, body, d, uv, ao):
             c[mine] = c[mine] * (1 - glint[:, None]) + .95 * glint[:, None]
 
     paint_eyes(c, t, p, body, number)
+    if number in (49, 50):
+        visor = np.isin(t, [i for i, (pts, _, _, _) in enumerate(body.faces)
+                            if np.all(body.point_group[list(pts)] == 29)])
+        x, y = p[visor, :2].T
+        band = (y - (1165 if number == 49 else 1204) + .09*x) / 6
+        c[visor] += (1-c[visor]) * (.46*np.exp(-band**2 - ((x+32)/56)**2))[:, None]
     if "first" in d:
-        portraits.paint(portraits.FACES[number], c, t - d["first"], p, colour[d["skin"]])
+        face = portraits.FACES[number]
+        slots = t - d["first"]
+        portraits.paint(face, c, slots, p, colour[d["skin"]])
+        if "child_skin" in d:
+            portraits.paint(face.child, c, slots - (portraits.LINE + 1), p, colour[d["child_skin"]])
     # Shade where the body closes on itself, warm; a little light from above.
     s = np.clip(shade, 0, 1)[:, None]
     c = c * (1 - (1 - s) * np.array([.52, .60, .62]))
@@ -725,6 +754,8 @@ def run(job):
                 d = made[n]
                 large = (d["tag"] == d["first"] + portraits.WHITE if "first" in d else
                          np.isin(d["tag"], list(eyes(body, body.pose()[0]))))
+                if "child_skin" in d:
+                    large |= d["tag"] == d["first"] + portraits.LINE + 1 + portraits.WHITE
                 np.savez(Path(tmp) / f"{n}.npz", v=d["v"], tri=d["tri"], large=large)
             except Exception as e:
                 said.append(f"{n:4} FAILED {type(e).__name__}: {e}")

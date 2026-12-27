@@ -21,10 +21,14 @@ class TestFaces(unittest.TestCase):
 
     def test_grids(self):
         self.assertEqual(set(faces.FACES), {37, 44, 45, 61, 170, 180, 189, 201,
-                                            46, 47, 48, 84, 85, 153, 154, 155})
-        for number, face in faces.FACES.items():
+                                            46, 47, 48, 84, 85, 153, 154, 155,
+                                            186, 187, 191, 205, 206})
+        for number, face in [*faces.FACES.items(), ("child", faces.FACES[205].child)]:
             with self.subTest(number=number):
-                v, tri, slot = faces.sculpt(face, plane(100), plane(110) if face.glasses else None)
+                surface = plane(100)
+                if isinstance(face, faces.Tube):
+                    surface[surface[:, :, 1] == 900, 1] = 0
+                v, tri, slot = faces.sculpt(face, surface, plane(110) if face.glasses else None)
                 self.assertEqual(tri.shape, (len(slot), 3))
                 self.assertTrue(np.issubdtype(tri.dtype, np.integer))
                 np.testing.assert_array_equal(np.unique(tri), np.arange(len(v)))
@@ -36,6 +40,31 @@ class TestFaces(unittest.TestCase):
                 rgb = np.full_like(a, np.nan)
                 faces.paint(face, rgb, slot, (a+b+c)/3, np.array([.7, .5, .4]))
                 self.assertTrue(np.isfinite(rgb).all())
+                if isinstance(face, faces.Tube):
+                    groups = faces.tube_groups(face, tri, slot, len(v))
+                    mouth = (slot == faces.LIP) | (slot == faces.LINE)
+                    self.assertTrue((groups[tri[mouth]] == (7 if number == "child" else face.group)).all())
+                    self.assertTrue((groups[tri[~mouth]] == face.group).all())
+                    self.assertGreater(np.ptp(eyes[:, 1]), 2*face.eye[2])
+
+    def test_tube_marks_and_foreground(self):
+        face = faces.FACES[186]
+        # Two loose pupils, three loose mouth panels, skin, foreground prop,
+        # another dark panel, back, and the two sewn eye panels.
+        colours = [197, 197, 208, 208, 208, 84, 84, 208, 84, 234, 234]
+        groups = np.repeat([25, 24, 3, 3, 3, 3, 23, 23, 3, 3, 3], 3)
+        groups[-1] = 26
+        tri = np.arange(len(groups)).reshape(-1, 3)
+        body = SimpleNamespace(point_group=groups, faces=[
+            (pts, col, None, 0) for pts, col in zip(tri, colours)])
+        rest = np.tile([0, 890, 124], (len(groups), 1))
+        rest[tri[8], 2] = -124
+        t, _, tag, skin = faces.prepare(face, body, rest, tri, np.zeros((11, 3, 2)), np.arange(11))
+        np.testing.assert_array_equal(t, tri[5:])
+        self.assertEqual(skin, 5)
+        np.testing.assert_array_equal(tag, [5, 6, 7, 8, 5, 5])
+        np.testing.assert_array_equal(faces.tube_surface(face, body, tag),
+                                      [True, False, False, True, True, True])
 
     def test_nose_is_continuous_skin(self):
         for number in (37, 44, 61, 170, 180, 201):
