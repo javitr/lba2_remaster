@@ -21,18 +21,18 @@ rng = random.Random(32)
 
 def roof_material():
     n = Nodes("lake_slate")
-    grain = n.noise(n.uv(1, 1, "Object"), 24, 4, .67)
-    c = n.ramp(grain, (.26, "21323B"), (.52, "324950"), (.76, "594F50"))
+    grain = n.noise(n.uv(1, 1, "Object"), 13, 6, .82)
+    c = n.ramp(grain, (.36, "122227"), (.48, "2F474A"), (.56, "3B5659"), (.64, "6A6464"))
     return n.done(n.surface(c, .88, n.bump(grain, .24, .012), spec=.16))
 
 
 def lens_material():
     n = Nodes("opal_blue")
     facing = n.new("ShaderNodeLayerWeight").outputs["Facing"]
-    c = n.ramp(facing, (0, "C5FFFF"), (.35, "75E9FA"), (1, "28738F"))
+    c = n.ramp(facing, (0, "7DEBF8"), (.35, "38B9D3"), (1, "14566F"))
     lit = n.new("ShaderNodeEmission")
     n.put(c, lit.inputs[0])
-    lit.inputs[1].default_value = 1.65
+    lit.inputs[1].default_value = .5
     both = n.new("ShaderNodeAddShader")
     n.put(lit.outputs[0], both.inputs[0])
     n.put(n.surface(c, .18, coat=.65), both.inputs[1])
@@ -40,27 +40,56 @@ def lens_material():
 
 
 # Keep the cave shaders' fold attribute, wave normals and contact darkening.
-M["lake_rock"] = crag_material(("0F1921", "23333F", "3B535B", "686773"), "10171D")
+M["lake_rock"] = crag_material(("101F22", "273D40", "415C5F", "67656A"), "0E181B")
 M["lake_rock"].name = "lake_rock"
+
+
+def ledge_material():
+    """The near banks: the same rock, with a trodden dark floor wherever it lies flat."""
+    m = M["lake_rock"].copy()
+    m.name = "lake_ledge"
+    t = m.node_tree
+    body = next(q for q in t.nodes if q.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+    old = body.links[0].from_socket
+    xyz, up = t.nodes.new("ShaderNodeSeparateXYZ"), t.nodes.new("ShaderNodeMapRange")
+    t.links.new(t.nodes.new("ShaderNodeNewGeometry").outputs["True Normal"], xyz.inputs[0])
+    t.links.new(xyz.outputs[2], up.inputs[0])
+    up.inputs[1].default_value, up.inputs[2].default_value = .8, .93
+    grain, tone = t.nodes.new("ShaderNodeTexNoise"), t.nodes.new("ShaderNodeValToRGB")
+    grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 34, 5
+    for stop, (at, c) in zip(tone.color_ramp.elements, ((.36, "142225"), (.66, "3B5152"))):
+        stop.position, stop.color = at, rgb(c)
+    t.links.new(t.nodes.new("ShaderNodeTexCoord").outputs["Object"], grain.inputs["Vector"])
+    t.links.new(grain.outputs[0], tone.inputs[0])
+    mix = t.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    t.links.new(up.outputs[0], mix.inputs[0])
+    t.links.new(old, mix.inputs[6])
+    t.links.new(tone.outputs[0], mix.inputs[7])
+    t.links.new(mix.outputs[2], body)
+    return m
+
+
+M["lake_ledge"] = ledge_material()
 pool = M["backwater"].copy()
 pool.name = "lake_water"
 for node in pool.node_tree.nodes:
     if node.type == "VALTORGB" and len(node.color_ramp.elements) == 5:
-        for stop, tone in zip(node.color_ramp.elements, ("162E38", "365560", "53747B", "739095", "3C626D")):
+        for stop, tone in zip(node.color_ramp.elements, ("22424A", "3E6469", "587E80", "769898", "48706F")):
             stop.color = rgb(tone)
 M.update(
     lake_water=pool, slate=roof_material(), lens=lens_material(),
-    render_coat=stone("brown_render", "493336", "805E52", "A78069", .025),
-    joint=paint("tile_joint", "17262C", .88), peacock=paint("peacock", "28505A", .43, coat=.26),
-    celadon=paint("celadon", "588080", .42, coat=.3), ivory=paint("old_ivory", "B4AB97", .48, coat=.24),
-    plum=paint("plum", "694D48", .5, coat=.2), deep=paint("deep", "172E39", .46, coat=.3),
-    coping=stone("coping", "72625E", "A49286", "C4B6A1", .009),
+    render_coat=stone("brown_render", "3B3032", "615051", "7D6964", .025),
+    joint=paint("tile_joint", "17262C", .88), peacock=paint("peacock", "1D3A40", .5, coat=.26),
+    celadon=paint("celadon", "3F5E5E", .5, coat=.3), ivory=paint("old_ivory", "726D67", .55, coat=.24),
+    plum=paint("plum", "4C3D3D", .55, coat=.2), deep=paint("deep", "172E39", .46, coat=.3),
+    coping=stone("coping", "6D6765", "938B86", "ABA29B", .009),
     lip=paint("chalk_edge", "E2D6C1", .54), deck=paint("deck", "585457", .46, .42, bump=.45),
     nickel=paint("nickel", "9CC2CB", .31, .56, coat=.2), socket=paint("socket", "24252B", .48, .62),
     enamel=paint("black_enamel", "191922", .3, .48, coat=.46),
-    rust=stone("oxidation", "24171A", "633829", "AB6032", .013),
-    crate=wood("crate", "38272A", "674538", "956C4E"),
-    batten=wood("batten", "4A3231", "795547", "AB8361"))
+    rust=stone("oxidation", "1C1417", "3F2A28", "6B4538", .013),
+    crate=wood("crate", "2C2728", "584B49", "7D6E6A"),
+    batten=wood("batten", "393133", "655653", "8C7C77"))
 
 
 # Batch the thousands of little glazed blocks and punched studs by finish.
@@ -165,9 +194,10 @@ def bank(axis, x, z, length, high, seed, width=1):
     o.data.materials[0] = M["lake_rock"]
     if high == 4:
         # A flat, broken ledge runs along the crest of the near banks.
+        o.data.materials[0] = M["lake_ledge"]
         for v in o.data.vertices:
             if v.co.z > 1.65:
-                v.co.z = 2-.18*(2-v.co.z)
+                v.co.z = 2-.05*(2-v.co.z)
             v.co.z = max(v.co.z, 1 + .26*max(0, v.co.x-v.co.y-47))
         o.data.update()
 
@@ -307,10 +337,10 @@ def lift():
 
 
 bpy.context.view_layer.update()
-key = light("SUN", "key", (21, 30, 14), "FFE9D2", 1.3, angle=math.radians(20))
+key = light("SUN", "key", (21, 30, 14), "FFF6EA", 1.55, angle=math.radians(20))
 aim(key, (8, 9, 10))
 for pos, strength, size in LAMPS:
-    light("POINT", "lamp", pos, "FFB060", 125*strength, shadow_soft_size=size)
+    light("POINT", "lamp", pos, "7FE9FF", 34*strength, shadow_soft_size=size)
 fill("8AA2BC", .40)
 if a.sprite is None:
     bake(a, WINDOW)

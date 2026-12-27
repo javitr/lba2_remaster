@@ -23,7 +23,7 @@ M.update(
     night=glow("night", "000000", 0),
     seam=glow("slate edge", "302B2C", .54),
     glint=glow("polished edge", "403C3C", .56),
-    pearl=grooved("pearl moulding", "BAB3AD"),
+    pearl=grooved("pearl moulding", "BBB7B4"),
     lead=paint("blackened silver", "484145", .34, .74, bump=.26),
     silver=paint("worn silver", "9C9A94", .32, .65, bump=.21),
     basalt=paint("polished basalt", "080709", .38, .82, bump=.09))
@@ -32,8 +32,8 @@ M.update(
 # 150 and 152. As in templo.py, but the columns have five different spans.
 # Only the straight part of the flutes changes length.
 def slab(x, y, z):
-    box("square lip", x-1,y-.43,z-1, x+1,y-.04,z+1, "silver", .037, carve=False)
-    box("cut", x-.98,y-.07,z-.98, x+.98,y,z+.98, "night", .012, carve=False)
+    box("square lip", x-1,y-.43,z-1, x+1,y-.004,z+1, "silver", .03, carve=False)
+    box("cut", x-.955,y-.07,z-.955, x+.955,y,z+.955, "night", .012, carve=False)
 
 
 def column(x, base, z, top):
@@ -59,7 +59,7 @@ def column(x, base, z, top):
     sweep("fluted shaft", rings, "basalt")
     for j in range(12):
         t = tau*j/12
-        rod("fillet", radial(t,.521,base+.71), radial(t,.521,neck-.1), .012, "lead")
+        rod("fillet", radial(t,.521,base+.71), radial(t,.521,neck-.1), .014, "silver")
 
     y = top-11
     turn("astragal", y, [(.49,6.94),(.535,6.98),(.56,7.1),(.55,7.23),
@@ -110,15 +110,15 @@ def border():
                   for t in (math.pi*m/8 for m in range(9))]
         beads.append((.25*k+.245,max(1,top-.42)))
     beads.append((1,1))
-    roll = [(0,1.08),(.01,1.69),(.04,1.87),(.1,1.97),(.17,2),(.24,1.98),
-            (.31,1.89),(.36,1.73),(.39,1.45),(.44,1.39),(.49,1.5),
-            (.57,1.52),(.64,1.45),(.7,1.28),(.78,1.21),(.9,1.19),(1,1)]
+    roll = [(0,1.5),(.02,1.78),(.07,1.93),(.13,1.97),(.19,1.93),(.23,1.79),(.27,1.77),
+            (.31,1.86),(.37,1.88),(.43,1.8),(.47,1.62),(.55,1.59),(.61,1.66),(.68,1.6),
+            (.74,1.42),(.82,1.4),(.88,1.34),(.94,1.19),(1,1)]
     for i in range(len(path(0))):
         section = roll if i in (3,7,11,13,14,15,16,18,19,20,22,23,24,26) else beads
 
         def end(k):
             return [(path(d)[k][0],h,path(d)[k][1]) for d,h in
-                    [(0,.96), *section, (1,.96)]]
+                    [(0,1.49), *(q for q in section if q[1] >= 1.5 or q[0] > .02), (1,.96)]]
 
         solid("moulding", end(i), end((i+1) % len(path(0))), "pearl", bevel=.008, carve=False)
 
@@ -185,9 +185,9 @@ def paths():
                 return x+dx, y+(-v if block in (156,157) else v), z+dz
 
             # Broken hairlines along both shoulders, inset into the slope.
-            for left,right in ((0,.034),(.034,1.966),(1.966,2)):
+            for left,right in ((0,.05),(.05,1.95),(1.95,2)):
                 for start,end in ((0,.09),(.09,.85),(.85,1.22),(1.22,1.93),(1.93,2)):
-                    ink = int(left != .034 and start in (.09,1.22))
+                    ink = 0 if left == .05 else 2 if start in (.09,1.22) else 1
                     face((point(left,start),point(right,start),point(right,end),point(left,end)), ink)
     o = add("floating paths", bm, "night")
     for mat in ("seam","glint"):
@@ -264,13 +264,13 @@ def sky():
                 t = tau*j/16
                 radius = (.54,.69,.79,.91,1.18)[kind]
                 if kind >= 2 and j%4 == 0:
-                    radius *= 2.15
+                    radius *= 1.7
                 du,dv = radius*cos(t)/48,radius*sin(t)/24
                 rim.append(bm.verts.new(P(x+dx+dv+du,1.004,z+dz+dv-du)))
             bm.faces.new(rim)
 
     stars = []
-    for bm,tone in zip(meshes, ("49493D","747466","989888","B9B9A6","EFEFE2")):
+    for bm,tone in zip(meshes, ("49493D","747466","8C8C7E","A4A494","D6D6CA")):
         M[tone] = glow("fixed stars", tone, .72)
         stars.append(add("constellation", bm, tone))
     return stars
@@ -319,11 +319,11 @@ def guide(at, bounds):
 
 
 bpy.context.view_layer.update()
-key = light("SUN", "key", (13,30,17), "FFE9D2", 1.5, angle=math.radians(20))
+key = light("SUN", "key", (-3,30,24), "FFF9F2", 1.9, angle=math.radians(20))
 aim(key, (8,9,4))
 for at,k,size in LAMPS:
     light("POINT", "lamp", at, "FFB060", 125*k, shadow_soft_size=size)
-fill("8AA2BC", .42)
+fill("B4B4AE", .3)
 if a.sprite is None:
     bake(a, WINDOW, stars)
 else:

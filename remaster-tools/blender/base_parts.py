@@ -52,16 +52,16 @@ def ore(name):
 
 
 M.update(
-    cast=aggregate("cast", "514B53", "6A636D", "7E7680", .8, .3),
+    cast=aggregate("cast", "504A57", "686072", "7C7487", .8, .3),
     coping=aggregate("coping", "6B636C", "8A8092", "9D94A5", .72, .4, rust=.95),
-    paving=aggregate("paving", "7C7480", "918898", "A299A8", .7, .12, .10),
+    paving=aggregate("paving", "787084", "8D839A", "9F96AC", .7, .12, .10),
     basalt=ore("basalt"),
     joint=paint("joint", "423B48", .85), inset=paint("inset", "2C474D", .7, .1),
     alloy=paint("alloy", "9C9391", .42, .53, dirt=.4),
     blue_steel=paint("blue_steel", "779DA2", .34, .55, coat=.25),
     rail=paint("rail", "40717B", .42, .45), mesh=paint("mesh", "72D4D4", .34, .25, coat=.35),
     lid=paint("lid", "62585F", .5, .3), tyre=paint("tyre", "19171C", .38, bump=.12), amber=glow("amber", "FFB138", .95),
-    neon=glow("neon", "B4FDFF", 1.15), ice=glow("ice", "3FDDEB", .9), orange=paint("orange", "E86A45", .45, coat=.2),
+    neon=glow("neon", "B4FDFF", 1.15), ice=glow("ice", "3FDDEB", .9), orange=paint("orange", "F27C54", .45, coat=.2),
     louvre=paint("louvre", "A3948F", .55, .15, dirt=.35), reel=wood("reel", "33261F", "574437", "715C4B"),
     black=paint("black", "25212A", .33, .65))
 

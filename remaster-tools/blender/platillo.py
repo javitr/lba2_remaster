@@ -9,26 +9,40 @@ from mathutils import Matrix
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house_kit import M, P, add, box, glow, lathe, paint, rod, scene, sheet, smooth_profile, solid
+from house_kit import M, P, Nodes, add, box, glow, lathe, paint, rod, scene, sheet, smooth_profile, solid
 from house_parts import LAMPS, aim, bake, fill, light, options
+from base_parts import hose
 
 WINDOW = (-392, -248, 440, 440)
 a = options()
 steps, proxy = [], []
 
 for name, colour, rough, metal in (
-        ("wine", "9C1018", .29, .22), ("cherry", "DD2921", .26, .15),
-        ("honey", "EDB452", .32, .19), ("butter", "FFCA67", .42, .08),
+        ("wine", "7C0407", .33, .12), ("cherry", "B41A1B", .3, .08),
+        ("honey", "EDB452", .32, .19), ("butter", "FFC860", .5, .04),
         ("navy", "174D74", .27, .32), ("lip", "549BC1", .24, .45),
-        ("glass", "20425A", .13, .52), ("seal", "101822", .54, .08),
+        ("glass", "2F5C68", .1, .3), ("seal", "101822", .54, .08),
         ("petrol", "123436", .32, .52), ("alloy", "638792", .34, .58),
-        ("chrome", "C4CACB", .23, .73), ("ivory", "DFDBCE", .35, .29),
-        ("lead", "655F5C", .52, .31), ("plate", "A59D97", .48, .36),
-        ("hatch", "58574F", .37, .46), ("stripe", "EDB449", .45, .22),
-        ("hide", "AE141B", .36, .03), ("welt", "75131B", .42, .02),
+        ("chrome", "8E9092", .3, .6), ("ivory", "DFDBCE", .35, .29),
+        ("lead", "837A74", .55, .2), ("plate", "B9B4B1", .5, .15),
+        ("hatch", "6E6C60", .42, .3), ("stripe", "EDB449", .45, .22),
+        ("hide", "840A0E", .42, .02), ("welt", "75131B", .42, .02),
         ("tank", "416069", .38, .44), ("belt", "383343", .41, .32)):
     M[name] = paint(name, colour, rough, metal, bump=.13 if name == "hide" else .055,
                     coat=.55 if rough < .33 else .18, dirt=.12)
+def banded():
+    """The hull's gold, painted with the soft lighter stripe that runs along its shoulder."""
+    n = Nodes("honey")
+    xyz = n.new("ShaderNodeSeparateXYZ")
+    n.put(n.uv(1, 1, "Object"), xyz.inputs[0])
+    h = n.math("SUBTRACT", xyz.outputs[2], 5.7)
+    c = n.ramp(n.math("DIVIDE", h, 1.35), (0, "D8A246"), (.3, "B28740"), (.52, "C09345"), (.57, "EBB758"), (.68, "EBB758"),
+               (.73, "C09345"), (.97, "98743A"))
+    return n.done(n.surface(c, .4, coat=.3))
+
+
+M["honey"] = banded()
+M["pale"] = paint("pale", "9CCBD4", .4, .2, dirt=.1)
 M["cyan"] = glow("cyan", "87F6FF", 1.15)
 M["pilot"] = glow("pilot", "FF5825", 1.65)
 
@@ -38,11 +52,23 @@ def slab(name, x, y, z, X, Y, Z, mat, bevel=.016):
 
 
 def beads(name, points, r, mat, flat=1):
-    """Batch the many small fasteners in one mesh per run."""
+    """Batch the many small fasteners in one mesh per run. (One bmesh.ops call each took ten minutes.)"""
+    ball = [(r*sin(pi*k/8)*cos(tau*i/12), r*sin(pi*k/8)*sin(tau*i/12), r*flat*cos(pi*k/8)) for k in range(9) for i in range(12)]
     bm = bmesh.new()
     for p in points:
-        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=8, radius=r,
-                                  matrix=Matrix.Translation(P(*p)) @ Matrix.Diagonal((1, 1, flat, 1)))
+        c = P(*p)
+        v = [bm.verts.new((c.x+x, c.y+y, c.z+z)) for x, y, z in ball]
+        for k in range(8):
+            for i in range(12):
+                n = (i+1) % 12
+                if k == 0:
+                    bm.faces.new((v[i], v[12+i], v[12+n]))
+                elif k == 7:
+                    bm.faces.new((v[84+i], v[96+i], v[84+n]))
+                else:
+                    bm.faces.new((v[12*k+i], v[12*k+12+i], v[12*k+12+n], v[12*k+n]))
+    for v in [v for v in bm.verts if not v.link_faces]:
+        bm.verts.remove(v)
     return add(name, bm, mat, smooth=True)
 
 
@@ -63,6 +89,8 @@ def sweep(name, rows, mat, closed=False, ends=False):
 
 
 def pipe(name, points, r, mat):
+    if len(points) > 6:
+        return hose(points, r, mat)
     for p, q in zip(points, points[1:]):
         rod(name, p, q, r, mat)
     beads(name, points, r, mat)
@@ -142,7 +170,7 @@ for i in range(7):
     steps.append(slab("riser", 8, y-.51, z+.45, 12, y-.14, z+.5, "petrol"))
     for j in range(6):
         x = 8+j*2/3
-        steps.append(slab("vent", x+.04, y-.45, z+.49, x+.62, y-.21, z+.515, "alloy", .01))
+        steps.append(slab("vent", x+.04, y-.45, z+.49, x+.62, y-.2, z+.52, "pale", .01))
     for j in range(4):
         steps.append(rod("grate", (8.02, y, z+.07+j*.11), (11.98, y, z+.07+j*.11), .009, "lead"))
 proxy.append(solid("slope", *[[(x, 6.55, 17), (x, 2.55, 21), (x, 2, 21), (x, 6, 17)]
@@ -204,7 +232,7 @@ studs = []
 for i in range(48):
     for j in range(48):
         x, z = 4.125+i/4, 3.125+j/4
-        if x < 8 or z < 7:
+        if (x < 8 or z < 7) and all(max(abs(x-u), abs(z-v)) > .53 for u, v in ((7.5, 14.5), (7.5, 9.5), (10.5, 6.5), (13.5, 6.5))):
             studs.append((x, 14, z))
 beads("collars", studs, .113, "petrol", .24)
 beads("studs", [(x, y+.038, z) for x, y, z in studs], .083, "chrome", .41)
@@ -229,8 +257,8 @@ for x, z in ((7.5, 14.5), (7.5, 9.5), (10.5, 6.5), (13.5, 6.5)):
         for dz in (-.36, .36):
             lathe("tie", (x+dx, z+dz), [(.13, 8), (.13, 8.18), (.085, 8.24), (.085, 11.76),
                                         (.13, 11.82), (.13, 12)], "alloy", 24)
-    lathe("socket", (x, z), [(.39, 14), (.36, 14.14), (.31, 14.14), (.24, 14.055)], "chrome")
-    rod("recess", (x, 14.04, z), (x, 14.06, z), .25, "seal")
+    lathe("socket", (x, z), [(.46, 14.0), (.46, 14.12), (.43, 14.17), (.38, 14.17), (.36, 14.1), (.34, 14.03)], "chrome")
+    rod("recess", (x, 14.02, z), (x, 14.05, z), .37, "seal")
 
 # 27, 29, 32. The grab rails curl under at the ends.
 for run in ([(8, 10), (8, 14)], [(14, 7), (16, 7)],
@@ -337,9 +365,9 @@ def couch(t, r, h):
     return 6-(2-r)*cos(t/2), h, 5-(2-r)*sin(t/2)
 
 
-for start, stop in ((-3, -1), (-1, 0), (0, pi), (pi, pi+1), (pi+1, pi+3)):
-    def seat(u, r, h):
-        return couch(start+.022+(stop-start-.044)*u, r, h)
+for start, stop in ((-3, -.75), (-.75, pi+.75), (pi+.75, pi+3)):
+    def seat(u, r, h, gap=.02):
+        return couch(start+gap+(stop-start-2*gap)*u, r, h)
     sweep("plinth", [[seat(i/32, r, h) for r, h in ((.02, 14), (1.99, 14), (1.99, 14.68),
           (1.91, 14.8), (.91, 14.8), (.11, 16.77), (.02, 16.76))] for i in range(33)], "navy", True, True)
     channels = round((stop-start)*2.5)
@@ -352,7 +380,7 @@ for start, stop in ((-3, -1), (-1, 0), (0, pi), (pi, pi+1), (pi+1, pi+3)):
         for i in range(channels*16+1):
             u = i/(channels*16)
             pinch = .055*cos(pi*u*channels)**12 + .085*abs(2*u-1)**14
-            rows.append([seat(u, r-pinch if back else r, h-pinch*1.6) for r, h in smooth_profile(section, 4)])
+            rows.append([seat(u, r-pinch if back else r, h-pinch*1.6, .13 if back else .07) for r, h in smooth_profile(section, 4)])
         sweep("bolster", rows, "hide", True, True)
     beads("buttons", [seat((k+.5)/channels, .85, 16.19) for k in range(channels)], .048, "welt")
     pipe("piping", [seat(i/32, 1.982, 14.78) for i in range(33)], .022, "welt")
@@ -407,7 +435,7 @@ def lid(x, z, h, bottom=None, opened=False):
         rod("slot", (x-.52, h-.71, z), (x+.52, h-.71, z), .062, "seal")
         beads("catch", [(x+.13, h-.66, z)], .083, "chrome")
     else:
-        sheet("lens", lambda u, v: point(tau*u, .69*cos(v*pi/2), h+.49*sin(v*pi/2)),
+        sheet("lens", lambda u, v: point(tau*u, .69*cos(v*pi/2), h+.66*sin(v*pi/2)),
               72, 20, "glass" if bottom is None else "seal", thick=0)
     t = 1.57 if not right_side else .02
     def switch(r):
@@ -486,10 +514,12 @@ key = light("SUN", "key", (15, 31, 18), "FFE9D2", 1.5, angle=pi/9)
 aim(key, (9, 10, 7))
 for at, k, size in LAMPS:
     light("POINT", "lamp", at, "FFB060", 125*k, shadow_soft_size=size)
-soft = light("AREA", "skylight", (9, 25, 10), "D9EBFF", 135, size=6)
+soft = light("AREA", "skylight", (9, 25, 10), "F4F4F2", 135, size=6)
 aim(soft, (10, 9, 10))
 soft.visible_camera = False
-fill("8AA2BC", .42)
+light("POINT", "cabin", (10.5, 11.5, 10.5), "FFF4E6", 95, shadow_soft_size=1)
+light("POINT", "cabin", (6.2, 11, 12.5), "FFF4E6", 40, shadow_soft_size=.6)
+fill("A9ABAA", .38)
 if a.sprite is None:
     bake(a, WINDOW, steps, proxy)
 else:

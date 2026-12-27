@@ -59,6 +59,7 @@ Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` o
 | Pack them | `py remaster-tools/blender/pack_room.py --cube 0` or `--sprite 100`, with `--out remaster-work/packs-c15` |
 | Pack a changed grid | `py remaster-tools/blender/pack_room.py --cube 15 --grm N` reads `remaster-work/art/room_015_gN` unless given `--baked`, and writes `room_015_XXXXXXXX.hdp` using the grid checksum |
 | Character | `py remaster-tools/assets/twinsen.py`, then `$B -b --factory-startup -P remaster-tools/blender/figure.py -- twinsen`, then `py remaster-tools/assets/pack_body.py MODEL.glb --body 0` |
+| His blow gun without the tunic | `py remaster-tools/assets/blowgun.py` writes `body_1000.hdp`; the engine shows it in place of body 0 during clip 28. Run it again after any change to body 0 |
 | Zoé | `py remaster-tools/assets/zoe.py`, then `figure.py -- zoe` (26) `zoe_umbrella` (27, outdoors) or `zoe_pram` (203; pack it as 203 and as 204), then `pack_body.py`. To see her by the Dino-Fly: `vargame 253 0`, `vargame 40 14`, `cube 49`, `teleport actor 4` |
 | Everyone else | from `assets`: `py people.py --all --jobs 16 --pack ../../remaster-work/packs-c35` (6 min, uses the installed Blender 5.2), or body numbers instead of `--all` |
 | The Dino-Fly | `py remaster-tools/assets/dinofly.py`, then `figure.py -- dinofly` (167), `dinofly_rider` (166) or `dinofly_wizard` (168), then `pack_body.py` |
