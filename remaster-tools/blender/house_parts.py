@@ -28,6 +28,7 @@ def options():
     ap.add_argument("--crop", type=int, nargs=4)
     ap.add_argument("--save")
     ap.add_argument("--sprite", type=int, help="a sprite actor of the room alone, in the room's light")
+    ap.add_argument("--grm", type=int, help="the room after the game puts in this piece of grid (SET_GRM)")
     ap.add_argument("--light", action="store_true", help="only what lights the characters, beside a finished bake")
     ap.add_argument("--probes", action="store_true", help="with --light: not the picture without the key again")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])

@@ -22,8 +22,8 @@ def print_stock(name, colour):
     return picture_material(name, file, .74) if (TEX / file).is_file() else paint(name, colour, .74)
 
 
-M.update(ferry=print_stock("ferry", "498BA1"), routes=print_stock("routes", "384754"),
-         shipping=print_stock("shipping", "AA7957"), monogram=print_stock("monogram", "946D56"),
+M.update(ferry=picture_material("ferry", "poster_ferry.png", .7), routes=picture_material("routes", "poster_bu.png", .7),
+         shipping=print_stock("shipping", "AA7957"), monogram=picture_material("monogram", "carton_mark.png", .8),
          kraft=paint("kraft", "AE815F", .86, bump=.45), gum=paint("gum", "938C6D", .46),
          seat=paint("seat", "98231F", .32, bump=.22, coat=.48),
          blind=paint("blind", "AB1917", .72, bump=.38), binding=paint("binding", "9E1915", .42, coat=.24))
@@ -222,11 +222,6 @@ fill("A9ABB2", .5)
 bake(a, WINDOW)
 
 # Artwork, unprojected width:height, excluding the physical white trim.
-# taquilla_ferry.png (3:2) -- bright cyan sky and sea, white passenger ferry at
-# lower left with a black hull, rusty ochre quay at right, dark "10 K$" at upper right.
-# taquilla_routes.png (4:5) -- dusky blue-green travel poster. A receding row of
-# pale teal and mauve sails above two short white wakes. Large pale "BU" low down.
+# poster_ferry.png, poster_bu.png and carton_mark.png come from pictures.py.
 # taquilla_shipping.png (3.3:1) -- three black boxed handling glyphs in a row,
 # upright arrows, fragile glass and keep dry, printed on warm ochre kraft.
-# taquilla_monogram.png (7:6) -- almost black interlocked, mirrored B shapes with
-# a common vertical stroke, nearly filling the muted brown cardboard side.

@@ -8,11 +8,11 @@ import bpy
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from game_camera import HEIGHT_STRETCH
-from house_kit import M, TEX, picture_material, box, frame, lathe, paint, rod, scene, sheet, smooth_profile, solid, wood
+from house_kit import M, TEX, Nodes, glow, picture_material, box, frame, lathe, paint, rod, scene, sheet, smooth_profile, solid, wood
 from house_parts import LAMPS, aim, bake, fill, light, options
-from stone_parts import _arc, _sweep, arch, checked_floor, post, stone_corner, stone_wall
+from stone_parts import _arc, _sweep, checked_floor, post, stone_corner, stone_wall
 from tavern_parts import railing
-from baggage_parts import carton, conveyor, crate, floor_arrow
+from baggage_parts import carton, crate, floor_arrow, portal, print_stock
 
 WINDOW = (-1536, -240, 1224, 1472)
 a = options()
@@ -23,16 +23,36 @@ def artwork(name, colour):
     return picture_material(name, file, .74) if (TEX / file).is_file() else paint(name, colour, .74)
 
 
-M.update(drum=paint("drum", "897994", .29, .55, coat=.42),
+def drum_metal():
+    """Pale violet with the narrow vertical highlight of the shop counter."""
+    n = Nodes("drum")
+    normal = n.new("ShaderNodeSeparateXYZ")
+    n.put(n.new("ShaderNodeNewGeometry").outputs["Normal"], normal.inputs[0])
+    facing = n.math("ADD", n.math("MULTIPLY", .64, normal.outputs[0]),
+                    n.math("MULTIPLY", -.768, normal.outputs[1]))
+    colour = n.ramp(facing, (0, "635B71"), (.78, "8E849E"), (.94, "ACA3B6"),
+                    (.986, "D4C9CA"), (.998, "FFF4E8"))
+    return n.done(n.surface(colour, .24, metal=.46, coat=.5))
+
+
+M.update(drum=drum_metal(),
+         chalk=paint("baggage_tile", "9D99A2", .68, dirt=.22),
+         rail_steel=paint("rail_steel", "637984", .35, .29, coat=.22),
+         rail_cast=paint("rail_cast", "645F6D", .39, .32, bump=.32, coat=.24),
+         kraft=paint("kraft", "8D6A50", .86, bump=.45),
+         gum=paint("gum", "274448", .46),
+         roller=paint("roller", "8E8B86", .76, .12),
+         sleeve=paint("sleeve", "4C4356", .74, .11),
+         chassis=paint("chassis", "3E3640", .48, .37),
          cork=paint("cork", "A77851", .84, bump=.8),
-         packing=wood("packing", "563420", "986436", "C79352"),
+         packing=wood("packing", "49352B", "75543B", "997451"),
          strap=paint("strap", "789193", .35, .63, bump=.38),
          tread=paint("tread", "958F88", .7, .28, bump=.8, dirt=.56),
+         pane=glow("pane", "506D71", .42),
          sash=paint("sash", "53747B", .23, .36, coat=.58),
-         shipping=artwork("shipping", "AA7957"), monogram=artwork("monogram", "946D56"),
          exit_sign=artwork("exit", "998883"),
-         label=artwork("label", "CA9467"),
-         fragile=artwork("fragile", "D6CEBD"))
+         label=print_stock("label", "CA9467"),
+         fragile=print_stock("fragile", "D6CEBD"))
 
 
 # 3/26/31/32. The dark edge is half a cell wide. Keep it continuous where
@@ -96,6 +116,31 @@ landing(2, [(49,14,57,16),(47,16,57,38),(47,38,49,40),(52,38,57,40),
             (47,40,57,45),(41,45,57,53),(41,53,43,55),(46,53,57,55),(41,55,57,63)])
 
 
+def stone_end(side, c, start, end, bottom, top, course=1):
+    """Face an exposed wall end, including the short returns in the lift wells."""
+    for h in range(bottom,top,course):
+        low, high = h+.035, min(top,h+course)-.035
+        if side == "x":
+            box("passage_return",c-.04,low,start,c+.012,high,end,"limestone",.01,carve=False)
+        else:
+            box("passage_return",start,low,c-.04,end,high,c+.012,"limestone",.01,carve=False)
+
+
+def doorway(side, c, centre, floor, base, spring):
+    """Continue the D rim into the low wall and line the two inner faces."""
+    x,z,t = (c-.5,centre-2,1) if side == "x" else (centre-2,c-.5,0)
+    with frame(x,0,z,t,4,1):
+        box("threshold",1,floor-1,0,3,floor,1,"limestone",.012,carve=False)
+        for start in (0,3):
+            stone_wall("z",.5,start,start+1,floor,base,False)
+            u = 1 if start == 0 else 3
+            _sweep("coping", [[(v,base+sin(k*pi/20),.5+.5*cos(k*pi/20))
+                                for k in range(21)] for v in (start+.012,start+.988)])
+            for h in range(floor,base):
+                box("jamb_return",u-.025,h+.035,0,u+.025,h+.965,1,"limestone",.01,carve=False)
+        portal(2,.5,base,spring)
+
+
 def step_post(side, c, u, low, high, rise):
     stone_wall(side,c,u,u+1,low,high,False)
     post(side,c,u+.5,high,high+rise,backing=-1)
@@ -130,11 +175,11 @@ def rail_bend(x,z,y,sign):
     for h, thick in ((y,.17),(y+2.78,.22)):
         _sweep("elbow", [[(x+sign*r*cos(t),h+b,z+sign*r*sin(t))
                            for r,b in ((.35,0),(.65,0),(.65,thick),(.35,thick))]
-                          for t in (i*pi/40 for i in range(21))], "petrol")
+                          for t in (i*pi/40 for i in range(21))], "rail_steel")
     for t in (pi/12,pi/4,5*pi/12):
         lathe("spindle",(x+sign*.5*cos(t),z+sign*.5*sin(t)),
               [(.095,y+.14),(.09,y+.32),(.056,y+.48),(.056,y+2.52),
-               (.09,y+2.68),(.09,y+2.85)],"casting",20)
+               (.09,y+2.68),(.09,y+2.85)],"rail_cast",20)
 
 
 # 1/2,4-19,22-25,28,33-43,57-59,74/75,96. Runs stop at the
@@ -158,7 +203,7 @@ for x,y in ((19,14),(33,16)):
         box("sill",0,-.04,.38,2,.12,1.035,"worktop",.015,carve=False)
         for i in range(2):
             for j in range(2):
-                box("pane",i,2*j,.43,i+1,2*j+2,.49,"sash",.009,carve=False)
+                box("pane",i,2*j,.43,i+1,2*j+2,.49,"pane",.009,carve=False)
         for u in (.045,1,1.955):
             box("mullion",u-.045,0,.42,u+.045,4,.57,"violet",.009,carve=False)
         for h in (.1,2,3.92):
@@ -182,7 +227,7 @@ for i in range(10):
 LAMPS.append(((25,24.9,1),.7,.85))
 
 # Transfer galleries. The first belt passes through the upper gallery.
-walls("x", [(10,1,35,16,22),(13,1,13,16,20),(31,1,3,6,14),(36,2,3,6,14),
+walls("x", [(10,1,35,16,22),(13,1,13,16,20),(31,1,3,6,14),(36,2,3,4,14),
             (35,4,28,4,6)])
 walls("z", [(13,11,13,12,20),(3,32,36,10,14),(35,8,10,12,22)])
 walls("x", [(10,14,15,12,15),(10,17,18,12,15),(10,18,35,12,16),(13,1,4,12,16),
@@ -190,8 +235,8 @@ walls("x", [(10,14,15,12,15),(10,17,18,12,15),(10,18,35,12,16),(13,1,4,12,16),
             (24,2,5,6,12),(24,7,41,6,12),(32,4,28,4,5)],False)
 walls("z", [(4,11,13,12,16),(3,32,33,6,10),(3,35,36,6,10)],False)
 corners([(11,1,-1,-1,19,22),(13,13,1,1,12,20),(10,35,1,1,12,22),
-         (36,1,1,-1,6,22),(36,3,1,1,6,14),(32,3,-1,1,6,14)])
-step_post("x",36.5,1,6,14,8)
+         (36,1,1,-1,4,22),(36,3,1,1,4,14),(32,3,-1,1,6,14)])
+step_post("x",36.5,1,4,14,8)
 stone_wall("z",35.5,7,8,16,22)
 # The deep wall behind the exposed rollers and the lower transfer bypass.
 box("support",11,12,18,12.05,15,35,"mortar",0)
@@ -205,46 +250,58 @@ with frame(13,12,7,1):
     round_end(0,0,4)
 
 # Lower receiving hall, its tall intake, stepped returns and outer faces.
-walls("x", [(41,8,28,6,9),(47,4,7,10,18),(50,4,7,8,18),(57,8,14,0,10),
+walls("x", [(41,8,28,6,9),(57,8,14,0,10),
             (57,15,63,0,4),(46,16,28,2,8),(37,51,63,9,16),(40,47,50,2,16)])
-walls("z", [(7,42,46,6,9),(7,52,57,0,10),(13,49,54,2,8),(13,56,57,2,8),
-            (28,36,42,6,10),(41,36,40,4,8),(50,38,40,13,16),(63,38,41,15,16),
+walls("z", [(7,42,46,6,9),(7,46,47,6,10),(7,51,57,0,10),(13,49,54,2,8),(13,56,57,2,8),
+            (28,36,42,6,10),(41,36,40,4,8),(50,38,40,13,16),(63,37,41,15,16),
             (63,42,57,0,4)])
 walls("x", [(46,13,14,5,6),(46,14,16,2,5),(46,28,44,2,5),(40,45,47,2,8),(40,50,53,2,9),(40,53,55,2,5),(40,55,63,2,9),
             (37,49,51,9,14),(51,38,40,2,6),(45,53,55,2,8)],False)
 walls("z", [(13,54,56,2,6),(7,47,51,6,10),(44,41,46,2,5),(39,49,51,2,6),
-            (54,43,45,2,8),(63,38,40,0,8),(63,40,41,0,15),(50,40,41,9,15)],False)
+            (54,43,45,2,8),(63,37,38,0,15),(63,38,40,0,8),(63,40,41,0,15),(50,40,41,9,15)],False)
 corners([(42,8,-1,-1,6,9),
          (57,8,1,-1,0,10),(46,28,1,1,2,8),(40,42,1,-1,4,8),
-         (38,50,-1,1,14,16),(38,63,-1,1,0,16),(57,63,1,1,0,4)])
+         (38,50,-1,1,14,16),(57,63,1,1,0,4)])
 step_post("x",57.5,14,0,4,6)
 step_post("z",63.5,41,0,4,12)
-step_post("z",7.5,51,6,10,8)
-step_post("z",7.5,46,6,9,9)
-for x in (47,50):
-    post("x",x+.5,3.5,10 if x==47 else 8,18,backing=1)
+# Intake. The outer half of each front post stands on the adjoining low wall.
+# The stone turns into the side copings, leaving the central steel lintel clear.
+for x,sign in ((47,-1),(50,1)):
+    stone_wall("x",x+.5,5,7,10,18)
+    post("x",x+.5,4.5,10,18,backing=1)
+    stone_corner(x+1 if sign < 0 else x,7,sign,1,10,18)
+    post("z",7.5,x if sign < 0 else x+1,10,18)
+    stone_end("x",48 if sign < 0 else 50,7,8,11,17)
+    u = 48 if sign < 0 else 50
+    _sweep("coping_end", [[(u+d,18+.99*sin(k*pi/20),7.5+.495*cos(k*pi/20))
+                            for k in range(21)] for d in (-.02,.02)])
+# The narrower rear coping sits along the back half of the first lintel slab.
+for i in range(3):
+    _sweep("rear_coping", [[(u,18+.5*sin(k*pi/20),4.25+.25*cos(k*pi/20))
+                             for k in range(21)] for u in (47.52+i,48.48+i)])
+
 for z in range(43,47):
     h = 10+2*(z-43)
     stone_wall("x",40.5,z,z+1,8,h)
 walls("x", [(40,42,43,4,8)])
 walls("x", [(40,43,45,2,8)],False)
-walls("z", [(7,47,48,10,18),(7,50,51,10,18)])
+
 stone_wall("z",50.5,40,41,15,16)
+stone_end("x",37,63,64,0,16)
+stone_end("x",38,63,64,8,15)
+stone_end("x",40,63,64,8,15)
 
-# 20/21. Two high arches over the bridge, three pedestrian doorways.
+
+# 20/21. The bridge rollers pass between continuous jambs, without a sill.
 for z in (28,37):
-    arch("z",z+.5,34,14,20)
-    for x in (32,35):
-        post("z",z+.5,x+.5,6,14,False)
-        u = x if x==32 else x+.5
-        stone_wall("z",z+.5,u,u+.5,6,14,False)
-
-arch("z",28.5,44,6,13)
-arch("x",7.5,39,12,19)
-arch("x",.5,59,8,15)
-for side,y in (("x",8),("z",6)):
-    with frame(0 if side=="x" else 43,y,58 if side=="x" else 28,int(side=="x"),2,1):
-        box("sill",0,-.14,0,2,0,1,"reveal",.012,carve=False)
+    portal(34,z+.5,6,20)
+stone_wall("z",28.5,33,35,6,13,False)
+stone_wall("z",28.5,35,36,6,10)
+stone_end("x",33,28,29,6,13)
+stone_end("x",35,28,29,6,13)
+doorway("z",28.5,44,6,9,13)
+doorway("x",7.5,39,12,16,19)
+doorway("x",.5,59,8,12,15)
 
 # Upper side hall and stepped cutaway round the west storage floor.
 walls("x", [(0,36,42,12,16),(0,42,56,8,16),(0,62,63,6,16),(7,41,42,4,16),(7,45,46,4,10),
@@ -283,6 +340,26 @@ raised_base(set(scene.objects)-before,4)
 
 
 # 104/108/112/116 and their shaded ends 131/132/134.
+def conveyor(x,y,z,length,turn):
+    """Nine slim rollers per cell. The coloured sleeves travel across the bed and back."""
+    with frame(x,y,z,turn,2,length):
+        for u in (0,1.905):
+            box("channel",u,2.01,0,u+.095,3,length,"chassis",.016,carve=False)
+            box("lip",u,2,0,u+.095,2.11,length,"iron",.009,carve=False)
+        box("bed",.085,2.12,0,1.915,2.73,length,"chassis",.012,carve=False)
+        for i in range(9*length):
+            v = (i+.5)/9
+            # One full chevron every two cells. Keep the sleeve width constant.
+            a = .095+1.23*abs((v%2)-1)
+            for left,right,mat in ((.09,a,"roller"),(a,a+.58,"sleeve"),(a+.58,1.91,"roller")):
+                if right-left > .003:
+                    rod("roller",(left,2.892,v),(right,2.892,v),.054,mat)
+            if i%3 == 1:
+                for end in (0,2):
+                    rod("pin",(end-.018,2.56,v),(end+.018,2.56,v),.043,"rail_cast")
+
+
+# The paths and roller crown heights are unchanged.
 for x,h,z,n,t in ((9,12,5,16,1),(13,12,15,11,1),(11,16,18,18,0),
                   (33,6,0,28,2),(33,14,28,10,2),(35,6,38,11,1),(38,9,47,17,0)):
     conveyor(x,h-3,z,n,turn=t)
@@ -290,9 +367,9 @@ for x,h,z,n,t in ((9,12,5,16,1),(13,12,15,11,1),(11,16,18,18,0),
 
 def strip(x,y,z,w,d,metal=False):
     with frame(x,y,z):
-        box("curb",0,-1,0,w,-.25,d,"petrol" if metal else "mortar",.01,carve=False)
+        box("curb",0,-1,0,w,-.25,d,"rail_steel" if metal else "mortar",.01,carve=False)
         if metal:
-            box("bead",-.01,-.74,-.01,w+.01,-.65,d+.01,"violet",.009,carve=False)
+            box("bead",-.01,-.74,-.01,w+.01,-.65,d+.01,"rail_cast",.009,carve=False)
         nx,nz = max(1,w//2),max(1,d//2)
         for i in range(nx):
             for j in range(nz):
@@ -313,7 +390,7 @@ strip(13,12,38,1,1)
 strip(11,12,36,2,2,True)
 for z in range(4,8):
     strip(48,18,z,2,1,True)
-strip(48,11,3,2,5,True)
+strip(48,11,4,2,4,True)
 strip(41,6,44,5,1,True)
 with frame(46,5,44):
     round_end(0,0,1,1)
@@ -333,7 +410,7 @@ def guide(x,y,z,height,turn):
     with frame(x,y,z,turn,2,0):
         box("groove",.8,0,-.02,1.2,height,.025,"iron",.01,carve=False)
         for u in (.81,1.08):
-            box("guide",u,0,0,u+.11,height,.087,"petrol",.012,carve=False)
+            box("guide",u,0,0,u+.11,height,.087,"rail_steel",.012,carve=False)
 
 
 guide(25,6,5,6,1)
@@ -350,11 +427,29 @@ walls("z", [(35,11,13,11,15),(38,11,13,8,11),(37,33,35,6,13),
 for x,h,z in ((47,2,13),(47,6,13),(33,6,37),(11,12,38)):
     strip(x,h,z,2,1,True)
 
+# Return the ashlar across exposed end grain in the tunnels, wells, ladder
+# piers and stepped wall. The opening widths and lift travel stay unchanged.
+for side,ends in (
+    ("x", ((11,38,39,11,12),(13,38,39,8,12),
+           (13,41,42,4,11),(33,3,4,6,10),(35,3,4,6,10),(33,37,38,6,13),
+           (35,37,38,6,13),(38,50,51,13,16),(40,50,51,13,16),
+           (47,13,14,2,6),(49,13,14,2,6),
+           (54,13,14,6,8),(56,13,14,6,8))),
+    ("z", ((14,10,11,12,16),
+           (18,10,11,12,16),(35,11,13,12,15),
+           (39,10,11,3,11),(41,10,11,4,11),(49,7,8,4,12),
+           (40,51,52,2,6),(55,45,46,2,8),(16,46,47,5,8),
+           (28,41,42,6,9),(50,40,41,9,16)))):
+    for end,start,stop,low,high in ends:
+        stone_end(side,end,start,stop,low,high)
+for z in range(44,47):
+    stone_end("z",z,40,41,8+2*(z-43),10+2*(z-43))
+
 # 37. Riveted steel aprons above the galleries and in the wells.
 def apron(x,y,z,w=2,d=2):
     with frame(x,y,z):
-        box("apron",0,-1,0,w,-.12,d,"petrol",.025,carve=False)
-        box("plate",0,-.17,0,w,0,d,"tread",.017,carve=False)
+        box("apron",0,-1,0,w,-.12,d,"rail_steel",.025,carve=False)
+        box("plate",0,-.17,0,w,0,d,"tread" if y >= 13 else "rail_steel",.017,carve=False)
         for i in range(3*w):
             u = (i+.5)/3
             rod("rivet",(u,-.54,d),(u,-.54,d+.025),.067,"iron")
@@ -391,7 +486,7 @@ def hatch(x,y,z,w,d):
     for i in range(w):
         for j in range(d):
             with frame(x+i,y,z+j):
-                box("hatch",.003,-1,.003,.997,0,.997,"petrol",.018,carve=False)
+                box("hatch",.003,-1,.003,.997,0,.997,"rail_steel",.018,carve=False)
                 for u in (.11,.89):
                     for v in (.11,.89):
                         lathe("bolt",(u,v),[(.045,0),(.04,.04),(0,.055)],"nickel",12)
@@ -428,13 +523,18 @@ for x,y,z,n,t,lights in ((24,12,2,3,3,[2]),(24,12,8,23,3,[0,22]),(24,12,33,8,3,[
                          (1,12,41,2,0,[1]),(5,12,41,2,0,[0]),(9,12,41,15,0,[]),
                          (9,8,48,1,0,[]),(10,8,49,5,3,[]),(6,8,54,4,0,[]),
                          (5,8,55,8,3,[]),(40,9,51,2,3,[1]),(40,9,55,8,3,[0])):
+    # Close the exposed tops of the retaining walls up to the iron foot.
+    with frame(x,y,z,t,n,1):
+        for i in range(n):
+            box("rail_coping",i+.014,-.12,.012,i+.986,.033,.988,"limestone",.012,carve=False)
     railing(x,y,z,n,turn=t,lamps=[(i,7) for i in lights])
 for x,y,z in ((8,12,41),(8,8,48)):
     with frame(x,y,z):
-        box("foot",0,0,.35,1,.17,.65,"petrol",.013,carve=False)
+        box("rail_coping",.014,-.12,.012,.986,.033,.988,"limestone",.012,carve=False)
+        box("foot",0,0,.35,1,.17,.65,"rail_steel",.013,carve=False)
         for u in (.16,.5,.84):
-            rod("baluster",(u,.12,.5),(u,3.9-u,.5),.067,"casting")
-        rod("rail",(0,3.9,.5),(1,2.9,.5),.138,"petrol")
+            rod("baluster",(u,.12,.5),(u,3.9-u,.5),.067,"rail_cast")
+        rod("rail",(0,3.9,.5),(1,2.9,.5),.138,"rail_steel")
 round_end(46,44,5,3)
 rail_bend(46,44,6,1)
 # The small return turns the other way.
@@ -447,14 +547,14 @@ def ladder(x,y,z,h,t):
         path = [(.62,0)] + [(.12+.5*cos(i*pi/20),h-1+sin(i*pi/20)) for i in range(21)]
         for u in (.17,1.83):
             for (v,k),(w,l) in zip(path,path[1:]):
-                rod("cheek",(u,k,v),(u,l,w),.083,"casting")
+                rod("cheek",(u,k,v),(u,l,w),.083,"rail_steel")
         for i in range(2*h-2):
             k = .32+.5*i
-            rod("rung",(.15,k,.62),(1.85,k,.62),.068,"petrol")
+            rod("rung",(.15,k,.62),(1.85,k,.62),.068,"rail_steel")
             for u in (.17,1.83):
                 rod("pin",(u,k,.69),(u,k,.72),.034,"nickel")
         for v,k in path[3:17:4]:
-            rod("rung",(.15,k,v),(1.85,k,v),.068,"petrol")
+            rod("rung",(.15,k,v),(1.85,k,v),.068,"rail_steel")
 
 
 for args in ((54,2,14,6,0),(3,8,42,6,0),(25,6,31,8,1),(52,2,38,5,1),(46,2,53,7,1)):
@@ -730,11 +830,4 @@ else:
 # Painter's list, upright, width:height, without hardware.
 # equipajes_exit.png 3:2 (184) - Weathered red EXIT with a solid left arrow,
 # tall narrow stencil capitals across three courses of grey limestone.
-# equipajes_shipping.png 3.25:1 (157) - Three black boxed handling marks in a row
-# on ochre kraft, up arrows, fragile wine glass and umbrella, as in the ticket office.
-# equipajes_monogram.png 7:6 (157) - Two large thin black mirrored Bs sharing a
-# vertical stroke on muted brown card. Leave a small margin around the mark.
-# equipajes_fragile.png 2:3 (sprite 113) - Off-white shipping paper, large tipped
-# black wine glass with two vermilion splashes. A metal band crosses the centre.
-# equipajes_label.png 5:3 (sprite 113) - Small buff address slip, dark red upper
-# rule, two dark lines of tiny handwritten lettering, reddish cancellation stamp.
+# Reuse equipaje_shipping.png, equipaje_monogram.png, equipaje_fragile.png and equipaje_label.png.

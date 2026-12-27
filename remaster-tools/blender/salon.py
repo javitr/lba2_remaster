@@ -7,7 +7,7 @@ import bpy
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house_kit import M, TEX, box, frame, paint, picture_material, rod, sheet
+from house_kit import M, box, frame, picture_material, rod, sheet
 from house_parts import LAMPS, aim, bake, fill, light, options
 from desert_parts import band, candlestick, corner, floor, low_wall, mosaic, pier, urn, wall
 from bazaar_parts import column, horseshoe, palm, register, shelves
@@ -76,18 +76,17 @@ horseshoe(8, 4, 12)
 
 
 # 89 and 90. Local +x is always the reader's right.
-def poster(name, colour, w, h):
-    file = "salon_" + name + ".png"
-    M[name] = picture_material(name, file, .7) if (TEX / file).is_file() else paint(name, colour, .7)
+def poster(name, w, h):
+    M[name] = picture_material(name, "poster_" + name + ".png", .7)
     box("mount", 0, 0, -.015, w, h, .042, "paste", .009, carve=False)
     sheet(name, lambda u, v: (.055+(w-.11)*u, .11+(h-.22)*v, .048),
           1, 1, name, thick=0)
 
 
 with frame(4, 4.12, 4):
-    poster("ferry", "498BA8", 2, 2.82)
+    poster("ferry", 2, 2.82)
 with frame(1, 2.74, 8.13, 1, 1.8):
-    poster("bu", "40485C", 1.8, 4.55)
+    poster("bu", 1.8, 4.55)
 
 
 # The pot sits on 19, one brick towards the viewer from the canopy centre.

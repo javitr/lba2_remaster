@@ -3,15 +3,16 @@ import sys
 from math import cos, pi, radians, sin
 from pathlib import Path
 
+import bmesh
 import bpy
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house_kit import M, Nodes, box, frame, lathe, paint, rod, scene, solid
+from house_kit import M, Nodes, P, add, box, frame, lathe, paint, rod, scene, solid
 from house_parts import LAMPS, aim, bake, fill, light, options
-from stone_parts import _sweep, arch, post, stone_corner, stone_wall
+from stone_parts import _sweep, post, stone_corner, stone_wall
 from tavern_parts import railing
-from baggage_parts import carton, conveyor
+from baggage_parts import carton, portal
 from game_camera import HEIGHT_STRETCH
 
 WINDOW = (-1304, -232, 1072, 1184)
@@ -20,7 +21,36 @@ M.update(rail_steel=paint("rail_steel", "637984", .35, .29, coat=.22),
          rail_cast=paint("rail_cast", "645F6D", .39, .32, bump=.32, coat=.24),
          tread=paint("tread", "958F88", .7, .28, bump=.8, dirt=.56),
          paving=paint("paving", "A8A099", .71, bump=.36, dirt=.3),
+         flag=paint("flag", "A1A39D", .73, bump=.35, dirt=.22),
+         green_flag=paint("green_flag", "828984", .75, bump=.33, dirt=.24),
+         roof=paint("roof", "BDBFBC", .66, bump=.37, dirt=.19),
+         roller=paint("roller", "8E8B86", .59, .13, bump=.11, dirt=.1),
+         sleeve=paint("sleeve", "4C4356", .62, .09, bump=.12, dirt=.09),
+         chassis=paint("chassis", "3E3640", .48, .16, bump=.24, dirt=.07),
          stencil=paint("stencil", "A92115", .55, bump=.21))
+
+
+# Neutralise the kit's warm limestone before copying it for the footings.
+tree = M["limestone"].node_tree
+base = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+tone = tree.nodes.new("ShaderNodeHueSaturation")
+tone.inputs["Saturation"].default_value = .38
+tree.links.new(base.links[0].from_socket, tone.inputs["Color"])
+tree.links.new(tone.outputs[0], base)
+
+
+def weathered(name, grey):
+    n = Nodes(name)
+    p = n.uv(1,1,"Object")
+    grain = n.noise(p,36,4,.72)
+    rust = n.noise(p,2.4,6,.68,.28)
+    oxide = n.ramp(grain, (.26,"493329"), (.58,"805238"), (.74,"996446"))
+    mask = n.ramp(rust, (.51,0), (.61,.45), (.68,.86))
+    colour = n.mix(mask,grey,oxide)
+    return n.done(n.surface(colour,.56,n.bump(grain,.48,.016),metal=.22))
+
+
+M.update(grille=weathered("grille","47414C"), louvre=weathered("louvre","544E5B"))
 
 
 def trim(name, *bounds, mat="chassis", bevel=.012):
@@ -53,12 +83,54 @@ X_RUNS = (
     (2,15,36,17,2), (17,15,37,19,1), (18,15,28,25,2), (25,15,28,28,1),
     (13,20,49,15,1), (15,20,48,25,2),
 )
+
+
+def conveyor(x, y, z, length, width, turn=0):
+    """Nine drums per brick. Each run shares one mesh, with a colour
+    boundary sliding across the shafts in steps of three drums."""
+    with frame(x,y,z,turn,width,length):
+        trim("pan", .08,-.98,0,width-.08,-.87,length, mat="iron")
+        for u in (0,width-.095):
+            trim("channel", u,-.99,0,u+.095,0,length, bevel=.018)
+            trim("lip", u,-1,0,u+.095,-.9,length, mat="iron", bevel=.009)
+        for v in (.04,length-.12):
+            trim("tie", .08,-.86,v,width-.08,-.81,v+.08)
+        for j in range(3*length):
+            v = (j+.5)/3
+            for u in (0,width):
+                rod("pin", (u-.018,-.43,v), (u+.018,-.43,v), .056, "iron")
+        bm = bmesh.new()
+        radius = .054
+        circle = [(2*radius*(sin(k*pi/8)-1),radius*cos(k*pi/8)) for k in range(16)]
+        for i in range(9*length):
+            v = (i+.5)/9
+            step = (0,1,2,3,2,1)[(i//3)%6]
+            left = .09 + (width-.18)*step/6
+            right = left + (width-.18)/2
+            # The end rings finish inside the channel. Shared rings keep the
+            # sleeve flush with the pale metal and the crown exactly at y.
+            cuts = [(.09,0),(left,1),(right,0),(width-.09,0)]
+            rings = []
+            for u,mat in cuts:
+                if rings and abs(u-rings[-1][0]) < .0001:
+                    rings[-1] = (u,mat,rings[-1][2])
+                    continue
+                ring = [bm.verts.new(P(u,h,v+d)) for h,d in circle]
+                if rings:
+                    _,material,prev = rings[-1]
+                    for k in range(16):
+                        face = bm.faces.new((prev[k-1],ring[k-1],ring[k],prev[k]))
+                        face.material_index = material
+                        face.smooth = True
+                rings.append((u,mat,ring))
+        drums = add("drums",bm,"roller",smooth=True)
+        drums.data.materials.append(M["sleeve"])
+
+
 for x, y, z, end, width in Z_RUNS:
-    conveyor(x, y-3, z, end-z, width=width)
-    trim("pan", x+.08,y-.98,z,x+width-.08,y-.87,end, mat="iron")
+    conveyor(x,y,z,end-z,width)
 for x, y, z, end, width in X_RUNS:
-    conveyor(x, y-3, z, end-x, turn=1, width=width)
-    trim("pan", x,y-.98,z+.08,end,y-.87,z+width-.08, mat="iron")
+    conveyor(x,y,z,end-x,width,turn=1)
 
 
 # 122,171. The cylindrical piers disappear into the black below the grid.
@@ -113,8 +185,40 @@ def tower_cap(x, z, top, feed=False):
     crown("z", z+3.5, x+1, x+3, top)
 
 
+# Dress the exposed ends only, including the returns inside the shafts.
+# Record neighbours first so a through stone never gets a second face.
+masonry = set()
+ends = []
+
+
 def wall(side, c, start, end, bottom, top):
     stone_wall(side, c, start, end, bottom, top, False)
+    def cell(u, h):
+        return (int(c),h,u) if side == "x" else (u,h,int(c))
+    for h in range(bottom,top):
+        masonry.update(cell(u,h) for u in range(start,end))
+        for u,sign in ((start,-1),(end-1,1)):
+            ends.append((side,c,u if sign < 0 else u+1,h,sign,
+                         cell(u+sign,h),M["limestone"]))
+
+
+def dress_ends():
+    for side,c,u,h,sign,neighbor,stone in ends:
+        if neighbor in masonry:
+            continue
+        def p(d,v,t):
+            return (c+t,v,u+d) if side == "x" else (u+d,v,c+t)
+        a,b = sorted((-.046*sign,.012*sign))
+        o = trim("passage_return", *p(a,h+.04,-.49), *p(b,h+.96,.49),
+                 mat="limestone", bevel=.011)
+        o.data.materials[0] = stone
+
+
+def bonded(x, z, x0, z0, bottom, top):
+    """Alternate the through course at a +x,+z corner, including footings."""
+    for h in range(bottom,top):
+        wall("x",x-.5,z0,z-h%2,h,h+1)
+        wall("z",z-.5,x0,x-1+h%2,h,h+1)
 
 
 def foundation(x, z, length, low):
@@ -130,8 +234,7 @@ def foundation(x, z, length, low):
     tree.links.new(local.outputs[0], height.inputs[0])
     M["limestone"] = foot
     try:
-        wall("z",z+length-.5,x,x+4,low,low+2)
-        wall("x",x+3.5,z,z+length-1,low,low+2)
+        bonded(x+4,z+length,x,z,low,low+2)
     finally:
         M["limestone"] = stone
 
@@ -159,8 +262,15 @@ def panel(x, y, z, turn=0, socket=False):
     """138,169,170. A recessed pair of contacts or a louvred steel shutter."""
     with frame(x,y,z,turn,2,1):
         trim("housing", .01,0,.03,1.99,4,.93, mat="petrol")
-        trim("face", .014,.02,.92,1.986,3.98,1.015, mat="casting", bevel=.024)
-        trim("inset", .24,.84,1.01,1.76,3.16,1.03, mat="petrol" if socket else "iron")
+        if socket:
+            trim("face", .014,.02,.92,1.986,3.98,1.015, mat="casting", bevel=.024)
+            trim("inset", .24,.84,1.01,1.76,3.16,1.03, mat="petrol")
+        else:
+            trim("recess", .2,.8,.93,1.8,3.2,.945, mat="iron")
+            for lo,hi in ((.02,.84),(3.16,3.98)):
+                trim("frame", .014,lo,.91,1.986,hi,1, mat="grille")
+            for u in (.014,1.76):
+                trim("frame", u,.84,.91,u+.226,3.16,1, mat="grille")
         if socket:
             for u in (.68,1.32):
                 rod("contact", (u,2,1.025), (u,2,1.05), .116, "iron")
@@ -168,8 +278,8 @@ def panel(x, y, z, turn=0, socket=False):
             for i in range(5):
                 h = .88+i*.45
                 def end(u):
-                    return [(u,h,1.09),(u,h+.13,1.1),(u,h+.42,1.016),(u,h+.26,1.016)]
-                solid("louvre", end(.25), end(1.75), "violet", bevel=.012, carve=False)
+                    return [(u,h,1.014),(u,h+.09,1.021),(u,h+.42,.951),(u,h+.31,.951)]
+                solid("louvre", end(.25), end(1.75), "louvre", bevel=.012, carve=False)
         for u in (.15,1.85):
             for h in (.29,3.71):
                 rod("washer", (u,h,1), (u,h,1.04), .079, "iron")
@@ -187,14 +297,20 @@ def shaft(x, z, low, top, opening, feed=False):
         panel(x+1,top-5,z,socket=True)
     for y in range(low+2,top,5):
         if z == 44 and y == 9:
-            wall("x",x+3.5,z,z+4,y,top)
-            wall("z",z+3.5,x,x+3,y,top)
+            bonded(x+4,z+4,x,z,y,top)
             continue
         if z == 0 and y == 9:
             for u in (z,z+3):
                 band("x",x+4,u,u+1,y)
                 wall("x",x+3.5,u,u+1,y+1,y+5)
             wall("z",.5,14,15,9,14)
+        elif y != opening:
+            band("x",x+4,z,z+4,y)
+            band("z",z+4,x,x+3,y)
+            bonded(x+4,z+4,x,z,y+1,y+5)
+            if z == 0:
+                guide("z",z+4,x+2,y+1,y+5)
+            continue
         else:
             band("x",x+4,z,z+4,y)
             wall("x",x+3.5,z,z+4,y+1,y+5)
@@ -234,9 +350,8 @@ band("x",28,9,10,14)
 band("x",28,12,13,14)
 band("z",13,24,27,14)
 wall("z",9.5,24,27,15,19)
-wall("z",12.5,24,27,15,19)
-for z in (9,12):
-    wall("x",27.5,z,z+1,15,19)
+wall("x",27.5,9,10,15,19)
+wall("z",12.5,24,28,15,19)
 panel(27,14,10,1)
 panel(25,9,18)
 trim("lintel", 27,18,10,28,19,12, mat="limestone")
@@ -252,6 +367,15 @@ def slab(x, y, z, w, d, rim=False):
     if rim:
         trim("edging", x,y-1,z,x+w,y-.32,z+d, mat="petrol")
         trim("bead", x,y-.75,z,x+w+.012,y-.66,z+d+.012, mat="violet")
+    if y == 14:
+        # Weathered roof flags have a shallow fall, independent of walkable paving.
+        pitch = (.095,-.054,.082,-.071,.068,-.044)[z-13]
+        def edge(v):
+            h = y + pitch*(v-.5)
+            return [(x+.012,y-(.4 if rim else .99),z+v),(x+w-.012,y-(.4 if rim else .99),z+v),
+                    (x+w-.012,h,z+v),(x+.012,h,z+v)]
+        solid("roof_flag",edge(.012),edge(.988),"roof",bevel=.024,carve=False)
+        return
     trim("flag", x+.012,y-(.4 if rim else .99),z+.012,
          x+w-.012,y,z+d-.012, mat="paving", bevel=.019)
 
@@ -259,17 +383,24 @@ def slab(x, y, z, w, d, rim=False):
 for z in range(13,19):
     slab(25,14,z,2,1,z != 18)
 
-# Three suspended ways pass under a common arch. The kit's sill sits
-# immediately below the lowest rollers, never across the opening.
-arch("z",35.5,26,4,19)
-arch("z",47.5,26,4,19)
-arch("z",39.5,39,4,9)
-wall("z",35.5,25,27,0,3)
-for x in (24.5,27.5):
-    post("z",35.5,x,0,4,False)
-for z in (35,47):
-    trim("head_bead", 25,18.86,z+.58,27,19,z+.76, mat="limestone")
-trim("head_bead", 38,8.86,39.58,40,9,39.76, mat="limestone")
+# Block 20. The flat intrados is exactly one brick from the portal axis.
+# Match the D-shaped jambs to stonework below the parapets.
+portal(26,35.5,0,19)
+portal(26,47.5,8,19)
+portal(39,39.5,6,9)
+wall("z",35.5,25,27,0,4)
+for x in (24,27):
+    wall("z",47.5,x,x+1,4,8)
+# The left jamb is backed by the lift wall (38), unlike the free right pier.
+for h in range(8,19):
+    trim("jamb_return", 24,h+.04,47,24.55,h+.96,48, mat="limestone")
+for x in (37,40):
+    wall("z",39.5,x,x+1,4,6)
+for x,z in ((25,47),(38,39)):
+    trim("threshold", x,3,z,x+2,4,z+1, mat="mortar")
+for x0,x1,z,y in ((37,37.99,39,6),(40.01,41,39,6),(27.01,28,47,8)):
+    _sweep("coping_return", [[(u,y+sin(k*pi/20),z+.5+.5*cos(k*pi/20))
+                              for k in range(21)] for u in (x0,x1)])
 
 # The lift well, the three shutters and their numbered stones.
 stone_corner(23,50,-1,1,0,19)
@@ -282,7 +413,7 @@ guide("x",25,49,15,19)
 for x in (22,23):
     slab(x,19,48,1,2,True)
 crown("z",47.5,22,25,19)
-# The arch already supplies the solid sill under this stop.
+# Steel stop in front of the sill.
 trim("stop", 25,3,47.98,27,3.98,48.012, mat="petrol")
 trim("bead", 25,3.23,48,27,3.31,48.024, mat="violet")
 for x in range(27,30):
@@ -325,13 +456,13 @@ trim("bedding", 31,3,40,43,3.94,50, mat="tile_joint")
 for x in range(31,43):
     for z in range(40,50):
         trim("tile", x+.017,3.86,z+.017,x+.983,4,z+.983,
-             mat="paving" if (x+z)%2 == 0 else "chalk", bevel=.014)
+             mat="flag" if (x+z)%2 == 0 else "green_flag", bevel=.014)
 for z in range(50,64):
     slab(31,4,z,2,1)
 slab(30,4,48,1,2)
-wall("z",63.5,30,33,0,3)
+bonded(34,64,30,51,0,3)
 wall("z",63.5,30,31,3,4)
-wall("x",33.5,51,64,0,6)
+wall("x",33.5,51,64,3,6)
 wall("x",30.5,51,64,4,6)
 for x in (30,33):
     crown("x",x+.5,51,64,6)
@@ -341,12 +472,12 @@ wall("z",39.5,30,37,4,6)
 wall("z",39.5,41,43,4,6)
 crown("z",39.5,31,37,6)
 crown("z",39.5,41,43,6)
-wall("x",43.5,39,51,0,6)
+bonded(44,51,33,39,0,6)
 crown("x",43.5,40,50,6)
-wall("z",50.5,33,43,0,6)
 crown("z",50.5,34,43,6)
 wall("x",30.5,40,47,4,6)
-stone_wall("x",30.5,41,46,6,8)
+wall("x",30.5,41,46,6,8)
+crown("x",30.5,41,46,8)
 for z,back in ((40.5,1),(46.5,-1)):
     post("x",30.5,z,6,8,backing=back)
 for z in (47,50):
@@ -354,10 +485,21 @@ for z in (47,50):
     if z == 50:
         wall("z",50.5,27,28,0,8)
     post("z",z+.5,28.5,6,8,backing=-1)
-    crown("z",z+.5,29,30,6)
+    _sweep("coping_return", [[(u,6+sin(k*pi/20),z+.5+.5*cos(k*pi/20))
+                              for k in range(21)] for u in (28.5,29.99)])
 for x,z,sx,sz in ((31,40,-1,-1),(43,40,1,-1),(43,50,1,1),
-                  (31,47,-1,1),(30,51,1,-1),(34,51,-1,-1)):
+                  (30,51,1,-1),(34,51,-1,-1)):
     mitre(x,z,sx,sz,6)
+
+# A single bent cap closes the chain-side corner all the way into the post.
+def elbow(k):
+    d = .501+.499*cos(k*pi/20)
+    h = 6+sin(k*pi/20)
+    return ((29.99,h,47+d),(31-d,h,47+d),(31-d,h,46.5))
+
+
+_sweep("chain_corner", [[elbow(k)[i] for k in range(21)] for i in range(3)])
+dress_ends()
 
 for z in (41,43,45):
     with frame(31,6,z,1):

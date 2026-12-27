@@ -68,3 +68,11 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 
 - `salon.py` by Astra at the first try; the director made the palm's fans. Posters by Sol.
 - soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same. Evidence: `runs/20261227-salon`. Rollback: delete `room_040` from `packs-twinsen`.
+
+## 2026-12-27 - The user's bugs, pictures with their 1997 subjects, rooms whose grid changes (start)
+
+- Scope: Sendell's sign, hearts, column tops (28, 21, 36, 18, 3, 4, 22, 14); the paintings of 0, 7, 8, 9, 15, 37, 40; packs for the changed grids of 15 and 38; drafts of 16, 6, 29, 39, 24, 19.
+- GPT refuses pictures of the game's characters: `blender/pictures.py` makes them, from our own 3D Twinsen and drawn shapes. Do not ask GPT again.
+- Engine: `room_NNN_XXXXXXXX.hdp` for a changed grid. Host tests: the two known failures only. `review.py --replay --self-test` 45 of 45.
+- 28, 21, 36, 18, 3 installed: state the same in soft, off, hd, hd4 (`runs/20261227-bugs`).
+- `remaster-work/fast.sh` bakes and packs again without the characters' light (40 min a room), for changes that do not move light.

@@ -333,9 +333,4 @@ moon.visible_camera = False
 fill("8AA2BC", .42)
 bake(a, WINDOW)
 
-# Painting brief, without frame or perspective:
-# paul_seascape.png, 8:5 landscape. A dark red-brown boat heels in the left
-# foreground, its pale outer gunwale curled up through white spray. A long
-# silver-white diagonal sweeps up to the right above navy and petrol-blue waves.
-# Low ochre cliffs on the left horizon under a stormy mauve-grey sky. Broad
-# broken strokes, deep shadows, a few cold highlights. No text or border.
+# paul_seascape.png comes from pictures.py.

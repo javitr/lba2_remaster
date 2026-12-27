@@ -9,7 +9,7 @@ import bmesh
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house_kit import M, TEX, box, frame, glow, lathe, paint, picture_material, rod, scene, sheet, smooth_profile, solid
+from house_kit import M, box, frame, glow, lathe, paint, picture_material, rod, scene, sheet, smooth_profile, solid
 from house_parts import (LAMPS, aim, armchair, bake, bands, cabinet, candle, chair, dress,
                          fill, floor_lamp, grid, light, moulding, options, quarter, ring, straight, tiles, wall)
 
@@ -94,9 +94,8 @@ for side in (-1, 1):
 
 
 # 53 and 101. Local +x reads left to right on either wall.
-def portrait(name, colour):
-    file = "vecino_" + name + ".png"
-    M[name] = picture_material(name, file, .55) if (TEX / file).is_file() else paint(name, colour)
+def portrait(name, file):
+    M[name] = picture_material(name, file, .55)
     box("back", -.8, 6.32, 0, .8, 9.68, .07, "door")
     for r, h, w, depth, mat in ((.8, 1.68, .09, .16, "gold"), (.72, 1.52, .12, .12, "brass"),
                                 (.61, 1.3, .055, .15, "gold"), (.56, 1.2, .035, .11, "door")):
@@ -109,9 +108,9 @@ def portrait(name, colour):
 
 
 with frame(1, 0, 3.5, 1, 0):
-    portrait("profile", "BCA59B")
+    portrait("profile", "vecino_profile.png")  # Twinsen
 with frame(11, 0, 1):
-    portrait("blue", "84B6C5")
+    portrait("envoy", "museo_envoy.png")       # Sendell, as in rooms 0 and 15
 
 # 54. The same bed as in room 0, eight bricks left and five courses lower.
 with frame(-8, -5, 0):
@@ -394,8 +393,4 @@ else:
         o.visible_camera = False
     bake(a, window, at=at)
 
-# Paintings, both 1.06 by 1.14 (53:57), upright, full bleed, without the gilt frame.
-# vecino_profile.png (53): warm tan face in right profile, high dark brown ponytail
-# trailing left, prominent nose, turquoise shoulders, pale lilac-grey background.
-# vecino_blue.png (101): blue-grey round head in three-quarter view looking left,
-# cyan light on the brow, two dark eyes, narrow teal neck, ivory background.
+# The paintings come from pictures.py.

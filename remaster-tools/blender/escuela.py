@@ -273,12 +273,7 @@ fill("8AA2BC", .42)
 bake(a, WINDOW)
 
 # Optional paintings in remaster-work/art/look-textures, upright, without frames:
-# escuela_chalkboard.png (3:2) Almost black, faint wiped chalk haze. Lower middle,
-# small looping cursive "lba" on the left and a child's stick figure on the right,
-# round smiling head with short rays and dots around it. Leave the top half empty.
-# escuela_planet.png (8:5) Near-black space, blue planet just right of centre,
-# turquoise crescent along its upper right, small ochre land masses. Warm yellow
-# suns cropped at upper right and lower left, with soft peach halos.
+# escuela_chalkboard.png and escuela_planet.png come from pictures.py.
 # escuela_panorama.png (16:5) A close orbital view, deep navy space above a bowed
 # green and turquoise horizon. Bright blue-green land at left, a dark central sea,
 # broad streaks of white cloud and pale pink highlights sweeping down to the right.

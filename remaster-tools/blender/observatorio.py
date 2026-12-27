@@ -20,6 +20,8 @@ tau = math.tau
 
 
 def painting(name, colour):
+    if name == "chalkboard" and a.grm == 0:     # block 82, from the third chapter on
+        name = "chalkboard_2"
     file = "observatorio_" + name + ".png"
     return picture_material(name, file, .82) if (TEX / file).is_file() else paint(name, colour, .82)
 

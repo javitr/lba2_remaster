@@ -596,16 +596,47 @@ for x, z in ((39, 51), (51, 54)):
         rod("rail", (x + .17, h, z + .5), (x + .83, h, z + .5), .021, "brass")
     outline = [(.21, 4.76), (.42, 5.03), (.42, 4.86), (.76, 4.86), (.76, 4.67), (.42, 4.67), (.42, 4.51)]
     solid("arrow", [(x + p, h, z + .48) for p, h in outline], [(x + p, h, z + .53) for p, h in outline], "buff", bevel=.008)
-box("control", 46.27, 6.1, 49, 47.74, 8.86, 49.08, "iron")
-trim("faceplate", 46.33, 6.22, 49.075, 47.68, 8.74, 49.1, mat="trim")
-rod("dial", (46.66, 7.99, 49.08), (46.66, 7.99, 49.16), .164, "steel")
-rod("lever", (46.66, 7.99, 49.18), (46.91, 6.85, 49.21), .053, "iron")
-for i in range(3):
-    for j in range(4):
-        x, y = 47.08 + .17 * i, 7.08 + .35 * j
-        trim("keycap", x, y, 49.1, x + .113, y + .26, 49.14, mat="steel")
-for x in (47.16, 47.49):
-    bead(x, 6.6, 49.15, .076, "led")
+
+
+def safe_shut():
+    """130. The panel with its dial and keys."""
+    box("control", 46.27, 6.1, 49, 47.74, 8.86, 49.08, "iron")
+    trim("faceplate", 46.33, 6.22, 49.075, 47.68, 8.74, 49.1, mat="trim")
+    rod("dial", (46.66, 7.99, 49.08), (46.66, 7.99, 49.16), .164, "steel")
+    rod("lever", (46.66, 7.99, 49.18), (46.91, 6.85, 49.21), .053, "iron")
+    for i in range(3):
+        for j in range(4):
+            x, y = 47.08 + .17 * i, 7.08 + .35 * j
+            trim("keycap", x, y, 49.1, x + .113, y + .26, 49.14, mat="steel")
+    for x in (47.16, 47.49):
+        bead(x, 6.6, 49.15, .076, "led")
+
+
+def safe_open():
+    """131. The same safe with its door swung back on the wall: shelves, a blue folder, rolls of coins."""
+    x0, x1, y0, y1 = 46.27, 47.62, 6.1, 8.86
+    box("back", x0, y0, 49, x1, y1, 49.03, "iron", 0)
+    for a0, b0, a1, b1 in ((x0, y0, x1, y0 + .16), (x0, y1 - .16, x1, y1), (x0, y0, x0 + .1, y1), (x1 - .1, y0, x1, y1)):
+        box("frame", a0, b0, 49, a1, b1, 49.3, "steel", .012, carve=False)
+    for y in (6.95, 7.75):
+        box("shelf", x0 + .1, y, 49.02, x1 - .1, y + .07, 49.26, "steel", .006, carve=False)
+    box("folder", 47.0, 7.02, 49.05, 47.5, 7.52, 49.2, "console", .01, carve=False)
+    box("papers", 46.62, 7.82, 49.05, 47.3, 8.3, 49.16, "buff", .01, carve=False)
+    box("ingot", 47.12, 7.82, 49.16, 47.34, 8.08, 49.25, "gold", .02, carve=False)
+    for k in range(3):
+        x = 46.5 + .34 * k
+        rod("roll", (x, 6.48, 49.16), (x + .25, 6.48, 49.16), .105, "gold")
+        rod("wrapper", (x + .25, 6.48, 49.16), (x + .33, 6.48, 49.16), .1, "iron")
+    box("door", 47.66, y0, 49, 48.98, y1, 49.07, "steel", .012, carve=False)
+    box("lining", 47.74, y0 + .14, 49.06, 48.9, y1 - .14, 49.095, "iron", .01, carve=False)
+    for x in (47.78, 48.84):
+        for y in (y0 + .2, y1 - .2):
+            bead(x, y, 49.11, .042, "steel")
+    for y in (6.5, 8.4):
+        rod("hinge", (47.64, y - .14, 49.09), (47.64, y + .14, 49.09), .035, "steel")
+
+
+safe_open() if a.grm == 0 else safe_shut()
 
 # 134, 135. Ink pot and crank-operated counter.
 lathe("ink", (56.5, 53.5), smooth_profile([(0, 6), (.17, 6.04), (.19, 6.23), (.11, 6.37),
