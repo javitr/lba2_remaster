@@ -32,3 +32,4 @@ bodega     | 4 | | Ciudadela: la bodega de la taberna
 escaleras  | 28 | | Alcantarillas: la sala de la escalera
 bazar      | 36 | | Desierto: la tienda
 observatorio | 38 | | Desierto: la casa del astrónomo
+equipaje   | 5 | | Ciudadela: la recogida de equipajes

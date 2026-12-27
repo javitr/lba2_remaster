@@ -58,3 +58,8 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 
 - `observatorio.py` by Astra at the first try; the director made the lower walls pale, widened the inlays and lit the space under the gallery. Blackboard and chart by Sol.
 - soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same, on both floors. Not seen: climbing the ladder. Evidence: `runs/20261227-observatorio`. Rollback: delete `room_038` from `packs-twinsen`.
+
+## 2026-12-27 · C4, room 5: the baggage claim
+
+- `equipaje.py`, `baggage_parts.py` by Astra, one round of corrections; the director set the cartons' and the lifts' colours. Papers by Sol. Sprites 103 (door), 106 (lifts), 109 and 110 (levers), 113 (parcel).
+- soft, off, hd, hd4 at 640x480: states same; at 1280x720 only `camera.*` differs (see room 4). Not seen: the lifts and the door moving, 113. Evidence: `runs/20261227-equipaje` (`b`, `w3`). Rollback: delete `room_005` and the five sprites from `packs-twinsen`.
