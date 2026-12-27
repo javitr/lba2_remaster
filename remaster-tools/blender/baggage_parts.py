@@ -1,4 +1,7 @@
 """Freight fittings in brick coordinates. Import after the stone interior kit."""
+from math import cos, pi, sin
+
+from stone_parts import _sweep
 from house_kit import M, TEX, box, frame, lathe, paint, picture_material, rod, sheet, solid, wood
 
 
@@ -7,12 +10,37 @@ def print_stock(name, colour):
     return picture_material(name, file, .74) if (TEX / file).is_file() else paint(name, colour, .74)
 
 
-M.update(kraft=paint("kraft", "AE815F", .86, bump=.45), gum=paint("gum", "938C6D", .46),
+M.update(kraft=paint("kraft", "AE815F", .86, bump=.45), gum=paint("gum", "51473E", .46),
          shipping=print_stock("shipping", "AA7957"), monogram=print_stock("monogram", "946D56"),
          slat=wood("slat", "112328", "254044", "43605C"),
          batten=wood("batten", "0F2026", "19353A", "355257"),
          roller=paint("roller", "CEC7B9", .35, .29, dirt=.36),
          chassis=paint("chassis", "484350", .38, .52, bump=.28))
+
+
+def portal(x, z, base, spring):
+    """Block 20 has a half-round rim flush with the two-cell opening.
+    The same D section runs down the jambs to the low wall coping.
+    """
+    def section(t, h, radius=.5):
+        # Recess the mortar from the flat intrados as well as the curved face.
+        inner = 1 + (.5-radius)/2
+        return [(x+(inner+radius*sin(a))*cos(t), h+2*(inner+radius*sin(a))*sin(t),
+                 z-radius*cos(a)) for a in (pi*k/20 for k in range(21))]
+
+    for t in (0,pi):
+        _sweep("jamb_bed", [section(t,h,.47) for h in (base,spring)], "mortar", 0)
+        for low in range(base,spring,2):
+            high = min(low+2,spring)
+            _sweep("jamb", [section(t,h) for h in (low+.025,high-.025)])
+    _sweep("arch_bed", [section(pi*j/54,spring,.47) for j in range(55)], "mortar", 0)
+    for i in range(9):
+        _sweep("voussoir", [section(pi*(i+.034+.932*j/6)/9,spring) for j in range(7)])
+
+    def fan(d):
+        return [(x+cos(t),spring-.04+2*sin(t),z+d) for t in (pi*k/32 for k in range(33))]
+    solid("head", fan(-.44), fan(.16), "limestone", bevel=.013, carve=False)
+    rod("lintel", (x-1,spring,z+.25), (x+1,spring,z+.25), .052, "nickel")
 
 
 def conveyor(x, y, z, length, legs=(), turn=0, width=2):
@@ -67,16 +95,19 @@ def crate(x, y, z, turn=0, size=2, height=3):
 
 
 def carton(x, y, z, turn=0, w=1, h=2, d=1):
-    """157. The shipping marks face +z and the paired B stamp faces +x."""
+    """157. Handling marks on both sides, paired B above them on the end."""
     with frame(x, y, z, turn, w, d):
         box("carton", .014,0,.014, w-.014,h-.045,d-.014, "kraft", .014, carve=False)
         for v in (.014,d/2+.009):
             box("flap", .014,h-.054,v, w-.014,h-.009,v+d/2-.024, "kraft", .006, carve=False)
+        box("tape", .015,h-.01,.46*d, w-.015,h,.54*d, "gum", .002, carve=False)
         for u in (.19*w,.73*w):
-            box("seal", u,h-.012,.39*d, u+.09*w,h,.61*d, "gum", .003, carve=False)
-        sheet("marks", lambda u,v: (.045*w+.91*w*u,.12*h+.14*h*v,d-.011),
+            box("seal", u,h-.012,.39*d, u+.09*w,h+.004,.61*d, "gum", .003, carve=False)
+        sheet("marks", lambda u,v: (.045*w+.91*w*u,.055*h+.28*h*v,d-.006),
               1,1,"shipping",thick=0)
-        sheet("stamp", lambda u,v: (w-.011,.14*h+.73*h*v,d*(.925-.85*u)),
+        sheet("marks", lambda u,v: (w-.006,.055*h+.28*h*v,d*(.955-.91*u)),
+              1,1,"shipping",thick=0)
+        sheet("stamp", lambda u,v: (w-.006,.355*h+.6*h*v,d*(.85-.7*u)),
               1,1,"monogram",thick=0)
 
 
