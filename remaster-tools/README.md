@@ -49,7 +49,7 @@ Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` o
 | Texture drawings | `py remaster-tools/blender/look_textures.py DIR`, then copy the new ones to `remaster-work/art/look-textures` |
 | House, room 0 | `$B -b --factory-startup -P remaster-tools/blender/house.py -- --out remaster-work/art/room_000` (2.5 min) |
 | Room 1 | the same with `den.py` and `room_001` |
-| Other rooms | the same with `paul.py` (7), `escuela.py` (37), `farmacia.py` (22), `vecino.py` (9), `museo.py` (15), `tienda.py` (14), `taquilla.py` (8), `cofre.py` (18), `taberna.py` (3), `mago.py` (21), `alcoba.py` (35). The stone ones share `stone_parts.py` and `tavern_parts.py`, the sewers `sewer_parts.py`, the desert `desert_parts.py` |
+| Other rooms | the same with `paul.py` (7), `escuela.py` (37), `farmacia.py` (22), `vecino.py` (9), `museo.py` (15), `tienda.py` (14), `taquilla.py` (8), `cofre.py` (18), `taberna.py` (3), `bodega.py` (4), `mago.py` (21), `alcoba.py` (35). The stone ones share `stone_parts.py` and `tavern_parts.py`, the sewers `sewer_parts.py`, the desert `desert_parts.py` |
 | Give GPT work without a pause | `delegate.py run ... --wait`: two Astra tasks at once, in order, after the quota renews; `delegate.py line` shows them. One background command per task |
 | A draft beside 1997 | `py remaster-tools/blender/check_room.py paul 7` (12 s): `remaster-work/runs/rooms/paul/sheet.png` |
 | What lights the characters | the same with `--light`, after the room's bake (4 min; `--probes` leaves out the picture without the key light). `pack_room.py` takes it if it is there; `--plain` leaves it out |

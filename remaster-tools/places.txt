@@ -28,3 +28,4 @@ celebracion | 95 | | Isla de Celebración | Lazer Crystal
 cofre      | 18 | | Alcantarillas: la cámara del cofre
 alcoba     | 35 | | Desierto: una casa del pueblo
 magocasa   | 21 | | Acantilados: dentro de la tienda del Mago del Clima
+bodega     | 4 | | Ciudadela: la bodega de la taberna

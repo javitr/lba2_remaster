@@ -80,3 +80,8 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 
 - `mago.py` by Astra, one round of corrections; the director set the stone's and the curtain's colours and the light. Papers by Sol. Sprites 124, 128, 238.
 - soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same. Not seen: the gates (124, 128) and 238 moving. Evidence: `runs/20261227-mago`. Rollback: delete `room_021` and the three sprites from `packs-twinsen`.
+
+## 2026-12-27 · C4, room 4: the tavern's cellar
+
+- `bodega.py` by Astra, one round of corrections; the director closed the last hole under the stairs. Sprite 107 (the loose crates).
+- soft, off, hd, hd4 at 640x480: states same. At 1280x720 HD differs from soft only in `camera.offset_*`: HD draws interiors at the fixed scale 256 (`IsoView_ScaleNow`), so it shows more room and the camera recentres later. An engine limit from before, seen in any big room. Not seen: a crate being pushed. Evidence: `runs/20261227-bodega`. Rollback: delete `room_004` and `sprite_107` from `packs-twinsen`.
