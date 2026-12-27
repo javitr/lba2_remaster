@@ -1,4 +1,4 @@
-"""Room 10, the great mine. Blender -- --out DIR [--sprite N] [--light]."""
+"""Room 10, the great mine. Blender -- --out DIR [--grm 0, after the fall of rocks] [--sprite N] [--light]."""
 import math
 import random
 import sys
@@ -17,6 +17,7 @@ from mine_parts import (bank, brazier, dais, fan, frieze, grate, guard, idol, la
 
 WINDOW = (-1536, -320, 1552, 1544)
 a = options()
+FALLEN = a.grm == 0
 random.seed(10)
 sin, cos, pi = math.sin, math.cos, math.pi
 M.update(silver=paint("silver", "9CC7CB", .29, .61, .14, coat=.35, dirt=.18),
@@ -42,6 +43,10 @@ for x, y, z, end, far in (
         (19, 9, 38, 20, 39), (50, 9, 1, 51, 2), (9, 9, 18, 10, 19)):
     repeat(plate, x, y, z, "bedrock", 0, -1, 0, end-x, 0, far-z, "shale", .008)
 
+# The floor runs on behind the ragged edge of the west shaft.
+for u, v, w, d in ((9, 18, 10, .55), (9, 18, .55, 5)):
+    repeat(plate, u, 9, v, "lip", 0, -1, 0, w, 0, d, "shale", .008)
+
 # 31-36, 73-74, 77-81. Ribs below the ledges, the outer cut and isolated rock teeth.
 for bounds in (
         (0, 15, 0, 30, 6, 1), (0, 15, 1, 1, 6, 6), (0, 13, 7, 1, 6, 38),
@@ -59,8 +64,17 @@ for x, z, h in ((50, 1, 6), (20, 8, 6), (20, 12, 6), (12, 13, 6), (22, 13, 4)):
     repeat(bank, x-.88, 9, z-.88, 0, 0, 0, 1.76, h, 1.76)
 for x, y, z in ((21, 9, 5), (5, 15, 6), (24, 9, 13), (27, 9, 24), (24, 9, 30)):
     repeat(bank, x+.12, y, z+.2, 0, 0, 0, 1.76, 1.93, 1.59)
-for x, z, r in ((21.1, 7.5, .84), (21.9, 7.2, .92), (21.7, 8, .65)):
-    bank(x, 9, z, r, r*.86, r)
+def rubble(x, y, z):
+    for u, v, r in ((.1, .5, .84), (.9, .2, .92), (.7, 1, .65)):
+        bank(x+u, y, z+v, r, r*.86, r)
+
+
+rubble(21, 9, 7)
+if FALLEN:      # those on the rails go down between the sleepers
+    for x, y, z in ((9, 9, 17), (23, 9, 18), (18, 9.7, 19), (21, 9, 24), (12, 9, 22), (14, 9, 23)):
+        repeat(bank, x+.12, y, z+.2, 0, 0, 0, 1.76, 1.93, 1.59)
+    for x, y, z in ((14, 9, 17), (10, 9, 22), (14, 9, 22), (21, 9.7, 21), (20, 9, 24)):
+        rubble(x, y, z)
 for x, y, z in ((51, 9, 1), (23, 9, 5), (7, 9, 9), (1, 13, 40), (41, 9, 44)):
     repeat(stalactites, x, y, z)  # 30, the five pairs of white cocoons
 
@@ -193,6 +207,8 @@ for x, y, z, turn, spans in (
         (63, 9, 44, 1, (4, 3, 3, 3, 3, 3)), (15, 9, 52, 1, (3,)), (36, 9, 52, 1, (3,)),
         (15, 9, 55, 0, (3,)*7), (15, 9, 58, 0, (3,)*7), (15, 9, 58, 1, (2, 2)),
         (36, 9, 58, 1, (2, 3)), (3, 9, 62, 0, (3,)*4), (36, 9, 63, 0, (3,)*9)):
+    if FALLEN and x == 9 and z in (18, 22):      # the rail round the west shaft
+        continue
     for span in spans:
         standards.add((x, y, z))
         repeat(guard, x+.5, y, z+.5, turn, span, False)
@@ -254,7 +270,7 @@ def buffer():
     bead((1.5, 4.75, 1.32), .1, "web")
 
 
-for x, z in ((26, 5), (36, 27)):
+for x, z in ((26, 5), (36, 27)) + (((20, 28),) if FALLEN else ()):
     repeat(buffer, x, 9, z)
 
 # 50-55, 57-59, 61, 63-67. Tangent points on the straight route delimit each switch.
@@ -264,8 +280,13 @@ for x, z in ((26, 5), (36, 27)):
 railway([(46, 0, 2.5), (31, 15, 2.5), (3.5, 15, 2.5), (3.5, 15, 7), (3.5, 13, 9),
          (3.5, 13, 41.5), (9, 13, 41.5), (13, 9, 41.5), (25.5, 9, 41.5),
          (25.5, 9, 47.5), (31.5, 9, 47.5), (31.5, 9, 32.5), (37.5, 9, 32.5), (37.5, 9, 29)])
-railway([(23, 9, 41.5), (21.5, 9, 41.5), (21.5, 9, 16.5), (27.5, 9, 16.5),
-         (27.5, 9, 7)], [(20, 23, 40, 43)])
+if FALLEN:
+    railway([(23, 9, 41.5), (21.5, 9, 41.5), (21.5, 9, 30)], [(20, 23, 40, 43)])
+    railway([(21.5, 9, 28), (21.5, 9, 26)])
+    railway([(21.5, 9, 24), (21.5, 9, 16.5), (27.5, 9, 16.5), (27.5, 9, 7)])
+else:
+    railway([(23, 9, 41.5), (21.5, 9, 41.5), (21.5, 9, 16.5), (27.5, 9, 16.5),
+             (27.5, 9, 7)], [(20, 23, 40, 43)])
 railway([(10, 0, 20.5), (19, 9, 20.5), (21.5, 9, 20.5), (21.5, 9, 22)], [(20, 23, 19, 22)])
 
 # East maze, across the diagonal view of the shaft.
@@ -334,6 +355,8 @@ with frame(51.5, 10, 53.1):
 # 23, 41, 43. The light beside the first switch has no plume of sparks.
 for x, y, z in ((1, 15, 1), (51, 9, 15), (24, 9, 19), (40, 11, 26), (35, 11, 35),
                 (40, 11, 35), (49, 9, 51), (53, 9, 51), (49, 9, 55), (53, 9, 55)):
+    if FALLEN and (x, z) == (24, 19):      # under a rock
+        continue
     if (x, z) == (24, 19):
         before = set(scene.objects)
         with frame(x, y, z):

@@ -1,4 +1,4 @@
-"""Room 41, the cutaway saucer. Run as den.py, or add --sprite 149/156/199/201/209."""
+"""Room 41, the cutaway saucer. Run as den.py, or add --grm 0 (in flight) or --sprite 149/156/199/201/209."""
 import sys
 from math import atan2, cos, sin, pi, tau, sqrt
 from pathlib import Path
@@ -15,6 +15,7 @@ from base_parts import hose
 
 WINDOW = (-392, -248, 440, 440)
 a = options()
+FLYING = a.grm == 0      # the hatch shut, the legs and the stair drawn in
 steps, proxy = [], []
 
 for name, colour, rough, metal in (
@@ -114,81 +115,83 @@ def rib(station, r, y):
     return x + nx*r, y, z + nz*r
 
 
-for path in (left, right):
+for path in (left, right) + (([(12, 15, 0, 1), (8, 15, 0, 1)],) if FLYING else ()):
     for profile, mat in ((gold, "honey"), (red, "wine")):
         sweep("hull", [[rib(s, r, y) for r, y in profile] for s in path], mat)
     sweep("liner", [[rib(s, .01, 5.94), rib(s, .01, 14)] for s in path], "hatch")
-    sweep("end", [[rib(s, r, y) for r, y in gold + red[1:]] for s in
-                  (path[-1], (*path[-1][:2], 0, 0))], "honey")
+    if path in (left, right):
+        sweep("end", [[rib(s, r, y) for r, y in gold + red[1:]] for s in
+                      (path[-1], (*path[-1][:2], 0, 0))], "honey")
     bolts = []
     for p, q in zip(path, path[1:]):
         length = sqrt((p[0]-q[0])**2 + (p[1]-q[1])**2)
         if length:
             for i in range(round(length/.8)):
                 bolts.append(rib(tuple(u+(v-u)*(i+.5)/round(length/.8) for u, v in zip(p, q)), 2.18, 10.86))
-    corners = ((4, 15, pi/2),) if path is left else ((16, 15, 0), (16, 3, -pi/2))
+    corners = ((4, 15, pi/2),) if path is left else ((16, 15, 0), (16, 3, -pi/2)) if path is right else ()
     for x, z, t in corners:
         bolts.extend(rib(s, 2.18, 10.86) for s in bend(x, z, t+.14, t+pi/2-.14, 4))
     beads("rivet", bolts, .078, "chrome")
 
-# 8-10. Paired links between the ball joints, with a telescoping lower shank.
-for x, z, u, v in ((2.56, 16.44, 3.5, 15.5), (17.44, 1.56, 16.5, 2.5), (17.44, 16.44, 17, 16)):
-    lathe("suction", (x, z), smooth_profile([(.02, .04), (1.23, .04), (1.38, .35), (1.27, .84),
-          (.94, 1.26), (.66, 1.37), (.71, 1.64), (.44, 2.12), (.19, 2.86), (.14, 3.1)], 5), "cherry")
-    front = x > 10 and z > 10
-    lo, hi = (x, 3.56, z), (u, 5.5 if front else 4.65, v)
-    rod("ram", (x, 2.8, z), lo, .16, "chrome")
-    rod("socket", hi, (u, 7.8, v), .31, "chrome")
-    beads("joint", [hi], .49, "chrome")
-    beads("ankle", [lo], .31, "chrome")
-    for d in (-.14, .14):
-        dz = -d if front else d
-        rod("link", (x+d, lo[1], z+dz), (u+d, hi[1], v+dz), .077, "chrome")
-    if front:
-        rod("pin", (x-.29, lo[1], z+.29), (x+.29, lo[1], z-.29), .2, "chrome")
+if not FLYING:
+    # 8-10. Paired links between the ball joints, with a telescoping lower shank.
+    for x, z, u, v in ((2.56, 16.44, 3.5, 15.5), (17.44, 1.56, 16.5, 2.5), (17.44, 16.44, 17, 16)):
+        lathe("suction", (x, z), smooth_profile([(.02, .04), (1.23, .04), (1.38, .35), (1.27, .84),
+              (.94, 1.26), (.66, 1.37), (.71, 1.64), (.44, 2.12), (.19, 2.86), (.14, 3.1)], 5), "cherry")
+        front = x > 10 and z > 10
+        lo, hi = (x, 3.56, z), (u, 5.5 if front else 4.65, v)
+        rod("ram", (x, 2.8, z), lo, .16, "chrome")
+        rod("socket", hi, (u, 7.8, v), .31, "chrome")
+        beads("joint", [hi], .49, "chrome")
+        beads("ankle", [lo], .31, "chrome")
+        for d in (-.14, .14):
+            dz = -d if front else d
+            rod("link", (x+d, lo[1], z+dz), (u+d, hi[1], v+dz), .077, "chrome")
+        if front:
+            rod("pin", (x-.29, lo[1], z+.29), (x+.29, lo[1], z-.29), .2, "chrome")
 
-# 7, 25, 67. The stripes run across the landing, parallel to the screen.
-slab("threshold", 8, 6.42, 15, 12, 6.98, 17, "seal")
-for i in range(5):
-    lo, hi = 22.72+i*1.52, 23.48+i*1.52
-    edge = [(x, z) for x, z in ((8, 15), (12, 15), (12, 17), (8, 17)) if lo <= x+z <= hi]
-    for s in (lo, hi):
-        if 23 < s < 29:
-            edge.append((max(8, s-17), min(17, s-8)))
-            edge.append((min(12, s-15), max(15, s-12)))
-    edge = list(dict.fromkeys(edge))
-    if len(edge) >= 3:
-        cx, cz = (sum(q)/len(edge) for q in zip(*edge))
-        edge.sort(key=lambda p: atan2(p[1]-cz, p[0]-cx))
-        solid("warning", *[[(x, y, z) for x, z in edge] for y in (6.97, 7)], "stripe", bevel=0)
-sheet("ramp", lambda u, v: (8+4*u, 6+v, 14+v), 1, 1, "petrol", thick=.08)
+    # 7, 25, 67. The stripes run across the landing, parallel to the screen.
+    slab("threshold", 8, 6.42, 15, 12, 6.98, 17, "seal")
+    for i in range(5):
+        lo, hi = 22.72+i*1.52, 23.48+i*1.52
+        edge = [(x, z) for x, z in ((8, 15), (12, 15), (12, 17), (8, 17)) if lo <= x+z <= hi]
+        for s in (lo, hi):
+            if 23 < s < 29:
+                edge.append((max(8, s-17), min(17, s-8)))
+                edge.append((min(12, s-15), max(15, s-12)))
+        edge = list(dict.fromkeys(edge))
+        if len(edge) >= 3:
+            cx, cz = (sum(q)/len(edge) for q in zip(*edge))
+            edge.sort(key=lambda p: atan2(p[1]-cz, p[0]-cx))
+            solid("warning", *[[(x, y, z) for x, z in edge] for y in (6.97, 7)], "stripe", bevel=0)
+    sheet("ramp", lambda u, v: (8+4*u, 6+v, 14+v), 1, 1, "petrol", thick=.08)
 
-# 3-6. Seven visible treads and the lip of the landing.
-for i in range(7):
-    z, y = 17+i*.5, 6.5-i*.5
-    steps.append(slab("tread", 8, y-.16, z, 12, y, z+.51, "plate"))
-    steps.append(slab("riser", 8, y-.51, z+.45, 12, y-.14, z+.5, "petrol"))
-    for j in range(6):
-        x = 8+j*2/3
-        steps.append(slab("vent", x+.04, y-.45, z+.49, x+.62, y-.2, z+.52, "pale", .01))
-    for j in range(4):
-        steps.append(rod("grate", (8.02, y, z+.07+j*.11), (11.98, y, z+.07+j*.11), .009, "lead"))
-proxy.append(solid("slope", *[[(x, 6.55, 17), (x, 2.55, 21), (x, 2, 21), (x, 6, 17)]
-                              for x in (8, 12)], "lead", bevel=0))
+    # 3-6. Seven visible treads and the lip of the landing.
+    for i in range(7):
+        z, y = 17+i*.5, 6.5-i*.5
+        steps.append(slab("tread", 8, y-.16, z, 12, y, z+.51, "plate"))
+        steps.append(slab("riser", 8, y-.51, z+.45, 12, y-.14, z+.5, "petrol"))
+        for j in range(6):
+            x = 8+j*2/3
+            steps.append(slab("vent", x+.04, y-.45, z+.49, x+.62, y-.2, z+.52, "pale", .01))
+        for j in range(4):
+            steps.append(rod("grate", (8.02, y, z+.07+j*.11), (11.98, y, z+.07+j*.11), .009, "lead"))
+    proxy.append(solid("slope", *[[(x, 6.55, 17), (x, 2.55, 21), (x, 2, 21), (x, 6, 17)]
+                                  for x in (8, 12)], "lead", bevel=0))
 
-# Rib cut through the left cheek and the exposed circular return below the stair.
-outline = [(15+r, y) for r, y in gold + red[1:] if y >= 7]
-solid("bulkhead", *[[(x, y, z) for z, y in outline + [(15, 7)]] for x in (7.94, 8)], "seal", bevel=0)
-for z in (15.08, 16.35):
-    rod("rib", (8.04, 7, z), (8.04, 13.9 if z < 16 else 13, z), .055, "petrol")
-for y, z in ((7, 17.22), (10.4, 17.29)):
-    rod("rib", (8.04, y, 15), (8.04, y, z), .055, "petrol")
-return_arc = smooth_profile([(17.06, 6.8), (17.24, 5.24), (18.05, 3.34), (19.3, 2.4), (20.4, 2.46)])
-for x, points in ((8.06, outline), (12.04, return_arc)):
-    pipe("flange", [(x, y, z) for z, y in points], .12, "petrol")
-    beads("stud", [(x+.115, y, z) for z, y in points[2::5]], .057, "chrome")
-for i, mat in enumerate(("wine", "honey")):
-    sweep("stair_pan", [[(8, y, z), (12, y, z)] for z, y in return_arc[i*16:i*16+17]], mat)
+    # Rib cut through the left cheek and the exposed circular return below the stair.
+    outline = [(15+r, y) for r, y in gold + red[1:] if y >= 7]
+    solid("bulkhead", *[[(x, y, z) for z, y in outline + [(15, 7)]] for x in (7.94, 8)], "seal", bevel=0)
+    for z in (15.08, 16.35):
+        rod("rib", (8.04, 7, z), (8.04, 13.9 if z < 16 else 13, z), .055, "petrol")
+    for y, z in ((7, 17.22), (10.4, 17.29)):
+        rod("rib", (8.04, y, 15), (8.04, y, z), .055, "petrol")
+    return_arc = smooth_profile([(17.06, 6.8), (17.24, 5.24), (18.05, 3.34), (19.3, 2.4), (20.4, 2.46)])
+    for x, points in ((8.06, outline), (12.04, return_arc)):
+        pipe("flange", [(x, y, z) for z, y in points], .12, "petrol")
+        beads("stud", [(x+.115, y, z) for z, y in points[2::5]], .057, "chrome")
+    for i, mat in enumerate(("wine", "honey")):
+        sweep("stair_pan", [[(8, y, z), (12, y, z)] for z, y in return_arc[i*16:i*16+17]], mat)
 
 
 # 28, 44, 46-48, 53, 57. Lower cabin, checker plate and circular inspection covers.
@@ -342,7 +345,7 @@ for sign in (-1, 1):
     pipe("rolled_edge", [wall_point(sign*i/10, crown(i/10), -.11) for i in range(121)], .061, "honey")
 
 # 34, 36-38, 40-42. The wave ends at the two cut faces of the hatch.
-for start, stop, side in ((4, 8, False), (12, 16, False), (3, 15, True)):
+for start, stop, side in ((4, 16, False), (3, 15, True)) if FLYING else ((4, 8, False), (12, 16, False), (3, 15, True)):
     rows = []
     for i in range((stop-start)*24+1):
         s = start+i/24
@@ -353,7 +356,7 @@ for start, stop, side in ((4, 8, False), (12, 16, False), (3, 15, True)):
     sweep("scallop", rows, "butter", True, True)
 for x, z in ((4, 15), (16, 15), (16, 3)):
     lathe("corner", (x, z), [(.21, 13.91), (.21, 14.66), (.16, 14.79), (.001, 14.79)], "butter")
-for y in (14.2, 14.57):
+for y in () if FLYING else (14.2, 14.57):
     beads("cut_bolts", [(8.01, y, 15.09)], .041, "chrome")
 
 # 14, 20, 21, 26. Channel-stitched vinyl on one bent plinth.
