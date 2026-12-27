@@ -26,6 +26,12 @@
 #define HDBODY_AMBIENT 0.45f
 #define HDBODY_LAMP 0.70f
 
+/* Twinsen without the tunic (BODY.HQR) and his blow gun clip (ANIM.HQR). */
+#define HDBODY_TWINSEN 0
+#define HDBODY_BLOW_CLIP 28
+/* A pack that stands in for a body during one clip has this added to its number. */
+#define HDBODY_VARIANT 1000
+
 /* A vertex's depth among its own body: x + z from the body's origin, this many
    units over the whole range. No body reaches further. */
 #define HDBODY_REACH 16384.0f
@@ -89,7 +95,7 @@ static void LoadBody(HdBody *b, S32 num, const T_BODY_HEADER *body) {
         /* Preflight precedes ObjectDisplay. Resolve the original only once
            for a valid model, never for a missing pack or a cache hit. */
         if (!body && TransFctBody)
-            body = (const T_BODY_HEADER *)TransFctBody(num);
+            body = (const T_BODY_HEADER *)TransFctBody(num % HDBODY_VARIANT);
         if (!body || !SameSkeleton(&b->skin, body))
             why = "made for another body";
     }
@@ -145,6 +151,18 @@ static HdBody *FindBody(S32 num, const T_BODY_HEADER *body) {
     return b;
 }
 
+/* The pack an object shows. Before he has the tunic, 1997's Twinsen blows into his bare
+   hands, as only the bodies with the tunic hold the blow gun: a pack may add it. */
+static HdBody *FindObjectBody(const T_OBJ_3D *obj, const T_BODY_HEADER *body) {
+    const S32 num = (S32)obj->Body.Num;
+    if (num == HDBODY_TWINSEN && (S32)obj->Anim.Num == HDBODY_BLOW_CLIP) {
+        HdBody *b = FindBody(num + HDBODY_VARIANT, body);
+        if (b->data)
+            return b;
+    }
+    return FindBody(num, body);
+}
+
 static void IndexBody(HdBody *b) {
     if (HdScene_IndexColours(b->indexPalette, b->skin.rgba, b->index, b->skin.texW * b->skin.texH))
         b->texture.indexVersion = ++TextureVersion;
@@ -156,7 +174,7 @@ S32 HdBody_PrepareLight(const T_OBJ_3D *obj) {
     const S32 outside = TypeProj == TYPE_3D && HdIsle_Active();
     if (!outside && (TypeProj != TYPE_ISO || !HdScene_Light(NULL)))
         return FALSE;
-    HdBody *b = FindBody((S32)obj->Body.Num, TransFctBody ? NULL : (const T_BODY_HEADER *)obj->Body.Ptr);
+    HdBody *b = FindObjectBody(obj, TransFctBody ? NULL : (const T_BODY_HEADER *)obj->Body.Ptr);
     if (!b->data)
         return FALSE;
     if (outside)
@@ -224,7 +242,7 @@ void HdBody_CastIsle(const T_OBJ_3D *obj) {
     if (!HdIsle_Active())
         return;
     T_BODY_HEADER *body = (T_BODY_HEADER *)(TransFctBody ? TransFctBody(obj->Body.Num) : obj->Body.Ptr);
-    HdBody *b = FindBody((S32)obj->Body.Num, body);
+    HdBody *b = FindObjectBody(obj, body);
     if (body && b->data && b->skin.groups == (U32)body->NbGroupes) {
         S32 x = X0, y = Y0, z = Z0;
         IsleBody(b, obj, body, Obj_Pose(obj, body), TRUE);
@@ -261,12 +279,12 @@ S32 HdBody_Draw(const T_OBJ_3D *obj, const T_BODY_HEADER *body, const TYPE_MAT *
     U32 i;
 
     if (TypeProj == TYPE_3D && BodyLit && HdIsle_Active()) {
-        b = FindBody((S32)obj->Body.Num, body);
+        b = FindObjectBody(obj, body);
         return b->data && (U32)body->NbGroupes == b->skin.groups && IsleBody(b, obj, body, groups, FALSE);
     }
     if (!Obj_IsoDepth.On || TypeProj != TYPE_ISO || !GpuRenderer_HasBodies())
         return FALSE;
-    b = FindBody((S32)obj->Body.Num, body);
+    b = FindObjectBody(obj, body);
     if (b->data == NULL || (U32)body->NbGroupes != b->skin.groups)
         return FALSE;
     PoseBones(body, groups, bones);

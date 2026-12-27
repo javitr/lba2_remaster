@@ -12,15 +12,16 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house_kit import M, P, TEX, add, frame, glow, lathe, paint, picture_material, rod, scene, sheet, solid
 from house_parts import LAMPS, aim, bake, fill, light, options, ring
-from base_parts import bead, bulkhead, cap, crate, drum, plate, post, tau, tile, tube, wall, window
+from base_parts import (CORNERS, ROUND, arris, bead, bend, bulkhead, cap, crate, drum, hose, outcrop, plate, post, prism, tau, tile,
+                        tube, wall, window)
 
 a = options()
 WINDOW = (-824, -128, 928, 752)
-M.update(vinyl=paint("vinyl", "35B99C", .32, bump=.13, coat=.55),
-         welt=paint("welt", "136958", .36), yellow=paint("yellow", "F5B636", .36, .2, coat=.3),
-         warning=paint("warning", "CF9030", .74, bump=.5, dirt=.5),
-         red=paint("red", "CE241B", .29, .15, coat=.45), pearl=paint("pearl", "CDC9B7", .24, .45),
-         reflector=glow("reflector", "FFF5EB", 1.65), port=glow("port", "A8FFFF", 1.2),
+M.update(vinyl=paint("vinyl", "3FAE90", .32, bump=.13, coat=.55),
+         welt=paint("welt", "136958", .36), yellow=paint("yellow", "FFC45E", .36, .2, coat=.3),
+         warning=paint("warning", "A87A30", .8, bump=.5, dirt=.75),
+         beacon=paint("beacon", "7E1C18", .3, .1, coat=.4), red=paint("red", "CE241B", .29, .15, coat=.45), rim=paint("rim", "8E8E84", .55), pearl=paint("pearl", "CDC9B7", .24, .45),
+         reflector=glow("reflector", "FFF5EB", 1.65), port=glow("port", "8BFBFF", 1.1),
          screen=picture_material("screen", "base_screen.png", .21) if (TEX / "base_screen.png").is_file()
          else paint("screen", "23444D", .17, coat=.65))
 
@@ -70,49 +71,27 @@ for z in (9,11):
 
 
 # 55-59, 64, 74-77. A splintered vein, with a ledge at its foot.
-def outcrop(x,z,length,height,seed):
-    rnd = random.Random(seed)
-    bm = bmesh.new()
-    rows = []
-    for j in range(23):
-        row = []
-        for i in range(length*6+1):
-            t = j/22
-            u = x + .64 + .14*math.sin(1.7*i+t*6) + rnd.uniform(-.18,.18) + .22*(1-t)**5
-            v = z + i/6 + (rnd.uniform(-.07,.07) if 0 < i < length*6 else 0)
-            h = 1+t*(height-1) + (rnd.uniform(-.16,.16) if j else 0)
-            row.append(bm.verts.new(P(u,h,v)))
-        rows.append(row)
-    for r,s in zip(rows,rows[1:]):
-        for i in range(len(r)-1):
-            bm.faces.new((r[i],s[i],s[i+1]))
-            bm.faces.new((r[i],s[i+1],r[i+1]))
-    o = add("ore_face",bm,"basalt")
-    o.modifiers.new("rock", "SOLIDIFY").thickness = .55
-
-
-outcrop(3,8,4,12,3)
-outcrop(0,24,7,12,7)
-outcrop(0,32,2,11,8)
-outcrop(6,2,1,10,9)
-for x,z in ((4,8),(1,24),(1,33)):
-    outcrop(x,z,1,6 if z==33 else 11,x+z)
+for place in ((3,8,4,2,12,3),(0,24,7,2,10.7,7),(0,32,2,1,10.6,8),(6,2,1,2,10,9,.2)):
+    outcrop(*place)
 
 
 # 1-9, 17-20, 61-62, 79-83, 91-92. The high partition bridges the inner door.
+CORNERS.update(((6,8),(3,24),(20,32),(40,22),(30,8),(26,10)))
+for x,z,h in ((6,8,10),(3,24,10),(20,32,4),(40,22,4),(30,8,10),(26,10,10)):
+    arris(x,z,0,h)
 for face,start,end,top in ((3,10,24,10),(6,2,8,10),(20,2,8,4),(20,22,32,4),
                            (26,7,10,10),(26,12,14,10),(26,14,20,4),
                            (30,4,8,10),(40,3,8,4),(40,14,22,4)):
     wall("x",face,start,end,top)
-for face,start,end,top in ((2,5,8,10),(2,8,20,4),(8,4,5,10),(8,19,25,4),
-                           (8,26,27,10),(4,25,40,10),(22,18,40,4),(32,0,19,4)):
+for face,start,end,top in ((2,5,6,10),(2,6,8,4),(2,8,20,4),(8,4,6,10),(8,19,25,4),
+                           (24,2,3,10),(8,29,30,10),(4,25,40,10),(22,18,40,4),(32,0,20,4)):
     wall("z",face,start,end,top)
 wall("x",26,4,7,10,9)
-for x,z,h in ((5.65,7.65,10),(2.65,23.65,10),(19.65,31.65,4),(39.65,21.65,4),(29.65,7.65,10)):
-    plate("arris",x-.38,1,z-.38,x+.35,h,z+.35,"cast",.18)
 for x,z,u,v in ((18,6,19,8),(18,20,19,31),(1,30,18,31),(19,20,39,21),
                 (24,8,25,20),(38,4,39,20),(29,7,30,8)):
     plate("wall_base",x,1,z,u,1.98,v,"joint",0)
+for x,z in ((29,7),(25,9)):
+    plate("under_arris",x,1,z,x+1,1.985,z+1,"paving",0)
 plate("rear_pier",19,0,1,20,4,2,"cast",.08)
 plate("inner_pier",24,2,13,25,10,14,"cast",.06)
 plate("corner_return",25,2,20,26,5,21,"cast",.045)
@@ -164,15 +143,18 @@ panel(38,4)
 panel(26,20,1)
 panel(38,14,0,1.45)
 for z in (8,13):
-    plate("gate_pier",38,2,z,40,10,z+1,"cast",.22)
-    plate("gate_light",38,10,z,40,10.65,z+1,"ice",.23)
-    plate("hood",38,10.64,z,40,11,z+1,"coping",.17)
+    def outline(grow,flutes=0):
+        return ([(38-grow,z+1+grow),(38-grow,z-grow)] + bend(39.5,z+.5,.5+grow,-1,2,flutes))
+    prism("gate_pier",outline(-.02,18),2,10,"cast")
+    prism("gate_light",outline(-.03),10,10.62,"ice",.01)
+    prism("hood",outline(.03),10.6,11,"coping",.03)
 for x,z in ((24,9),(24,12),(38,8),(38,13)):
     side = z+1 if z in (8,9) else z
-    plate("guide",x,2,z,x+2,10,z+1,"cast",.16)
+    if x == 24:
+        plate("guide",x+1.05,2,z,x+1.5,10,z+.985,"cast",.03)
     for j in range(3):
-        b = x+.6+j*.29
-        plate("channel",b,2,side-.045,b+.115,10,side+.045,"joint")
+        b,w = (x+1.1+j*.12,.05) if x == 24 else (x+.42+j*.27,.1)
+        plate("channel",b,2,side-.035,b+w,10,side+.035,"joint")
 
 # 7, 9, 13, 16, 147. Pale curved screen behind the airlock.
 sheet("airlock",lambda u,v:(25.97-.85*math.sin(math.pi*u),2+7*v,4+3*u),40,2,"port",thick=.05)
@@ -180,8 +162,8 @@ for z in (4.1,6.9):
     rod("roller",(25.9,2,z),(25.9,9,z),.14,"rail")
 for x in (27,29):
     plate("reveal",x-.1,2,7,x+.1,10,8,"blue_steel")
-    plate("strip_light",x-.065,2.5,7.48,x+.065,10,7.76,"ice")
-for lo,hi,mat in ((7,7.33,"blue_steel"),(7.33,7.72,"ice"),(7.72,8,"blue_steel")):
+    plate("strip_light",x-.115,2.5,7.3,x+.115,10,7.8,"neon",.05)
+for lo,hi,mat in ((7,7.33,"blue_steel"),(7.33,7.72,"neon"),(7.72,8,"blue_steel")):
     solid("sill",[(27,2,lo),(27,2.95-.85*(lo-7),lo),(27,2.95-.85*(hi-7),hi),(27,2,hi)],
           [(29,2,lo),(29,2.95-.85*(lo-7),lo),(29,2.95-.85*(hi-7),hi),(29,2,hi)],mat,bevel=.012)
 
@@ -238,13 +220,13 @@ for args in ((16,4,6),(26,2,16),(26,2,18,3),(26,5,18,3),(22,2,19,4,1),
     crate(*args)
 for x,z in ((22,8),(26,15),(28,18),(3,24),(4,26),(4,27)):
     drum(x+.5,2,z+.5)
-for y,z in ((2,26),(2,29),(5,28)):
-    drum(1.6,y+1,z,True)
+for y,z in ((3.65,26),(3.65,29),(6.75,28)):
+    drum(1.55,y,z,True)
 
 
 def reel(x,z):
     for y in (2,3.84):
-        lathe("flange",(x,z),[(0,y),(.93,y),(.96,y+.05),(.96,y+.13),(.91,y+.17),(0,y+.17)],"door")
+        lathe("flange",(x,z),[(0,y),(.93,y),(.96,y+.05),(.96,y+.13),(.91,y+.17),(0,y+.17)],"reel")
         for i in range(-2,3):
             u = .32*i
             d = math.sqrt(.89**2-u*u)
@@ -263,7 +245,7 @@ rod("hook",(2.5,8,24),(2.5,8,24.8),.07,"alloy")
 for k in range(3):
     def loop(t):
         return 2.5+.48*math.sin(t),5.87+2.25*math.cos(t),24.27+.14*k+.09*math.sin(2*t)
-    tube([loop(i*tau/32) for i in range(33)],.057,"tyre")
+    hose([loop(i*tau/32) for i in range(33)],.057,"tyre")
 for s in (-1,1):
     tube([(2.5,8.1,24.52),(2.5+.42*s,7.8,24.54),(2.5+.64*s,6.83,24.54)],.06,"tyre")
     rod("ferrule",(2.5+.64*s,6.83,24.54),(2.5+.7*s,6.23,24.54),.047,"brass")
@@ -278,11 +260,11 @@ for x,y in ((5,5),(26,4)):
             plate("clip",.22,h-.07,0,.78,h+.07,.25,"alloy")
         rod("valve",(.5,3,.4),(.5,3.42,.4),.115,"alloy")
         rod("lever",(.31,3.42,.46),(.73,3.6,.11),.063,"black")
-        tube([(.38,3.28,.4),(.15,3.1,.42),(.1,1,.46),(.18,.53,.53)],.036,"tyre")
+        hose([(.38,3.28,.4),(.15,3.1,.42),(.1,1,.46),(.18,.53,.53)],.036,"tyre")
 
 # 10. A low cage over the red warning beacon.
 for x in (18.54,19.46):
-    bead((x,11.12,7),.42,"red",.81)
+    bead((x,11.12,7),.42,"beacon",.81)
 for i in range(4):
     b = .22+i*.52
     for turn in (0,1):
@@ -309,12 +291,12 @@ bead((front(4)+.09,4,6.46),.237,"ice")
 plate("mount",12.41,9,2,13.54,10.94,2.11,"black")
 rod("neck",(13,10,2.1),(13,9.54,2.67),.17,"alloy")
 bead((13,9.65,2.59),.34,"pearl")
-pivot = P(13,9.4,2.8)
+pivot = P(13,9.3,2.95)
 for mat,profile in (("pearl",[(.12,.42),(.51,.32),(.86,.06),(.96,-.17),(.94,-.22)]),
                     ("reflector",[(.94,-.22),(.77,-.06),(.48,.16),(0,.2)])):
     shade = lathe("shade",(0,0),[(r,2*h) for r,h in profile],mat)
-    shade.data.transform(Matrix.Translation(pivot) @ Matrix.Rotation(-.82,4,"X"))
-bead((13,9.2,2.94),.25,"ice")
+    shade.data.transform(Matrix.Translation(pivot) @ Matrix.Rotation(.45,4,"Z") @ Matrix.Rotation(-1.32,4,"X"))
+bead((13.03,9.25,3.02),.22,"port")
 
 
 # 100 and 148-150. Raised enamel signs, with the wall ribs visible through them.
@@ -332,10 +314,13 @@ def sign(kind):
 
 
 for kind,z in enumerate((18,15,12)):
-    wall("x",5,z,z+2,6,2)
-    wall("z",z+2,3,4.7,6,2)
-    plate("corner",4.35,2,z+1.39,5,6,z+2,"cast",.17)
-    plate("desk",3,5.81,z,5,6,z+2,"pearl",.06)
+    # An open shell: two thin ribbed walls, the round corner and a pale rim that narrows to the back.
+    CORNERS.add((5,z+2))
+    wall("x",5,z,z+2,6,2,.3)
+    wall("z",z+2,3,5,6,2,.3)
+    prism("arris",bend(5-ROUND,z+2-ROUND,ROUND,0,1)+bend(5-ROUND,z+2-ROUND,ROUND-.3,1,-1,0),2,6,"cast")
+    inner = [(4.62,z),(4.6,z+.75),(4.45,z+1.2),(4.05,z+1.55),(3.5,z+1.78),(3,z+1.94)]
+    prism("rim",[(3,z+2.03)]+bend(5.03-ROUND,z+2.03-ROUND,ROUND,1,-1,0)+[(5.03,z)]+inner,5.98,6.16,"rim",.02)
     with frame(5,2,z):
         sign(kind)
 with frame(33,4,4,3,1,2):
@@ -349,7 +334,7 @@ for x in (26.14,26.86):
 for y,h in ((2.13,4),(7,8)):
     rod("pipe",(26.5,y,13.5),(26.5,h,13.5),.41,"black")
 plate("flange",26,8.35,13.05,26.09,9.92,13.95,"black")
-tube([(26+.5*math.sin(t),8+1.18*math.cos(t),13.5) for t in (tau*i/40 for i in range(11))],.409,"black")
+hose([(26+.5*math.sin(t),8+1.18*math.cos(t),13.5) for t in (tau*i/40 for i in range(11))],.409,"black")
 
 
 def console_top():
@@ -423,12 +408,12 @@ def door_leaf():
 
 
 bpy.context.view_layer.update()
-key = light("SUN","key",(17,34,22),"F5F1FF",1.48,angle=math.radians(21))
+key = light("SUN","key",(17,34,22),"FBF1F4",1.75,angle=math.radians(21))
 aim(key,(10,9,8))
 for at,k,size in LAMPS:
     light("POINT","lamp",at,"FFAD53",125*k,shadow_soft_size=size)
 light("POINT","surgery",(13,8.3,3.58),"E6F8FF",64,shadow_soft_size=.56)
-light("POINT","lock",(28,5.5,7.28),"89F5FF",20,shadow_soft_size=.76)
+light("POINT","lock",(28,5.5,7.28),"89F5FF",9,shadow_soft_size=.76)
 fill("9FA2AE",.42)
 if a.sprite is None:
     bake(a,WINDOW)

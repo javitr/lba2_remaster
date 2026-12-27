@@ -132,14 +132,9 @@ def atlas(parts):
     return a
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("model", type=Path)
-    ap.add_argument("--body", type=int, required=True)
-    ap.add_argument("--out", type=Path, default=ROOT / "remaster-work/packs")
-    a = ap.parse_args()
-    body = M.Body(L.hqr("BODY.HQR").entry(a.body))
-    parts = read(a.model)
+def pack(parts, number, name, out):
+    """Write a model of body `number` as body_`name`.hdp."""
+    body = M.Body(L.hqr("BODY.HQR").entry(number))
     assert parts, "no skinned mesh"
     texture = atlas(parts)
     kind = np.dtype([("f", "<f4", 8), ("joints", "u1", 4), ("weights", "u1", 4)])
@@ -158,11 +153,20 @@ def main():
     data = struct.pack("<I3f5I", skeleton, *light, len(body.groups), len(vertices), len(index),
                        texture.shape[1], texture.shape[0])
     data += vertices.tobytes() + index.astype("<u2").tobytes() + b"\0\0" * (len(index) % 2) + texture.tobytes()
-    a.out.mkdir(parents=True, exist_ok=True)
-    path = a.out / f"body_{a.body:03}.hdp"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"body_{name:03}.hdp"
     path.write_bytes(b"LBHB" + struct.pack("<2I", 1, checksum(np.frombuffer(data, "<u4"))) + data)
     print(path, len(index) // 3, "triangles", len(vertices), "vertices", texture.shape[1], "x", texture.shape[0],
           "skeleton", hex(skeleton))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("model", type=Path)
+    ap.add_argument("--body", type=int, required=True)
+    ap.add_argument("--out", type=Path, default=ROOT / "remaster-work/packs")
+    a = ap.parse_args()
+    pack(read(a.model), a.body, a.body, a.out)
 
 
 if __name__ == "__main__":

@@ -781,6 +781,34 @@ def refectorio_lesson():
     return im
 
 
+def base_screen():
+    """The dead tube in room 31's wall: a hazy glint, two slanting reflections and scratches on green glass."""
+    import cv2
+    w, h = 1250, 1100
+    im = ground(w, h, "3A5558", "022E2C")
+    y, x = np.mgrid[0:h, 0:w].astype("f") / h
+    blend(im, np.clip(1 - np.minimum(x, w / h - x) * 6, 0, 1) * .85, "022A29")
+    for k, wide, strong in ((.44, .15, .55), (.68, .05, .35), (.79, .09, .3)):
+        d = np.abs(x - (k + .22 * (1 - y))) / wide
+        blend(im, np.clip((1 - d) * 5, 0, 1) * strong, "5F8386")
+    blend(im, np.clip((noise(w, h, 90, 5, (1, 3)) - .5) * 4, 0, 1) * .3, "17262C")
+    rnd = np.random.default_rng(31)
+    marks = np.zeros((h, w, 3), "f")
+    for _ in range(46):
+        a, b, n = rnd.uniform(.60, .97), rnd.uniform(.05, .85), rnd.uniform(.03, .13)
+        stroke(marks, [(a, b), (a + rnd.uniform(-.012, .012), b + n)], rnd.uniform(.001, .0022), (1, 1, 1), 1)
+    blend(im, marks[..., 0] * .55, "93A8A2")
+    marks[:] = 0
+    for _ in range(12):
+        a, b = rnd.uniform(.04, .16), rnd.uniform(.72, .93)
+        stroke(marks, [(a, b), (a, b + rnd.uniform(.01, .04))], .002, (1, 1, 1), 1)
+    blend(im, marks[..., 0] * .7, "8A8450")
+    glint = np.exp(-((x - .24) ** 2 / .009 + (y - .20) ** 2 / .014))
+    blend(im, cv2.GaussianBlur(glint, (0, 0), 9) * .75, "B7A898")
+    blend(im, np.exp(-((x - .24) ** 2 + (y - .20) ** 2) / .0009) * .8, "F2EEE2")
+    return im
+
+
 def main():
     import cv2
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -789,7 +817,7 @@ def main():
     ap.add_argument("--draft", action="store_true")
     a = ap.parse_args()
     drawn = dict(poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
-                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, **{f"canal_seal_{i}": (lambda i=i: canal_seal(i)) for i in range(4)}, canal_plate=canal_plate, escuela_planet=escuela_planet)
+                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, **{f"canal_seal_{i}": (lambda i=i: canal_seal(i)) for i in range(4)}, canal_plate=canal_plate, escuela_planet=escuela_planet, base_screen=base_screen)
     names = a.only or [*SCENES, *drawn]
     a.out.mkdir(parents=True, exist_ok=True)
 
