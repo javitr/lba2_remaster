@@ -31,10 +31,10 @@ def calcite():
 
 M.update(
     calcite=calcite(),
-    cave=stone("grotto walls", "303833", "5E675F", "929C90", .14),
-    coping=stone("grotto coping", "454F49", "788278", "A8B1A2", .042),
-    bedrock=stone("grotto bedrock", "39423E", "657068", "969F90", .066),
-    slate=stone("grotto flags", "38413B", "606960", "889286", .028),
+    cave=stone("grotto walls", "302E2C", "625C55", "948E85", .14),
+    coping=stone("grotto coping", "47443F", "7A756C", "A9A499", .042),
+    bedrock=stone("grotto bedrock", "3A3733", "68635B", "98938A", .066),
+    slate=stone("grotto flags", "3A3A33", "605F54", "888778", .028),
     seal=paint("seal", "414047", .4, .55),
     return_green=paint("return_green", "167E83", .23, .42, coat=.56),
     honey=paint("honey", "DA9958", .46, bump=.17, coat=.18),

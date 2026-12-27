@@ -76,3 +76,10 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Engine: `room_NNN_XXXXXXXX.hdp` for a changed grid. Host tests: the two known failures only. `review.py --replay --self-test` 45 of 45.
 - 28, 21, 36, 18, 3 installed: state the same in soft, off, hd, hd4 (`runs/20261227-bugs`).
 - `remaster-work/fast.sh` bakes and packs again without the characters' light (40 min a room), for changes that do not move light.
+
+### 27 December 2026, 13:50. The user's bugs: done but for one frame
+
+Rooms 3, 4, 7, 8, 9, 14, 15, 18, 21, 22, 28, 36, 37, 38 and 40 and sprites 101, 121-123, 231 and 232 installed again with their right pictures (`pictures.py`), hearts, columns and sign. State equal in soft, off, hd and hd4 (`remaster-work/runs/20261227-bugs`). Room 38 changes its slate with the chapter and back, seen in the game. Rooms 193 and 194 are the same grids as 0 and 1: their packs are copies, not played.
+Not seen: the museum's open safe (its pack is there, nobody has opened it in a test), and doors and lifts moving. Sendell's portrait in the museum gets a broader frame: baking.
+Shared: `cave_parts.rock_wall` is now folded rock, the sewers' water is paler, the cartons all carry the two Bs. Rollback: `git revert`, packs from the art folders.
+Next: install 17 and 20 when their light is baked, then 16, 6, 29, 39, 24, 19. Briefs queued for GPT: 25 with 30, 27, 33, 34.

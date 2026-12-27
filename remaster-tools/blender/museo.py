@@ -11,6 +11,7 @@ from mathutils import Matrix
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import game_camera as gc
+import house_kit
 from house_kit import (M, P, TEX, Nodes, add, box, frame, glow, lathe, paint,
                        picture_material, rgb, rod, scene, sheet, smooth_profile, solid)
 from house_parts import (LAMPS, aim, armchair, bake, bands, bowl, cabinet, candle, chair,
@@ -54,7 +55,7 @@ M.update(hood=blued_steel(), glass=glass(), slate=paint("slate", "786861", .85, 
          copper=paint("copper", "B86434", .36, .72), wire=paint("wire", "AE2820", .36),
          buff=paint("buff", "D6AB73", .37, coat=.35), card=paint("card", "B08465", .86),
          led=glow("led", "81E7FF", 2), night=glow("night", "544B5D", .34),
-         sitter=picture("sitter", "236568"), envoy=picture("envoy", "9FC3D6"), monitor=picture("monitor", "38443D"),
+         sitter=picture("sitter", "236568"), envoy=house_kit.picture_material("envoy", "museo_envoy.png", .85), monitor=picture("monitor", "38443D"),
          diploma=picture("diploma", "D8C6AC"), board=paint("board", "DAB699", .86, dirt=.09),
          ink=paint("ink", "201D29", .77), label=paint("label", "E4BC91", .81),
          panel=paint("panel", "B2C7CA", .37, .22), cord=paint("cord", "E0EBE8", .38))
@@ -248,11 +249,13 @@ for s in (-1, 1):
 # Pictures read from left to right in their own local frame.
 def framed(x, y, z, w, h, mat, turn=0, finish="gold", balls=False):
     with frame(x, y, z, turn, w):
-        rim = .105 if balls else .18
+        wide = mat == "envoy"                   # a broad double moulding with the whole picture inside it
+        rim = .105 if balls else .30 if wide else .18
+        inner = rim - .03 if wide else .06
         box("back", 0, 0, 0, w, h, .065, "door", .01)
-        sheet("canvas", lambda u, v: (.06 + u * (w - .12), .12 + v * (h - .24), .095),
+        sheet("canvas", lambda u, v: (inner + u * (w - 2 * inner), 2 * inner + v * (h - 4 * inner), .095),
               1, 1, mat, thick=0)
-        for t, b, d in ((0, rim, .12), (.018, .035, .16), (rim - .035, .045, .15)):
+        for t, b, d in ((0, rim, .12), (.018, .035, .16), *(((.16, .03, .15),) if wide else ()), (rim - .035, .045, .15)):
             for p in (t, w - t - b):
                 trim("stile", p, 2 * t, .062, p + b, h - 2 * t, d, mat=finish)
             for q in (2 * t, h - 2 * (t + b)):
