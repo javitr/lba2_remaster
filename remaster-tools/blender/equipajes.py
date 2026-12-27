@@ -341,20 +341,19 @@ raised_base(set(scene.objects)-before,4)
 
 # 104/108/112/116 and their shaded ends 131/132/134.
 def conveyor(x,y,z,length,turn):
-    """Nine slim rollers per cell. The coloured sleeves travel across the bed and back."""
+    """Four rollers per cell, as block 116. The coloured sleeves travel across the bed and back."""
     with frame(x,y,z,turn,2,length):
         for u in (0,1.905):
             box("channel",u,2.01,0,u+.095,3,length,"chassis",.016,carve=False)
             box("lip",u,2,0,u+.095,2.11,length,"iron",.009,carve=False)
         box("bed",.085,2.12,0,1.915,2.73,length,"chassis",.012,carve=False)
-        for i in range(9*length):
-            v = (i+.5)/9
-            # One full chevron every two cells. Keep the sleeve width constant.
-            a = .095+1.23*abs((v%2)-1)
-            for left,right,mat in ((.09,a,"roller"),(a,a+.58,"sleeve"),(a+.58,1.91,"roller")):
+        for i in range(4*length):
+            v = (i+.5)/4
+            a = .095+.27*(0,1,2,3,4,2)[i%6]
+            for left,right,mat in ((.09,a,"roller"),(a,a+.7,"sleeve"),(a+.7,1.91,"roller")):
                 if right-left > .003:
-                    rod("roller",(left,2.892,v),(right,2.892,v),.054,mat)
-            if i%3 == 1:
+                    rod("roller",(left,2.88,v),(right,2.88,v),.12,mat)
+            if i%2:
                 for end in (0,2):
                     rod("pin",(end-.018,2.56,v),(end+.018,2.56,v),.043,"rail_cast")
 

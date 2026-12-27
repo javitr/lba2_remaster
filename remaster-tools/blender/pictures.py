@@ -317,6 +317,53 @@ def observatorio_chalkboard_2():
     return im
 
 
+def canal_seal():
+    """Sendell's sign on the lifting plate of room 17: a black S from corner to corner over rings of icy light."""
+    n = 1200
+    im = ground(n, n, "4C4A4C", "39383B") + (noise(n, n, 120, 2) - .5)[..., None] * 22
+    poly(im, [(.06, .06), (.94, .06), (.94, .94), (.06, .94)], "9FE6F0", 2)
+    blend(im, np.clip((noise(n, n, 500, 5) - .5) * 3, 0, .5) * (im[..., 2] > 200), "E6FBFF")
+    y, x = np.mgrid[:n, :n].astype("f") / n - .5
+    r = np.hypot(x, y)
+    for a, b, c in ((.405, .375, "17181B"), (.300, .268, "17181B"), (.19, -1, "2A282B")):
+        blend(im, np.clip((a - r) * 250, 0, 1) * np.clip((r - b) * 250, 0, 1), c)
+    for a, b in ((0, 1), (1, 0)):                                           # dark points in the two free corners
+        s, t = 1 - 2 * a, 1 - 2 * b
+        poly(im, [(a + s * .07, b + t * .07), (a + s * .34, b + t * .10), (a + s * .10, b + t * .34)], "17181B", 2)
+    ribbon = [(.36, .10), (.21, .11), (.15, .22), (.24, .34), (.40, .43), (.60, .57), (.76, .66), (.85, .78), (.79, .89), (.64, .90)]
+    stroke(im, ribbon, .150, "66696F", 2)
+    stroke(im, ribbon, .128, "17181B", 2)
+    return im
+
+
+def canal_plate():
+    """The blue enamel sign of blocks 141 and 142, with writing too small to read."""
+    w, h = 1400, 1000
+    im = ground(w, h, "1B5A80", "143F60") + (noise(w, h, 300, 3) - .5)[..., None] * 18
+    for k, c in ((.035, "C9DCE4"), (.058, "7FA9BE")):
+        q, z = k * h / w, .07
+        stroke_path = [(q + z, k), (1 - q - z, k), (1 - q, k + z), (1 - q, 1 - k - z), (1 - q - z, 1 - k), (q + z, 1 - k), (q, 1 - k - z), (q, k + z), (q + z, k)]
+        for a, b in zip(stroke_path, stroke_path[1:]):
+            stroke(im, [a, b], .006 if k < .05 else .003, c, 1)
+    white = "E6EEF0"
+    for g in ([[(.33, .16), (.33, .30), (.385, .30)]], [[(.42, .16), (.42, .30), (.465, .30), (.475, .265), (.45, .23), (.42, .23)], [(.42, .16), (.455, .16), (.465, .195), (.45, .23)]],
+              [[(.505, .30), (.535, .16), (.565, .30)], [(.515, .255), (.555, .255)]], [[(.62, .16), (.62, .30)]], [[(.655, .16), (.655, .30)]]):
+        for line in g:
+            for a, b in zip(line, line[1:]):
+                stroke(im, [a, b], .012, white, 1)
+    rng = np.random.default_rng(7)
+    for j in range(4):
+        x, y, end = .13, .43 + .125 * j, (.87, .85, .88, .58)[j]
+        while x < end:
+            for _ in range(rng.integers(3, 8)):
+                if x > end:
+                    break
+                stroke(im, [(x, y), (x + .006, y - rng.uniform(.02, .045)), (x + .012, y + rng.uniform(-.01, .01))], .0045, "BBD3DE", 1, 6)
+                x += .017
+            x += .02
+    return im
+
+
 def ball(im, cx, cy, r, colour, soft=.02):
     """A sphere's mask, and its coordinates from -1 to 1 for the paint. Radius in the picture's height."""
     h, w = im.shape[:2]
@@ -683,7 +730,7 @@ def main():
     ap.add_argument("--draft", action="store_true")
     a = ap.parse_args()
     drawn = dict(poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
-                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, escuela_planet=escuela_planet)
+                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, canal_seal=canal_seal, canal_plate=canal_plate, escuela_planet=escuela_planet)
     names = a.only or [*SCENES, *drawn]
     a.out.mkdir(parents=True, exist_ok=True)
 

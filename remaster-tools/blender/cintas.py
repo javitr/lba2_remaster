@@ -86,7 +86,7 @@ X_RUNS = (
 
 
 def conveyor(x, y, z, length, width, turn=0):
-    """Five drums per brick. Each run shares one mesh, with a dark sleeve that
+    """Four drums per brick. Each run shares one mesh, with a dark sleeve that
     slides across the shafts drum by drum, as the lightning of 1997."""
     with frame(x,y,z,turn,width,length):
         trim("pan", .08,-.98,0,width-.08,-.87,length, mat="iron")
@@ -102,10 +102,10 @@ def conveyor(x, y, z, length, width, turn=0):
             for u in (0,width):
                 rod("pin", (u-.018,-.43,v), (u+.018,-.43,v), .056, "iron")
         bm = bmesh.new()
-        radius = .097
+        radius = .12
         circle = [(2*radius*(sin(k*pi/8)-1),radius*cos(k*pi/8)) for k in range(16)]
-        for i in range(5*length):
-            v = (i+.5)/5
+        for i in range(4*length):
+            v = (i+.5)/4
             step = (0,1,2,3,4,2)[i%6]
             left = .09 + (width-.18)*step*.145
             right = left + (width-.18)*.42
@@ -596,5 +596,4 @@ else:
 # No new paintings. The carton reuses the baggage kit's optional prints:
 # equipaje_shipping.png 3.25:1 - three black boxed handling signs on kraft,
 # upward arrows, a wine glass and an umbrella, read from left to right.
-# equipaje_monogram.png 7:6 - two thin black mirrored Bs on warm brown card.
 # The red cross and both sets of Roman numerals are solid stencil strokes.

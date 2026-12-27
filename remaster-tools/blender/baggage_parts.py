@@ -11,7 +11,7 @@ def print_stock(name, colour):
 
 
 M.update(kraft=paint("kraft", "86695A", .86, bump=.45), gum=paint("gum", "51473E", .46),
-         shipping=print_stock("shipping", "AA7957"), monogram=print_stock("monogram", "946D56"),
+         shipping=print_stock("shipping", "AA7957"), monogram=picture_material("monogram", "carton_mark.png", .8),
          slat=wood("slat", "112328", "254044", "43605C"),
          batten=wood("batten", "0F2026", "19353A", "355257"),
          roller=paint("roller", "CEC7B9", .35, .29, dirt=.36),
