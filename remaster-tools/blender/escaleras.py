@@ -4,18 +4,60 @@ import random
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house_kit import M, TEX, box, frame, lathe, paint, rod, scene, sheet, smooth_profile, solid, wood, picture_material
+from house_kit import M, TEX, Nodes, P, add, box, frame, lathe, paint, rod, scene, sheet, smooth_profile, solid, wood, picture_material
 from house_parts import LAMPS, aim, bake, book, fill, light, options, ring
 from sewer_parts import course, floor, low_wall, pillar_lamp, stone, wall
 
 WINDOW = (520, 152, 1528, 960)
 a = options()
 steps, proxy = [], []
+
+
+def blue_glass():
+    n = Nodes("blue opal")
+    c = n.ramp(n.new("ShaderNodeLayerWeight").outputs["Facing"],
+               (0, "67E5FF"), (.36, "43B6DD"), (1, "24495B"))
+    emission = n.new("ShaderNodeEmission")
+    n.put(c, emission.inputs[0])
+    emission.inputs[1].default_value = .83
+    both = n.new("ShaderNodeAddShader")
+    n.put(emission.outputs[0], both.inputs[0])
+    n.put(n.surface(c, .24, coat=.16, spec=.18), both.inputs[1])
+    return n.done(both.outputs[0])
+
+
+def paving(name, tone):
+    """Cold mineral deposits catch light on the sloping edges of damp setts."""
+    n = Nodes(name)
+    v = n.uv(1, 1, "Object")
+    grain = n.noise(v, 12, 4, .67)
+    colour = n.ramp(n.noise(v, 2, 5), (.28, "463735"), (.52, tone), (.74, "818479"))
+    normal = n.new("ShaderNodeSeparateXYZ")
+    n.put(n.new("ShaderNodeNewGeometry").outputs["Normal"], normal.inputs[0])
+    edge = n.ramp(normal.outputs["Z"], (.64, 1.), (.99, 0.))
+    damp = n.ramp(n.noise(v, .68, 3), (.38, .05), (.6, .95))
+    wet = n.math("MULTIPLY", edge, damp)
+    return n.done(n.surface(n.mix(wet, colour, "508E99"), .63, n.bump(grain, .4, .016), coat=.09))
+
+
+for i, tone in enumerate(("585451", "545354", "58544C", "635854")):
+    M["sett%d" % i] = paving("paving%d" % i, tone)
+
 M.update(
+    cave=stone("hall rock", "413936", "5F6464", "87897C", .14),
+    coping=stone("hall coping", "524340", "747C79", "A8B1A2", .042),
+    bedrock=stone("hall bedrock", "453937", "646C69", "939C8B", .066),
+    grout=stone("damp joints", "201D22", "30393A", "56818A", .012),
+    stave=wood("old oak", "322012", "614024", "91643A"),
+    opal=blue_glass(),
+    inside=paint("inside", "906049", .43, coat=.18),
+    calf=paint("calf", "40291C", .54, bump=.36),
+    morocco=paint("morocco", "211C1E", .51, bump=.32),
     blued=paint("blued", "172735", .36, .58, bump=.36, coat=.18),
     edge=paint("edge", "58737B", .35, .68),
     seal=paint("seal", "414047", .4, .55),
@@ -38,7 +80,8 @@ for x0, x1 in ((54, 55), (60, 63)):
     box("head", x0, 16, 0, x1, 17, 1, "cave", .009)
 course("x", 55, 0, 16, [1, 2, 2])
 box("threshold", 56, 7, 0, 59, 8, 1, "bedrock", .02)
-box("terrace", 41, 12, 1, 49, 13, 5, "bedrock", .018, carve=False)
+course("z", 41, 1, 12.12, [2, 2])
+box("terrace", 42, 12, 1, 49, 13, 5, "bedrock", .018, carve=False)
 box("landing", 54, 7, 1, 62, 8, 5, "bedrock", .018, carve=False)
 course("x", 54, 5, 7, [2]*4)
 
@@ -107,16 +150,21 @@ def column(x, y, z):
                       (.49, y+5.96), (.49, y+6)], "cave", 48)
     lathe("neck", c, [(.476, y+5.79), (.51, y+5.86), (.52, y+5.99),
                       (.475, y+6.08), (0, y+6.08)], "forged", 48)
-    lathe("bell", c, [(.47, y+6), (.54, y+6.12), (.62, y+6.72),
-                      (.73, y+7.58), (0, y+7.65)], "bedrock", 48)
-    for turn in (0, 1):
-        with frame(x-1 if not turn else x, y+6, z if not turn else z-1, turn, 3, 1):
-            arc = [(1.48-math.cos(t), .08+2.68*math.sin(t))
-                   for t in (i*math.pi/28 for i in range(15))]
-            outline = [(-s, h) for s, h in reversed(arc)] + arc + [(1.48, 3), (-1.48, 3)]
-            def edge(d):
-                return [(1.5+s, h-.018*turn, d) for s, h in outline]
-            solid("springer", edge(.015), edge(.985), "bedrock", bevel=.018)
+    lathe("bell", c, [(.47, y+6), (.54, y+6.12), (.65, y+7.13),
+                      (.69, y+7.95), (.724, y+8.54), (.73, y+8.72)], "bedrock", 48)
+    # Both arms of the broken vault end in one level, chipped cross.
+    outline = []
+    rng = random.Random(x*31+z)
+    for k in range(4):
+        for u, v in ((.53, -.53), (.98, -.44), (1.5, -.5), (1.44, -.13),
+                     (1.47, .09), (1.5, .5), (1.08, .45)):
+            for _ in range(k):
+                u, v = -v, u
+            outline.append((c[0]+u*rng.uniform(.964, 1), c[1]+v*rng.uniform(.964, 1)))
+    underside = [(u, y+8.68+rng.uniform(-.08, .04), v) for u, v in outline]
+    solid("flare", [(c[0]+.43*(u-c[0]), y+7.64, c[1]+.43*(v-c[1])) for u, v in outline],
+          underside, "bedrock", bevel=0)
+    solid("abacus", underside, [(u, y+9, v) for u, v in outline], "bedrock", bevel=.013, carve=False)
 
 
 for x in (42, 51, 55, 62):
@@ -126,13 +174,14 @@ column(62, 9, 9)
 
 # 25-28, 30, 167. The taller runs rise gently between the piers.
 def fence(x, y, z, length, turn=0, high=True):
+    radius = .084 if (x, y, z) == (41, 13, 1) else .058
     with frame(x, y, z, turn, length, 1):
         for h in (.91, 3.28 if high else 2.25):
             box("flat bar", -.09, h-.103, .505, length+.09, h+.103, .615, "blued", .012, carve=False)
         for i in range(round(2.5*length)):
             u = (i+.5)*length/round(2.5*length)
             h = 3.72+1.22*math.sin(math.pi*u/length) if high else 2.91
-            box("picket", u-.058, -.05, .435, u+.058, h, .55, "blued", .012, carve=False)
+            box("picket", u-radius, -.05, .435, u+radius, h, .55, "blued", .012, carve=False)
             for level in (.91, 3.28 if high else 2.25):
                 rod("rivet", (u, level, .609), (u, level, .642), .036, "edge")
 
@@ -148,27 +197,50 @@ fence(62, 9, 1, 8, 1, False)
 fence(62, 7, 10, 8, 1, False)
 
 
-# 47-49. A fractured lip below the projecting walk, with slanting cleavage.
+# 47-49. Bottom edges of the individual overhangs, measured in WINDOW pixels.
+# The knuckle at X=792 is the intersection of x=57 and z=24.
 def crags():
+    contours = [
+        [(655,875), (659,880), (663,880), (671,871)],
+        [(671,871), (675,879), (685,887), (692,895), (695,893), (697,881)],
+        [(697,881), (703,891), (711,905), (717,907), (726,888)],
+        [(726,888), (729,898), (734,910), (744,914), (752,926), (760,924), (763,922)],
+        [(763,922), (770,927), (781,942), (787,945), (796,946), (800,943), (804,934)],
+        [(804,934), (809,937), (815,934), (818,927), (832,923), (835,916)],
+        [(835,916), (841,917), (849,913), (857,904), (865,890)],
+        [(865,890), (867,906), (873,905), (877,895), (886,889), (889,883), (896,878)],
+        [(896,878), (899,890), (905,884), (917,887), (921,881), (922,870)]]
     rng = random.Random(47)
-    box("ledge", 51, 1.65, 19, 56, 3.15, 23, "cave", .08)
-    for x, z, n, turn in ((51, 23, 10, 0), (56, 18, 12, 1)):
-        with frame(x, 0, z, turn, n/2, 1):
-            for i in range(n):
-                u, r = .25+.5*i, rng.uniform(.29, .41)
-                top, toe = rng.uniform(3.46, 3.98), rng.uniform(1, 1.66)
-                def facet(h, w, d, shift):
-                    return [(min(n/2, max(0, u+shift+r*w*math.cos(t))),
-                             h+rng.uniform(-.09, .09), .26+d*math.sin(t))
-                            for t in (j*math.tau/8+.13 for j in range(8))]
-                crest = facet(top, .76, .35, -.06)
-                waist = facet(2.78, 1, rng.uniform(.53, .71), 0)
-                foot = facet(toe, .62, .55, .07)
-                solid("outcrop", waist, crest, "bedrock", bevel=.025)
-                solid("shard", foot, waist, "cave", bevel=.024)
+    box("ledge", 51, 2.45, 19, 56, 3.15, 23, "cave", .06)
+    for i, contour in enumerate(contours):
+        bm = bmesh.new()
+        previous = None
+        for j, (u, v) in enumerate(contour):
+            # Run back from the two outside planes into the stone under the coping.
+            x = min(57, 24+u/24)
+            z = x-u/24
+            end = j in (0, len(contour)-1)
+            recess = .24 if end else rng.uniform(.025, .18)
+            h = (12*(x+z-2*recess)-v)/15
+            def point(d, height):
+                return bm.verts.new(P(max(51, x-d), height, max(18, z-d)))
+            ridge = .28 if end else rng.uniform(.01, .13)
+            section = [point(recess, h), point(ridge, max(h+.32, rng.uniform(2.28, 2.74))),
+                       point(.42 if end else rng.uniform(.22, .39), max(h+.49, rng.uniform(3.13, 3.39))),
+                       point(.88, 3.63), point(1.24, 3.1), point(1.16, h+.16)]
+            if previous is None:
+                bm.faces.new(section)
+            else:
+                for k in range(len(section)):
+                    bm.faces.new((previous[k-1], previous[k], section[k], section[k-1]))
+            previous = section
+        bm.faces.new(list(reversed(previous)))
+        bmesh.ops.triangulate(bm, faces=list(bm.faces))
+        add("crag", bm, "cave" if i%3 == 1 else "bedrock", .012, carve=False)
 
 
 crags()
+
 
 # 7. The same rolled S as in cofre.py, which builds its whole room on import.
 def emblem():
@@ -254,14 +326,22 @@ for z in (7, 14):
 with frame(45, 4, 6):
     trestles(4, 2, 3, 5, .96)
 
-# 178, 108. book() measures depth from the bedroom shelf at z=13.08.
+# 178, 108. Change the shelf book's page edges and tooling only for this row.
+pages, tooling = M["cream"], M["gold"]
+M["cream"] = paint("aged edges", "65564B", .84)
+M["gold"] = paint("oxblood bands", "762D25", .58)
 with frame(45.06, 7, 6.05-13.08):
     rng = random.Random(178)
-    for i, colour in enumerate(("tan", "red", "tan", "black", "red", "tan", "red", "tan", "tan", "black", "red", "red")):
-        book(i*.24, 0, .234, rng.uniform(1.63, 1.98), rng.uniform(.72, .87), "leather_"+colour)
+    for i in range(12):
+        cover = "calf" if i in (0, 2, 5, 7, 8, 10) else "morocco"
+        book(i*.24, 0, .234, rng.uniform(1.63, 1.98), rng.uniform(.72, .87), cover)
+M["cream"], M["gold"] = pages, tooling
+
 lathe("earthenware", (48.5, 7.43), smooth_profile([(.14, 7), (.18, 7.04), (.18, 7.1),
-      (.34, 7.21), (.41, 7.39), (.385, 7.43), (.3, 7.29), (.16, 7.18), (0, 7.17)], 5), "pottery")
-ring("lip", (48.5, 7.41, 7.43), .392, .013, "honey")
+      (.34, 7.27), (.41, 7.52), (.375, 7.55)], 5), "pottery")
+lathe("well", (48.5, 7.43), smooth_profile([(.375, 7.55), (.31, 7.32),
+      (.19, 7.16), (0, 7.12)], 5), "inside")
+ring("lip", (48.5, 7.55, 7.43), .388, .032, "cream")
 
 
 # 95. Curled feet, twisted iron stem and a stub of amber wax with a black wick.
