@@ -321,12 +321,77 @@ def shelf(x, top, z, width=3, turn=0, jars=True):
                 jar(along*width/3, 0, .51, r*width/3, h+.23, .16 if not turn else -.16)
 
 
+def heart(x, y, z, turn, w=.31, h=.58, d=.1):
+    """A plump heart standing on its point at y, its face turned to (cos, sin) of turn. h in layers."""
+    outline = [(sin(t)**3, (13*cos(t)-5*cos(2*t)-2*cos(3*t)-cos(4*t)+17)/29) for t in (2*pi*i/36 for i in range(36))]
+    bm = bmesh.new()
+    rows = []
+    for k in range(1, 8):
+        f = pi*k/8
+        r = sin(f)**.62
+        rows.append([bm.verts.new(P(x + d*cos(f)*cos(turn) - w/2*r*u*sin(turn),
+                                    y + h*(.56 + r*(v-.56)),
+                                    z + d*cos(f)*sin(turn) + w/2*r*u*cos(turn))) for u, v in outline])
+    ends = [bm.verts.new(P(x + s*d*cos(turn), y + h*.56, z + s*d*sin(turn))) for s in (1, -1)]
+    for i in range(36):
+        j = (i+1) % 36
+        for p, q in zip(rows, rows[1:]):
+            bm.faces.new((p[i], p[j], q[j], q[i]))
+        bm.faces.new((ends[0], rows[0][j], rows[0][i]))
+        bm.faces.new((ends[1], rows[-1][i], rows[-1][j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    add("heart", bm, "berry", smooth=True)
+
+
+def sendell(x, y, z):
+    """Sendell's sign, block 7 of every stone room: always this one. A wall along x at z; (x, y) is the low corner
+    of its 2 by 4 cell. The path is read off the 1997 drawing: a grey stone S that hugs a black oval,
+    broad across the middle, thin where it runs out along the rim, with a green light in its upper bowl."""
+    M.setdefault("sign_stone", paint("sign_stone", "7F7B75", .74, bump=.35, dirt=.2))
+    M.setdefault("sign_black", paint("sign_black", "15121A", .3, .1, coat=.35))
+    M.setdefault("sign_line", paint("sign_line", "7FA6AD", .34, .65))
+    M.setdefault("sign_light", glow("sign_light", "24B49C", .8))
+
+    def at(u, v, d):
+        return x+1.03+u, y+2.03+2*v, z+d
+
+    def oval(a, b, d):
+        return [at(a*cos(k*pi/36), b*sin(k*pi/36), d) for k in range(72)]
+    solid("sign", oval(.79, .93, 0), oval(.77, .91, .06), "sign_black", bevel=.014, carve=False)
+    solid("sign", oval(.74, .88, .06), oval(.72, .86, .085), "sign_black", bevel=.008, carve=False)
+
+    def ribbon(name, points, width, rise, low, mat, steps=9):
+        path = smooth_profile(points, steps)
+        n = len(path)-1
+
+        def skin(u, v):
+            i = round(u*n)
+            p, q = path[max(0, i-1)], path[min(n, i+1)]
+            t = math.atan2(q[1]-p[1], q[0]-p[0])
+            w = width(i/n)*(2*v-1)
+            return at(path[i][0]-w*sin(t), path[i][1]+w*cos(t), low+rise*max(.25, width(i/n)/width(.5))*sin(pi*v))
+        sheet(name, skin, n, 10, mat, thick=.02)
+    half = [(0, 0), (-.27, .13), (-.47, .28), (-.62, .47), (-.62, .63), (-.46, .77), (-.2, .85),
+            (.08, .84), (.33, .75), (.53, .57), (.67, .32)]
+    whole = [(-u, -v) for u, v in reversed(half[1:])] + half
+    ribbon("sign", whole, lambda t: .016+.1*sin(pi*t)**1.5, .1, .09, "sign_stone")
+    for s in (-1, 1):
+        line = [(s*u, s*v) for u, v in ((-.4, .6), (-.16, .69), (.1, .66), (.32, .54), (.48, .35), (.57, .13))]
+        ribbon("sign_line", line, lambda t: .011, .012, .09, "sign_line")
+
+    def light(u, v):
+        t, r = 2*pi*u, v
+        a, b = .3*r*cos(t), .085*r*sin(t)
+        return at(.24+a*.72+b*.69, .2-a*.69+b*.72, .1+.025*(1-r*r))
+    sheet("sign_light", light, 36, 6, "sign_light", thick=0)
+
+
 def display(x, y, z, red=False):
     """One-cell three-tier display of heart-shaped red or pointed blue vials."""
     tip = y + (3 if red else 2.64)
     rod("spindle", (x,y,z), (x,tip-.06,z), .045, "iron")
     lathe("button", (x,z), [(.05,tip-.12),(.095,tip-.05),(.08,tip),(0,tip)], "iron", 24)
-    for j, count in enumerate((9,7,4)):
+    for j, count in enumerate((8,6,4) if red else (9,7,4)):
         h, r = y+.12+.82*j, .47-.113*j
         lathe("tray", (x,z), [(0,h-.12),(r,h-.06),(r,h),(0,h)], "violet", 48)
         for i in range(count):
@@ -334,9 +399,7 @@ def display(x, y, z, red=False):
             cx, cz = x+(r-.056)*cos(t), z+(r-.056)*sin(t)
             lathe("socket", (cx,cz), [(.06,h),(.086,h+.09),(.06,h+.16)], "nickel", 16)
             if red:
-                for s in (-1,1):
-                    lathe("heart", (cx+s*.046*sin(t),cz-s*.046*cos(t)),
-                          smooth_profile([(0,h+.13),(.088,h+.36),(.073,h+.49),(0,h+.54)], 3), "berry", 16)
+                heart(cx, h+.13, cz, t)
             else:
                 lathe("phial", (cx,cz), smooth_profile([(.035,h+.12),(.119,h+.26),(.112,h+.39),
                                                         (.04,h+.57),(.049,h+.66),(0,h+.68)], 3), "rim", 20)

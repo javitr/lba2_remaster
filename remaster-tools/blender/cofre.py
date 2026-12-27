@@ -9,6 +9,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house_kit import M, box, lathe, paint, rod, scene, sheet, smooth_profile, solid
 from house_parts import LAMPS, aim, bake, fill, light, options
+from stone_parts import sendell
 from sewer_parts import barrel, corner, crystals, doorway, floor, low_wall, pillar_lamp, plinth, spikes, wall
 
 WINDOW = (-344, -176, 256, 280)
@@ -51,33 +52,6 @@ def shield():
             return at(r*math.sin(t), r*math.cos(t), d)
         solid("ray", [at(0,0,.166),ray(k,.166),ray(k+1,.166)],
               [at(0,0,.316),ray(k,.195),ray(k+1,.195)], "sea" if k%2 else "silver", bevel=0)
-
-
-def emblem():
-    """7. Rolled S ribbon over an oval of blackened metal, with a green return."""
-    def at(u, v, d):
-        return 5.045+u, 7.02+2*v, 1+d
-    def oval(r, d):
-        return [at(.72*r*math.cos(k*math.tau/64), .88*r*math.sin(k*math.tau/64), d) for k in range(64)]
-    solid("seal", oval(1,.0), oval(1,.057), "pewter", bevel=.012, carve=False)
-    solid("ground", oval(.95,.054), oval(.93,.083), "iron", bevel=.011, carve=False)
-    for sign in (-1, 1):
-        def curl(u, v):
-            t = .16+2.55*u
-            r = 1-.34*v
-            return at(sign*.63*r*math.cos(t), sign*(.17+.52*r*math.sin(t)), .1+.023*v)
-        sheet("glint", curl, 30, 4, "jade" if sign == 1 else "forged", thick=.019)
-    path = smooth_profile([(.68,.27),(.59,.68),(.29,.83),(-.32,.82),(-.69,.55),
-                           (-.56,.26),(0,0),(.57,-.27),(.69,-.55),(.32,-.82),
-                           (-.3,-.81),(-.6,-.63),(-.69,-.25)], 7)
-    def ribbon(u, v):
-        i = round(u*(len(path)-1))
-        x, y = path[i]
-        p, q = path[max(0,i-1)], path[min(len(path)-1,i+1)]
-        t = math.atan2(q[1]-p[1], q[0]-p[0])
-        w = (.035+.069*math.sin(math.pi*u))*(2*v-1)
-        return at(x-w*math.sin(t), y+w*math.cos(t), .145+.047*math.sin(math.pi*v))
-    sheet("scroll", ribbon, len(path)-1, 8, "pewter", thick=.035)
 
 
 def votive(x, y, z):
@@ -162,7 +136,7 @@ barrel(1,2,11)
 crystals(1,2,3)
 crystals(1,2,8,True,85)
 shield()
-emblem()
+sendell(4, 5, 1)
 casket()
 warm = len(LAMPS)
 for x in (1,8):

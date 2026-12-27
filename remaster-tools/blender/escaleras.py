@@ -11,6 +11,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house_kit import M, TEX, Nodes, P, add, box, frame, lathe, paint, rod, scene, sheet, smooth_profile, solid, wood, picture_material
 from house_parts import LAMPS, aim, bake, book, fill, light, options, ring
+from stone_parts import sendell
 from sewer_parts import course, floor, low_wall, pillar_lamp, stone, wall
 
 WINDOW = (520, 152, 1528, 960)
@@ -52,6 +53,8 @@ M.update(
     cave=stone("hall rock", "413936", "5F6464", "87897C", .14),
     coping=stone("hall coping", "524340", "747C79", "A8B1A2", .042),
     bedrock=stone("hall bedrock", "453937", "646C69", "939C8B", .066),
+    ashlar=stone("pale ashlar", "6A6457", "8F8877", "ABA491", .05),
+    core=stone("vault core", "1D1A1A", "322E2D", "4B4643", .1),
     grout=stone("damp joints", "201D22", "30393A", "56818A", .012),
     stave=wood("old oak", "322012", "614024", "91643A"),
     opal=blue_glass(),
@@ -164,7 +167,18 @@ def column(x, y, z):
     underside = [(u, y+8.68+rng.uniform(-.08, .04), v) for u, v in outline]
     solid("flare", [(c[0]+.43*(u-c[0]), y+7.64, c[1]+.43*(v-c[1])) for u, v in outline],
           underside, "bedrock", bevel=0)
-    solid("abacus", underside, [(u, y+9, v) for u, v in outline], "bedrock", bevel=.013, carve=False)
+    solid("abacus", underside, [(u, y+8.9, v) for u, v in outline], "core", bevel=.013, carve=False)
+    # The cut vault shows its masonry: pale dressed stones round a keystone, so the top does not read as floor.
+    solid("keystone", [(c[0]+u, y+8.8, c[1]+v) for u, v in ((-.4,-.4),(.4,-.4),(.4,.4),(-.4,.4))],
+          [(c[0]+u, y+9, c[1]+v) for u, v in ((-.38,-.38),(.38,-.38),(.38,.38),(-.38,.38))], "ashlar", bevel=.03, carve=False)
+    for k in range(4):
+        for u0, u1, w0, w1 in ((.45, .93, -.42, -.03), (.45, .87, .03, .41), (.98, 1.4, -.41, .06), (.92, 1.41, .12, .4)):
+            quad = [(u, w) for u, w in ((u0, w0), (u1, w0), (u1, w1), (u0, w1))]
+            quad = [(u+rng.uniform(-.02, .02), w+rng.uniform(-.02, .02)) for u, w in quad]
+            for _ in range(k):
+                quad = [(-w, u) for u, w in quad]
+            solid("voussoir", [(c[0]+u, y+8.8, c[1]+w) for u, w in quad],
+                  [(c[0]+u, y+9-rng.uniform(0, .04), c[1]+w) for u, w in quad], "ashlar", bevel=.025, carve=False)
 
 
 for x in (42, 51, 55, 62):
@@ -242,36 +256,10 @@ def crags():
 crags()
 
 
-# 7. The same rolled S as in cofre.py, which builds its whole room on import.
-def emblem():
-    def at(u, v, d):
-        return 45.045+u, 17.02+2*v, 1+d
-    def oval(r, d):
-        return [at(.72*r*math.cos(k*math.tau/64), .88*r*math.sin(k*math.tau/64), d) for k in range(64)]
-    solid("seal", oval(1, 0), oval(1, .057), "seal", bevel=.012, carve=False)
-    solid("ground", oval(.95, .054), oval(.93, .083), "iron", bevel=.011, carve=False)
-    for sign in (-1, 1):
-        def curl(u, v):
-            t, r = .16+2.55*u, 1-.34*v
-            return at(sign*.63*r*math.cos(t), sign*(.17+.52*r*math.sin(t)), .1+.023*v)
-        sheet("glint", curl, 30, 4, "return_green" if sign == 1 else "forged", thick=.019)
-    path = smooth_profile([(.68,.27),(.59,.68),(.29,.83),(-.32,.82),(-.69,.55),
-                           (-.56,.26),(0,0),(.57,-.27),(.69,-.55),(.32,-.82),
-                           (-.3,-.81),(-.6,-.63),(-.69,-.25)], 7)
-    def ribbon(u, v):
-        i = round(u*(len(path)-1))
-        x, y = path[i]
-        p, q = path[max(0, i-1)], path[min(len(path)-1, i+1)]
-        t = math.atan2(q[1]-p[1], q[0]-p[0])
-        w = (.035+.069*math.sin(math.pi*u))*(2*v-1)
-        return at(x-w*math.sin(t), y+w*math.cos(t), .145+.047*math.sin(math.pi*v))
-    sheet("scroll", ribbon, len(path)-1, 8, "edge", thick=.035)
+# 7.
+sendell(44, 15, 1)
 
 
-emblem()
-
-
-# 177. A cork panel with a pale raised bead and separately curled slips.
 def board():
     with frame(42, 6, 10, 1, 4, 1):
         box("back", .24, .33, -.08, 3.76, 4.67, .045, "door", .022)

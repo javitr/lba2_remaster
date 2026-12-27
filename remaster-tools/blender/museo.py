@@ -48,12 +48,13 @@ def blued_steel():
 
 
 M.update(hood=blued_steel(), glass=glass(), slate=paint("slate", "786861", .85, bump=.5),
+         handle=paint("handle", "8FD0DC", .25, coat=.6),
          console=paint("console", "28A6B1", .35, .18, coat=.45),
          steel=paint("steel", "84959A", .34, .68), black=paint("black", "100F16", .68),
          copper=paint("copper", "B86434", .36, .72), wire=paint("wire", "AE2820", .36),
          buff=paint("buff", "D6AB73", .37, coat=.35), card=paint("card", "B08465", .86),
          led=glow("led", "81E7FF", 2), night=glow("night", "544B5D", .34),
-         sitter=picture("sitter", "236568"), monitor=picture("monitor", "38443D"),
+         sitter=picture("sitter", "236568"), envoy=picture("envoy", "9FC3D6"), monitor=picture("monitor", "38443D"),
          diploma=picture("diploma", "D8C6AC"), board=paint("board", "DAB699", .86, dirt=.09),
          ink=paint("ink", "201D29", .77), label=paint("label", "E4BC91", .81),
          panel=paint("panel", "B2C7CA", .37, .22), cord=paint("cord", "E0EBE8", .38))
@@ -249,7 +250,7 @@ def framed(x, y, z, w, h, mat, turn=0, finish="gold", balls=False):
     with frame(x, y, z, turn, w):
         rim = .105 if balls else .18
         box("back", 0, 0, 0, w, h, .065, "door", .01)
-        sheet("canvas", lambda u, v: (.06 + u * (w - .12), .12 + v * (h - .24), .073),
+        sheet("canvas", lambda u, v: (.06 + u * (w - .12), .12 + v * (h - .24), .095),
               1, 1, mat, thick=0)
         for t, b, d in ((0, rim, .12), (.018, .035, .16), (rim - .035, .045, .15)):
             for p in (t, w - t - b):
@@ -263,7 +264,7 @@ def framed(x, y, z, w, h, mat, turn=0, finish="gold", balls=False):
 
 
 framed(23, 6.14, 40.69, 1.62, 3.78, "sitter", 1)             # 62
-framed(31.19, 6.17, 39, 1.62, 3.57, "visitor")               # 101
+framed(31.19, 6.17, 39, 1.62, 3.57, "envoy")               # 101
 framed(20, 13.93, 26.45, 2.1, 3.25, "monitor", 1, "console")  # 152
 for x, z in ((34.27, 32), (55.27, 49)):                       # 132
     framed(x, 6.58, z, 1.46, 2.86, "diploma", finish="arm", balls=True)
@@ -664,7 +665,7 @@ def caretaker():
     # Stand clear of the hidden switchboard. The opening is 1.02 by 1.36 bricks.
     with frame(46.45, 6.7, 49.27):
         box("back", 0, 0, 0, 1.5, 3.44, .06, "door", .01)
-        sheet("portrait", lambda u, v: (.24 + 1.02*u, .36 + 2.72*v, .07),
+        sheet("portrait", lambda u, v: (.24 + 1.02*u, .36 + 2.72*v, .095),
               1, 1, "caretaker", thick=0)
         for t, w, d in ((0, .24, .12), (.025, .04, .16), (.19, .05, .15)):
             for x in (t, 1.5 - t - w):
@@ -674,49 +675,96 @@ def caretaker():
     return (23552, 1536, 25057), (-75, 992, -27, 1072)
 
 
-def console_top(button):
-    # The sloping tray drops towards the louvres on the +x face.
+def console_top(button, used=False):
+    """A sunken tray that falls towards the louvres on the +x face. Used: the button down, the lever thrown."""
     with frame(20.04, 11.92, 28 if button else 26):
         def slope(x):
-            return 1.34 - .75*x
+            return 1.4 - .72*x
 
-        def end(z, lip=False):
+        def end(z, floor):
             # The feed conceals the triangular side below the lever.
             low = 0 if button else 1.19
-            return [(0, 1.3 if lip else low, z), (.98, .56 if lip else 0, z),
-                    (.98, slope(.98) + (.1 if lip else 0), z), (0, 1.44 if lip else 1.34, z)]
+            return [(0, low, z), (.98, 0, z), (.98, slope(.98) - floor, z), (0, slope(0) - floor, z)]
+        solid("tray", end(.02, .42), end(.98, .42), "console", bevel=.01, carve=False)
+        for z in (.01, .9):
+            solid("lip", end(z, 0), end(z+.09, 0), "console", bevel=.014, carve=False)
+        box("back", 0, 1, .06, .09, slope(.045), .94, "console", .014, carve=False)
+        box("front", .89, .1, .06, .98, slope(.935), .94, "console", .014, carve=False)
+        trim("grille", .97, .04, .08, 1, .5, .92, mat="panel")
+        trim("vent", .999, .18, .17, 1.01, .31, .83, mat="iron")
 
-        solid("tray", end(.01), end(.99), "console", bevel=.018, carve=False)
-        for z in (.01, .91):
-            solid("lip", end(z, True), end(z+.08, True), "console", bevel=.012, carve=False)
-        trim("back", 0, 1.28, .01, .08, 1.44, .99, mat="console")
-        trim("grille", .97, 0, .08, 1, .52, .92, mat="panel")
-        trim("vent", .999, .16, .17, 1.01, .31, .83, mat="iron")
-        for border, lift, mat in ((.13, .025, "iron"), (.18, .045, "panel")):
-            def plate(u, v):
-                x = border + u*(1-2*border)
-                return x, slope(x)+lift, 1-border - v*(1-2*border)
-            sheet("plate", plate, 1, 1, mat, thick=.012)
+        def plate(u, v):
+            x = .09 + .8*u
+            return x, slope(x) - .4, .9 - .8*v
+        sheet("plate", plate, 1, 1, "panel", thick=.012)
         if button:
-            lathe("socket", (.5, .5), [(.14, .84), (.14, 1.2), (.1, 1.27), (.1, 1.43)], "iron")
-            lathe("button", (.5, .5), smooth_profile([(0, 1.35), (.16, 1.35), (.21, 1.46),
-                                                       (.18, 1.6), (0, 1.65)]), "wire")
+            drop = .24 if used else 0
+            lathe("socket", (.48, .5), smooth_profile([(.17, .6), (.17, .78), (.13, .84), (.13, 1.3-drop)]), "iron")
+            lathe("button", (.48, .5), smooth_profile([(0, 1.24-drop), (.2, 1.24-drop), (.29, 1.33-drop), (.3, 1.45-drop),
+                                                       (.22, 1.58-drop), (0, 1.62-drop)]), "wire")
         else:
-            bead(.45, 1.08, .5, .115, "iron")
-            rod("lever", (.45, 1.09, .5), (.21, 1.68, .5), .046, "steel")
-            rod("grip", (.26, 1.54, .5), (.18, 1.78, .5), .085, "console")
-            bead(.18, 1.78, .5, .085, "console")
+            # A knife switch: a black yoke hinged in two slots, with one grip in the middle.
+            for z in (.24, .76):
+                rod("slot", (.2, slope(.2)-.385, z), (.8, slope(.8)-.385, z), .022, "black")
+                box("hinge", .42, slope(.48)-.42, z-.04, .54, slope(.48)-.26, z+.04, "iron", .01, carve=False)
+            pivot = (.48, slope(.48)-.32)
+            reach = (.3, -.13) if used else (-.2, .36)
+            bar = (pivot[0]+reach[0]*.72, pivot[1]+reach[1]*.72)
+            tip = (pivot[0]+reach[0]*1.5, pivot[1]+reach[1]*1.5 + (.1 if used else .22))
+            for z in (.24, .76):
+                rod("arm", (*pivot, z), (*bar, z), .036, "black")
+            rod("yoke", (*bar, .21), (*bar, .79), .036, "black")
+            rod("shank", (*bar, .5), (*tip, .5), .05, "steel")
+            middle = tuple((p+q)/2 for p, q in zip(bar, tip))
+            rod("grip", (*middle, .5), (*tip, .5), .072, "handle")
+            bead(*tip, .5, .1, "handle")
     if button:
         return (10726, 3343, 14817), (-219, 372, -163, 424)
     return (10496, 3215, 13537), (-171, 348, -115, 400)
 
 
+def footage():
+    """What the monitor of the study shows: the hall and the case with the tunic, through a camera under the ceiling."""
+    M["tube"], M["tunic"] = glow("tube", "2FA7B5", .55), paint("tunic", "1E6FB8", .7)
+    M["gold_mark"] = glow("gold_mark", "E8B040", .6)
+    for k in range(24):
+        t = k*tau/24
+        rod("tube", (28+.86*math.cos(t), 4, 40+.86*math.sin(t)), (28+.86*math.cos(t), 10, 40+.86*math.sin(t)), .012, "tube")
+    lathe("tunic", (28, 40), smooth_profile([(.5, 4.6), (.44, 6), (.36, 7.4), (.42, 8.3), (.2, 8.8), (.13, 8.9)]), "tunic", 32)
+    for s in (-1, 1):
+        rod("sleeve", (28+.3*s, 8.2, 40+.3*s*-1), (28+.52*s, 6.3, 40-.52*s), .12, "tunic")
+    bead(28.3, 7.6, 40.3, .09, "gold_mark")
+    lamp = bpy.data.objects.new("tube_light", bpy.data.lights.new("tube_light", "POINT"))
+    lamp.data.energy, lamp.data.color, lamp.data.shadow_soft_size = 60, (.4, .9, 1), .3
+    lamp.location = P(29.4, 8, 41.4)
+    scene.collection.objects.link(lamp)
+    eye, target = P(33.2, 12, 48.4), P(28.6, 4.5, 41.2)
+    camera = bpy.data.objects.new("cctv", bpy.data.cameras.new("cctv"))
+    camera.data.lens, camera.location = 30, eye
+    camera.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(camera)
+    for o in proxy:
+        o.hide_render = True
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = "OPTIX"
+    prefs.get_devices()
+    r, scene.camera = scene.render, camera
+    r.engine, r.resolution_x, r.resolution_y, r.resolution_percentage = "CYCLES", 1200, 900, 100
+    scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "GPU", a.samples, True
+    scene.view_settings.view_transform, scene.view_settings.exposure = "AgX", 1.2
+    r.image_settings.file_format, r.filepath = "PNG", str(a.out / "museo_monitor.png")
+    bpy.ops.render.render(write_still=True)
+
+
 if a.sprite is None:
     bake(a, WINDOW, steps, proxy)
+elif a.sprite == 152:     # not a sprite: the painting of block 152
+    footage()
 else:
     room = set(scene.objects)
     at, window = {120: door_leaf, 121: caretaker, 122: lambda: console_top(False),
-                  231: lambda: console_top(True)}[a.sprite]()
+                  123: lambda: console_top(False, True), 231: lambda: console_top(True),
+                  232: lambda: console_top(True, True)}[a.sprite]()
     for o in room:
         o.visible_camera = False
         # The leaf serves two doorways: without the walls' shade its rim is not black.
@@ -727,9 +775,9 @@ else:
     bake(a, window, at=at)
 
 # Painter's list, width:height, upright, no frames or hardware.
-# museo_sitter.png 4:5 (62) - chest portrait, round tan bald head with a long nose,
-# bright peacock-blue coat, dark pendant, clasped hands, deep green landscape and ochre sky.
-# museo_monitor.png 4:3 (152) - dim view into a brown plank-floored workshop,
-# ochre stairs at left, shadowy green wall, tall dark figure or apparatus on the right.
+# museo_sitter.png 4:5 (62) - Twinsen as the Mona Lisa: blue tunic, medallion, folded hands, dark green
+# landscape and ochre sky.
+# museo_caretaker.png 3:4 (sprite 121) - an armed Groboclone. museo_envoy.png 9:10 (101), the egg-headed visitor.
+# museo_monitor.png 4:3 (152) - not painted: this script's own view of the hall, with --sprite 152.
 # museo_diploma.png 1:1 (132) - mottled ivory parchment, faint grey-brown engraved border,
 # central circular seal among very fine scrolls and lines of faded writing.

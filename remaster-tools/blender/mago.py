@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house_kit import (M, P, TEX, Nodes, add, box, cushion, glow, lathe, paint,
                        picture_material, rod, scene, sheet, smooth_profile, solid, wood)
+from stone_parts import sendell
 from house_parts import LAMPS, aim, bake, bowl, fill, light, options, ring
 
 a = options()
@@ -338,12 +339,8 @@ for u, v in ((.05, .96), (.08, .1), (.92, .12)):
     x, y, z = scroll(u, v)
     oval("pin", x, y, z+.01, .066, .13, .046, "iron")
 
-# 7. The silver S crossing the dark glass is raised above the rim.
-oval("glass", 12, 9, 1.04, .81, 1.76, .083, "mirror")
-ring("mirror_frame", (12, 9, 1.08), .833, .054, "steel", (pi/2, 0, 0))
-ring("silvering", (12, 9, 1.117), .735, .014, "pewter", (pi/2, 0, 0))
-curve("glint", [(12+.62*cos(t), 9+1.24*sin(t), 1.115) for t in (.26+i*.048 for i in range(19))], .022, "ice")
-curve("ribbon", [(12-.74*sin(t), 9+2.01*t/pi, 1.166) for t in (-pi+i*tau/64 for i in range(65))], .065, "cap")
+# 7.
+sendell(11, 7, 1)
 coping(10, 1, 4, 1, 6)
 for x in (10.5, 13.5):
     turn("support", x, 4, 1.5, [(.45, 0), (.47, .12), (.42, .3), (.4, 1.74), (.46, 1.9), (.46, 2)], "cliff")
