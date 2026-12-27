@@ -11,7 +11,7 @@ from house_kit import M, Nodes, box, lathe, paint, rod, scene, smooth_profile, s
 from house_parts import LAMPS, aim, bake, fill, light, options
 from stone_parts import _slab
 from sewer_parts import spikes, stone
-from cave_parts import linked, slab, sweep
+from cave_parts import grooved, linked, slab, sweep
 
 WINDOW = (-488, -128, 304, 440)
 a = options()
@@ -30,16 +30,6 @@ def lit_glass():
     n.put(e.outputs[0], both.inputs[0])
     n.put(n.surface(colour, .19, coat=.6), both.inputs[1])
     return n.done(both.outputs[0])
-
-
-def grooved(name, tone):
-    """A dull polish that goes black wherever something stands close."""
-    n = Nodes(name)
-    ao = n.new("ShaderNodeAmbientOcclusion", samples=12)
-    ao.inputs["Distance"].default_value = .2
-    c = n.ramp(ao.outputs["AO"], (.42, "0D0C0E"), (.72, "4F4D4B"), (.95, tone))
-    grain = n.noise(n.uv(1, 1, "Object"), 30, 4)
-    return n.done(n.surface(c, .42, n.bump(grain, .12, .01), metal=.2, coat=.2))
 
 
 M.update(

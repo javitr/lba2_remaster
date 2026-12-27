@@ -1,25 +1,27 @@
-"""Room 34, Sendell's chapel. Bake with Blender as for den.py."""
+"""Room 34, the candle chapel. Bake with Blender as for den.py."""
 import math
 import sys
 from pathlib import Path
 
 import bmesh
 import bpy
-from mathutils import Matrix
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house_kit import M, P, add, box, lathe, paint, rod, scene, smooth_profile, solid
-from house_parts import LAMPS, aim, bake, fill, light, options
-from stone_parts import sendell
+from house_parts import LAMPS, aim, bake, fill, light, options, ring
 from sewer_parts import course, spikes, stone
-from cave_parts import slab, sweep
+from cave_parts import grooved, slab, sweep
 
 WINDOW = (-440, -176, 496, 448)
 a = options()
 M.update(
-    paving=stone("paving", "494748", "777570", "A29F98", .033),
-    bead=stone("bead", "716461", "ADA099", "D6C9BB", .019),
+    paving=stone("paving", "494948", "747470", "A09F9A", .033),
+    bead=grooved("bead", "9A9690"),
+    cave=stone("chapel walls", "2F302E", "5F5F5A", "8E8E87", .14),
+    coping=stone("chapel coping", "444344", "757471", "A4A3A0", .042),
+    bedrock=stone("chapel bedrock", "383837", "666561", "95938F", .066),
+    slate=stone("chapel flags", "343532", "555650", "7B7B74", .028),
     relief=stone("relief", "19151A", "342C30", "534949", .012),
     wax_green=paint("wax_green", "CADD94", .42, bump=.12, coat=.24, dirt=.08),
     wax_pool=paint("wax_pool", "9C965D", .26, coat=.48))
@@ -138,7 +140,8 @@ def section(kind, t):
 
 
 def profile(t):
-    return 1-t+.085*math.sin(6*math.pi*t)*min(1, 6*t, 6*(1-t))
+    """Four round rolls with a deep groove between them."""
+    return max(0, .82-t+.25*abs(math.sin(4*math.pi*t))**.6)
 
 
 def mouldings(rows, y):
@@ -153,8 +156,8 @@ def mouldings(rows, y):
                 box("landing", x, y, z, x+1, y+1, z+1, "slate", .009, carve=False)
                 continue
             last = None
-            for i in range(37):
-                t = i/36
+            for i in range(65):
+                t = i/64
                 h = y+profile(t)
                 edge = [bm.verts.new(P(x+u, h, z+v)) for u, v in section(kind, t)]
                 if last:
@@ -180,19 +183,25 @@ solid("end face", [(x, h, 15.99) for x, h in end], [(x, h, 16) for x, h in end],
 
 
 def seal():
-    """215. Lay the shared wall carving face up, in dark stone on a square flag."""
-    box("tablet", 8, 1, 8, 11, 1.97, 11, "slate", .016, carve=False)
-    box("field", 8.09, 1.96, 8.09, 10.91, 1.98, 10.91, "relief", .01, carve=False)
-    before = set(scene.objects)
-    sendell(8, 2, 8)
-    transform = (Matrix.Translation(P(9.5, 1.98, 9.5)) @ Matrix.Rotation(math.pi/4, 4, "Z")
-                 @ Matrix.Diagonal((1.55, 1.49, .24, 1)) @ Matrix.Rotation(-math.pi/2, 4, "X")
-                 @ Matrix.Translation(-P(9.03, 4.03, 8)))
-    for o in set(scene.objects)-before:
-        o.matrix_basis = transform
-        # The floor relief has neither the green glow nor the polished silver of block 7.
-        mat = o.data.materials[0]
-        o.data.materials[0] = M["slate" if mat in (M["sign_black"], M["sign_line"]) else "relief"]
+    """215. Two dark arms wind round a ball, over grooved rings: Sendell's sign cut in stone."""
+    c = 9.5, 9.5
+    box("tablet", 8, 1, 8, 11, 1.94, 11, "slate", .016, carve=False)
+    for r in (.74, .95, 1.17):
+        ring("groove", (c[0], 1.95, c[1]), r, .026, "relief")
+    lathe("ball", c, [(.57*math.cos(t), 1.93+.62*math.sin(t)) for t in (math.pi*i/32 for i in range(17))], "relief", 64)
+    # Angle, radius and half width along one arm, from its round head to the point in the corner.
+    path = [(-161, .97, .03), (-158, .98, .19), (-150, 1.02, .31), (-136, 1.12, .33), (-122, 1.2, .29), (-105, 1.23, .2),
+            (-88, 1.22, .17), (-72, 1.24, .19), (-60, 1.32, .22), (-52, 1.46, .16), (-47, 1.68, .02)]
+    fine = []
+    for (a, r, w), (b, q, v) in zip(path, path[1:]):
+        fine += [tuple(m+(n-m)*k/6 for m, n in ((a, b), (r, q), (w, v))) for k in range(6)]
+    for turn in (0, 180):
+        rings = []
+        for a, r, w in fine+path[-1:]:
+            t = math.radians(a+turn)
+            rings.append([(c[0]+(r+s*w)*math.cos(t), h, c[1]+(r+s*w)*math.sin(t))
+                          for s, h in ((-1, 1.9), (-1, 2.02), (-.8, 2.1), (.8, 2.1), (1, 2.02), (1, 1.9))])
+        sweep("arm", rings, "relief")
 
 
 seal()

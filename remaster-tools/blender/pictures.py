@@ -722,6 +722,34 @@ def backdrop(name, w, h):
     return im
 
 
+def refectorio_lesson():
+    """Two chalked lines under a word in Twinsun's angular script, after room 27's board."""
+    w, h = 1600, 1000
+    im = ground(w, h, "141113", "0E0C0E") + (noise(w, h, 400, 3, (2, 1)) - .5)[..., None] * 9
+    chalk = np.zeros((h, w, 3), "f")
+
+    def line(points, k=.0085):
+        stroke(chalk, points, k, (1, 1, 1), 1.5)
+    word = [[(0, .35), (.5, .1), (1, 0)], [(.55, 0), (.35, 1)], [(.05, 1), (.6, .55), (1, .9)]], \
+        [[(0, .15), (.9, .05), (.45, .5), (.95, .55), (.3, 1)]], \
+        [[(.1, 0), (.1, 1)], [(.1, .1), (.8, .05), (.75, .5), (.1, .55)], [(.45, .55), (.95, 1)]], \
+        [[(.1, .1), (.05, .85), (.85, .95), (.9, .05)], [(.45, .2), (.5, .9)]], \
+        [[(0, .9), (.5, 0), (1, .95)], [(.2, .5), (.85, .45)], [(.5, .5), (.45, 1.1)]], \
+        [[(.05, .2), (.9, .2)], [(.1, .55), (.85, .6)], [(.5, 0), (.4, .95), (.95, .95)]], \
+        [[(.3, .3), (.35, 1)], [(.75, .1), (.7, .2)]], \
+        [[(.5, 0), (.45, .7)], [(0, .35), (1, .3)], [(.05, 1), (.45, .6), (1, 1.05)]]
+    for i, glyph in enumerate(word):
+        for part in glyph:
+            line([(.16+.088*i+.07*x, .235+.17*y+.012*(i % 3)) for x, y in part])
+    line([(.23, .545), (.42, .54), (.69, .55)], .007)
+    line([(.16, .635), (.50, .64), (.91, .63)], .008)
+    dust = np.clip((noise(w, h, 4, 5, octaves=2) - .27) * 5, 0, 1)
+    import cv2
+    blend(im, cv2.GaussianBlur(chalk[..., 0], (0, 0), 14) * .10, "C9C6BC")
+    blend(im, chalk[..., 0] * dust * .75, "CFCBBF")
+    return im
+
+
 def main():
     import cv2
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -730,7 +758,7 @@ def main():
     ap.add_argument("--draft", action="store_true")
     a = ap.parse_args()
     drawn = dict(poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
-                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, canal_seal=canal_seal, canal_plate=canal_plate, escuela_planet=escuela_planet)
+                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, canal_seal=canal_seal, canal_plate=canal_plate, escuela_planet=escuela_planet)
     names = a.only or [*SCENES, *drawn]
     a.out.mkdir(parents=True, exist_ok=True)
 

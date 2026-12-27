@@ -125,6 +125,16 @@ def crag_material(tones=("191716", "504D47", "7E7B73", "B2AFA6"), hollow="141212
     return n.done(n.surface(n.mix(ao.outputs["AO"], hollow, c), .86, n.bump(grit, .5, .03), spec=.22))
 
 
+def grooved(name, tone):
+    """A dull polish that goes black wherever something stands close."""
+    n = Nodes(name)
+    ao = n.new("ShaderNodeAmbientOcclusion", samples=12)
+    ao.inputs["Distance"].default_value = .2
+    c = n.ramp(ao.outputs["AO"], (.42, "0D0C0E"), (.72, "4F4D4B"), (.95, tone))
+    grain = n.noise(n.uv(1, 1, "Object"), 30, 4)
+    return n.done(n.surface(c, .42, n.bump(grain, .12, .01), metal=.2, coat=.2))
+
+
 M["crag"] = crag_material()
 
 

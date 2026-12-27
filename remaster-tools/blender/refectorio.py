@@ -31,12 +31,14 @@ M.update(
     bronze=paint("bronze", "57474A", .35, .63, bump=.42),
     cherry=wood("cherry", "250E0C", "65201A", "983B23"),
     oak=wood("refectory oak", "2A1A0E", "4E3119", "70492A"),
-    linen=paint("linen", "B1080D", .82, bump=.48),
+    linen=paint("linen", "870609", .82, bump=.48),
     pottery=paint("pottery", "E7B181", .31, coat=.4),
     bottle=paint("bottle", "588993", .21, coat=.7),
     mint=paint("mint", "D4DB91", .46, coat=.15),
-    glass=glow("glass", "36D7B3", 1.05),
-    jade_glass=glow("jade glass", "249385", .84),
+    glass=glow("glass", "1FB083", .85),
+    jade_glass=glow("jade glass", "187A62", .7),
+    felt=paint("felt", "0C2A2C", .62, bump=.2),
+    fur=paint("fur", "EFEAE4", .8, bump=.3),
     garnet=paint("garnet", "3A0A10", .2, .1, coat=.6),
     boss=paint("boss", "2A6F8E", .3, .35, coat=.55),
     crag=crag_material(("282A2B", "505251", "70726F", "8D8F8B"), "1C1C1B"),
@@ -114,7 +116,7 @@ def lancet(x):
             disc("eye",u,h,.10,"garnet")
             for k in range(6):
                 t = k*math.pi/3+math.pi/6
-                disc("petal",u+.215*math.cos(t),h+.43*math.sin(t),.088,"garnet")
+                disc("petal",u+.215*math.cos(t),h+.43*math.sin(t),.094,"garnet")
                 t += math.pi/6
                 disc("bead",u+.165*math.cos(t),h+.33*math.sin(t),.032,"glass",2.8)
                 disc("bead",u+.29*math.cos(t),h+.58*math.sin(t),.036,"jade_glass",2.8)
@@ -158,6 +160,7 @@ for x,z in ((28,5),(28,15),(31,8),(31,12)):
     slab(x,11,z,1,1,x,.18)
 masonry(28,9,3,46,9.91,7)
 masonry(28,9,7,41,9.91,8)
+masonry(39,6,7,41,9,8)      # under the landing, behind the steps
 masonry(45,9,7,46,10,8)
 masonry(28,9,8,39,9.91,18)
 masonry(39,9,13,41,9.91,18)
@@ -196,7 +199,7 @@ masonry(53,2,11,57,4,13)
 
 # 13, 73, 74, 137, 139, 140. Each half tread has a matching continuous
 # slope for the depth pass. The side flights meet the front along mitres.
-def flight(x,y,z,width,run,turn=0,returns=False):
+def flight(x,y,z,width,run,turn=0,returns=False,inset=0):
     with frame(x,y,z,turn,width,run):
         def edge(d):
             return (-d,width+d) if returns else (0,width)
@@ -205,7 +208,10 @@ def flight(x,y,z,width,run,turn=0,returns=False):
             l,r = edge(b+.5)
             h = -b-.5
             bottom = -run-.12
-            steps.append(box("tread",l,bottom,b,r,h,b+.5,"coping",.018,carve=False))
+            back = b
+            if inset:       # 13, 139: every other tread stops short of both ends
+                l,r,back = (l+inset,r-inset,b) if i%2 == 0 else (l,r,b-.5)
+            steps.append(box("tread",l,bottom,back,r,h,b+.5,"coping",.018,carve=False))
             if returns:
                 for u in (l,r-.5):
                     steps.append(box("return",u,bottom,-2,u+.5,h,b,"coping",.018,carve=False))
@@ -220,7 +226,7 @@ def flight(x,y,z,width,run,turn=0,returns=False):
 
 flight(39,10,8,5,3,1)
 flight(47,7,35,4,5,1)
-flight(31,13,9,3,3,1)
+flight(31,13,9,3,3,1,inset=.5)
 flight(27,13,9,3,1,3)
 flight(53,5,13,4,3,returns=True)
 flight(53,6,6,4,1)
@@ -482,12 +488,26 @@ with frame(0,.4,0):
                 dx,dz = -dz,dx
             return 30+dx,14-v*(.88+.32*fold+.028*math.sin(11*u)),8+dz
         sheet("hem",skirt,64,8,"linen",thick=.018)
-    lathe("ink dish",(29.69,7.81),[(0,14.01),(.27,14.03),(.32,14.14),(.28,14.15),(0,14.07)],"midnight",36)
-    lathe("ink pot",(30.05,8.27),[(0,14),(.16,14.02),(.145,14.53),(.1,14.63),
-                                  (.13,14.72),(.08,14.72),(.07,14.53)],"blued",32)
-    rod("nib",(30.05,14.56,8.27),(29.94,15.46,8.22),.014,"cream")
-    sheet("quill",lambda u,v:(29.94+.23*u-.18*v,15.46-.61*u-.08*v,8.22+.16*v),
-          8,3,"cream",thick=.008)
+    # The conjuror's hat stands on its crown, and a white rabbit looks out of it.
+    hx,hz = 29.93,8.05
+    lathe("hat",(hx,hz),[(0,14.01),(.205,14.02),(.215,14.1),(.235,14.72),(.255,14.86),(.36,14.86),
+                         (.425,14.95),(.42,14.99),(.35,14.92),(.24,14.92),(.215,14.8),(.19,14.3),(0,14.3)],"felt",48)
+    ring("hatband",(hx,14.76,hz),.24,.018,"midnight")
+    def lump(name,x,y,z,r,h,mat="fur"):
+        lathe(name,(x,z),[(r*math.sin(math.pi*k/14),y-h*math.cos(math.pi*k/14)) for k in range(15)],mat,24)
+    lump("rabbit",hx,14.82,hz,.17,.3)
+    lump("head",hx-.02,15.12,hz+.04,.115,.25)
+    lump("muzzle",hx-.05,15.03,hz+.14,.07,.13)
+    for d in (-1,1):
+        x,z = hx-.02+.05*d,hz-.05*d
+        lump("cheek",x-.03,15.02,z+.14,.045,.09)
+        lump("eye",x+.035*d-.035,15.2,z-.03*d+.1,.018,.036,"iron")
+        rings = []
+        for h,w in ((15.26,.028),(15.4,.045),(15.6,.05),(15.76,.036),(15.85,.008)):
+            lean = .12*(h-15.26)
+            rings.append([(x+lean*d+w*math.cos(t),h,z-lean*d+.55*w*math.sin(t)) for t in (math.tau*k/10 for k in range(10))])
+        sweep("ear",rings,"fur")
+        lump("paw",hx-.1+.13*d,14.94,hz+.2-.05*d,.04,.09)
 
 
 # The treasure chamber (cofre.py) uses the same fittings at a different origin.
