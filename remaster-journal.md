@@ -93,3 +93,9 @@ Room 6 with ten sprites installed at 15:35, room 5 and its door again, the museu
 Of 148 interiors 134 have a grid of their own: 193 is room 0, 194 room 1; scenes 42 to 50 are outdoors. Queued for GPT: 2, 25 with 30, 27, 33, 34, 41, 31, 32; then 13 (brief `base2`, needs 31's `base_parts.py` committed).
 Rooms 16 and 19 (sprite 186) installed at 16:00. No bake is left in line.
 Next: what GPT hands over from 16:43. Rollback: `git revert`, delete the packs.
+
+### 27 December 2026, 17:00: rooms 25, 30 installed; 2, 33, 34, 27 in the last bake
+
+GPT handed over `bano`, `cloacas`, `templo`, `refectorio`, `capilla`; corrected here: 1997's tile patterns and lid (sprite 142), softer rock (`cave_parts.FOLD`, `soft_fold`), grooved mouldings (`grooved`), the hat with the rabbit, carved seal, chalkboard (`pictures.py`).
+Checks: 25 and 30 state "same" in soft, off, hd, hd4, looked at. Not seen: the jet lifting the lid, gates, lit button (144).
+Next: install 33, 34, 27, 2 after looking. Queue: 41, 31, 32, 26, then 13 and 23 when `base_parts.py` is in git.
