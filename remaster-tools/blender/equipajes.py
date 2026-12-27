@@ -36,7 +36,7 @@ def drum_metal():
 
 
 M.update(drum=drum_metal(),
-         chalk=paint("baggage_tile", "9D99A2", .68, dirt=.22),
+         chalk=paint("baggage_tile", "A4968F", .68, dirt=.22),
          rail_steel=paint("rail_steel", "637984", .35, .29, coat=.22),
          rail_cast=paint("rail_cast", "645F6D", .39, .32, bump=.32, coat=.24),
          kraft=paint("kraft", "8D6A50", .86, bump=.45),
@@ -164,7 +164,7 @@ def raised_base(objects, bottom):
 
 def round_end(x, z, y, depth=4):
     bed = [(x,z)] + _arc(x,z,.964,0,pi/2)
-    solid("corner_bed", *[[(u,h,v) for u,v in bed] for h in (y-depth,y)],"mortar",bevel=0)
+    solid("corner_bed", *[[(u,h,v) for u,v in bed] for h in (y-depth,y-.06)],"mortar",bevel=0)
     for k in range(y-depth,y):
         edge = [(x,z)] + _arc(x,z,1,0,pi/2)
         solid("quoin", *[[(u,h,v) for u,v in edge] for h in (k+.03,k+.97)],
@@ -290,6 +290,7 @@ stone_wall("z",50.5,40,41,15,16)
 stone_end("x",37,63,64,0,16)
 stone_end("x",38,63,64,8,15)
 stone_end("x",40,63,64,8,15)
+stone_end("x",11,41,42,4,11)                 # the pier beside the lower passage
 
 
 # 20/21. The bridge rollers pass between continuous jambs, without a sill.
@@ -448,7 +449,7 @@ for z in range(44,47):
 def apron(x,y,z,w=2,d=2):
     with frame(x,y,z):
         box("apron",0,-1,0,w,-.12,d,"rail_steel",.025,carve=False)
-        box("plate",0,-.17,0,w,0,d,"tread" if y >= 13 else "rail_steel",.017,carve=False)
+        box("plate",0,-.17,0,w,0,d,"tread",.017,carve=False)
         for i in range(3*w):
             u = (i+.5)/3
             rod("rivet",(u,-.54,d),(u,-.54,d+.025),.067,"iron")

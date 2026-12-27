@@ -112,7 +112,7 @@ def stone_wall(side, c, start, end, bottom, top, cap=True, seed=0):
     if cap:
         def crown(u, r):
             return [_point(side, c, u, top + 2*r*sin(pi*k/20), r*cos(pi*k/20)) for k in range(21)]
-        _sweep("coping_bed", [crown(u,.472) for u in (start,end)], "mortar", 0)
+        _sweep("coping_bed", [crown(u,.472) for u in (start+.05,end-.05)], "mortar", 0)
         for i in range(start, end):
             _sweep("coping", [crown(u,.5) for u in (i+.029,i+.971)])
 
