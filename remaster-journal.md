@@ -63,3 +63,8 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 
 - `equipaje.py`, `baggage_parts.py` by Astra, one round of corrections; the director set the cartons' and the lifts' colours. Papers by Sol. Sprites 103 (door), 106 (lifts), 109 and 110 (levers), 113 (parcel).
 - soft, off, hd, hd4 at 640x480: states same; at 1280x720 only `camera.*` differs (see room 4). Not seen: the lifts and the door moving, 113. Evidence: `runs/20261227-equipaje` (`b`, `w3`). Rollback: delete `room_005` and the five sprites from `packs-twinsen`.
+
+## 2026-12-27 · C5, room 40: a living room of the desert town
+
+- `salon.py` by Astra at the first try; the director made the palm's fans. Posters by Sol.
+- soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same. Evidence: `runs/20261227-salon`. Rollback: delete `room_040` from `packs-twinsen`.
