@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house_kit import M, TEX, box, frame, glow, lathe, paint, picture_material, rod, scene, sheet, smooth_profile, solid
 from house_parts import LAMPS, aim, bake, fill, light, options, ring
-from stone_parts import (_arc, _slab, arch, checked_floor, display, potted_plant, post,
+from stone_parts import (_arc, _slab, _sweep, checked_floor, display, potted_plant, post,
                          stone_corner, stone_wall)
 from tavern_parts import railing, sofa, stair
 
@@ -19,6 +19,10 @@ FLOOR = 4
 M.update(poster=picture_material("poster", "taberna_poster.png", .74)
          if (TEX / "taberna_poster.png").is_file() else paint("poster", "10454A", .74),
          blind=paint("blind", "AB1917", .72, bump=.38),
+         chalk=paint("tavern_tile", "9D99A2", .68, dirt=.22),
+         pane=glow("pane", "506D71", .42),
+         rail_steel=paint("rail_steel", "637984", .35, .29, coat=.22),
+         rail_cast=paint("rail_cast", "645F6D", .39, .32, bump=.32, coat=.24),
          goblet=paint("goblet", "89949B", .17, .54, coat=.64),
          rattan=paint("rattan", "514758", .77, bump=.56),
          cork=paint("cork", "A77851", .84, bump=.8),
@@ -50,6 +54,32 @@ floor(1,14,20,30,4,lower)
 floor(14,10,20,14,4,lower)
 floor(16,7,18,9,4,lambda i,j: False)
 
+
+def portal(x, z, base, spring):
+    """Block 20 has a half-round rim flush with the two-cell opening.
+    The same D section runs down the jambs to the low wall coping.
+    """
+    def section(t, h, radius=.5):
+        # Recess the mortar from the flat intrados as well as the curved face.
+        inner = 1 + (.5-radius)/2
+        return [(x+(inner+radius*sin(a))*cos(t), h+2*(inner+radius*sin(a))*sin(t),
+                 z-radius*cos(a)) for a in (pi*k/20 for k in range(21))]
+
+    for t in (0,pi):
+        _sweep("jamb_bed", [section(t,h,.47) for h in (base,spring)], "mortar", 0)
+        for low in range(base,spring,2):
+            high = min(low+2,spring)
+            _sweep("jamb", [section(t,h) for h in (low+.025,high-.025)])
+    _sweep("arch_bed", [section(pi*j/54,spring,.47) for j in range(55)], "mortar", 0)
+    for i in range(9):
+        _sweep("voussoir", [section(pi*(i+.034+.932*j/6)/9,spring) for j in range(7)])
+
+    def fan(d):
+        return [(x+cos(t),spring-.04+2*sin(t),z+d) for t in (pi*k/32 for k in range(33))]
+    solid("head", fan(-.44), fan(.16), "limestone", bevel=.013, carve=False)
+    rod("lintel", (x-1,spring,z+.25), (x+1,spring,z+.25), .052, "nickel")
+
+
 # 1,2,4,5,7,28,33,34,38,39,41-43,59. Lower and upper returns.
 for x,z,sx,sz,h in ((1,1,-1,-1,22),(1,30,-1,1,22),(20,1,1,-1,22),(20,30,1,1,6)):
     stone_corner(x,z,sx,sz,0,h)
@@ -65,30 +95,30 @@ stone_wall("x", 20.5, 11, 30, 0, 6)
 post("x", 20.5, 10.5, 6, 16, backing=-1)
 stone_wall("z", 30.5, 1, 2, 0, 6, False)
 post("z", 30.5, 1.5, 6, 22, backing=-1)
-for start,end in ((2,12),(16,20)):
+for start,end in ((2,13),(15,20)):
     stone_wall("z", 30.5, start, end, 0, 6)
-stone_wall("z", 30.5, 12, 16, 0, 3, False)
-for x in (12,15):
-    stone_wall("z", 30.5, x, x+1, 3, 4, False)
-arch("z", 30.5, 14)
+stone_wall("z", 30.5, 13, 15, 0, 3, False)
+box("threshold", 13,3,30, 15,4,31, "reveal", .012, carve=False)
+for h in (4,5):
+    box("jamb_return", 12.96,h+.035,30, 13.01,h+.965,31, "limestone", .01, carve=False)
+portal(14,30.5,6,11)
 
 # 10-12,15-20,23,25,35,72. The two crenellated bays use the entrance arch.
 stone_wall("z", .5, 1, 20, 13, 16, False)
-for x,end in ((1,4),(8,13),(17,20)):
-    stone_wall("z", .5, x, end, 16, 18, False)
 for x,end in ((1,3),(9,12),(18,20)):
-    stone_wall("z", .5, x, end, 18, 22)
-for x,back in ((3,-1),(8,1),(12,-1),(17,1)):
-    post("z", .5, x+.5, 18, 22, backing=back)
+    stone_wall("z", .5, x, end, 16, 22)
+for x in (3,9,12,18):
+    post("z", .5, x, 18, 22)
 for x in (6,15):
-    arch("z", .5, x, floor=16, spring=20)
-    box("sill_face", x-1,15.04,.99, x+1,15.98,1.015, "limestone", .012, carve=False)
-    rod("lintel", (x-1,20,.75), (x+1,20,.75), .052, "nickel")
+    for start in (x-3,x+1):
+        stone_wall("z", .5, start, start+2, 16, 18)
+    portal(x,.5,18,20)
+
 
 def window(x):
     """72. A half-drawn roller blind, weighted hem and ring pull."""
     with frame(x, 16, 0):
-        box("glass", 0, 0, .45, 2, 4, .49, "sky", 0)
+        box("glass", 0, 0, .45, 2, 4, .49, "pane", 0)
         box("sill", 0, -.04, .42, 2, .09, 1.02, "worktop", .015, carve=False)
         for u in (0, 1.91):
             box("sash", u, .06, .46, u + .09, 4, .59, "violet", .012, carve=False)
@@ -108,7 +138,7 @@ for x in (5,14):
 # 103. Recessed cross lights on the long wall.
 for z in (17,21,25):
     with frame(0,16,z,1,2,1):
-        box("glass", 0,0,.44, 2,4,.48, "sky", 0)
+        box("glass", 0,0,.44, 2,4,.48, "pane", 0)
         box("sill", 0,-.04,.42, 2,.08,1.01, "limestone", .014)
         for u in (0,.95,1.9):
             box("mullion", u,0,.48, u+.1,4,.57, "violet", .009, carve=False)
@@ -146,6 +176,9 @@ wall_globe()
 for start,end,bottom in ((4,16,3),(16,18,12),(18,20,3)):
     stone_wall("z", 9.5, start, end, bottom, 13, False)
 stone_wall("x", 15.5, 7, 9, 3, 12, False)
+# Return the cut stones across the exposed mortar end of the left jamb.
+for h in range(4,12,2):
+    box("passage_return", 15.96,h+.04,9, 16.012,h+1.96,10, "limestone", .012, carve=False)
 box("threshold", 16,3,9, 18,4,10, "reveal", .015, carve=False)
 box("soffit", 16,11.98,9, 18,12.07,10, "reveal", .006, carve=False)
 box("ledge_bed", 4,13,9.05, 20,13.95,9.95, "mortar", 0)
@@ -154,6 +187,14 @@ for x in range(4,20):
 
 # 70,74,123,145,147. Three cells clear between the two parapets.
 steps, proxy = stair(4,14,10,10,3)
+# Block 70 starts with a half-layer drop. Its tread tops run from 13.5
+# down to 4, a quarter layer below the ramp midpoints. Keep the
+# ramp at its original elevation in the depth pass.
+for step in steps:
+    step.location.z -= .125
+    if step.name.startswith("riser"):
+        step.data.materials[0] = M["chalk"]
+steps.append(box("landing_riser", 3.95,13.43,10, 4,14,13, "chalk", .009, carve=False))
 box("footing", 13,3,13, 14,4,14, "mortar", 0)
 for start in range(1,14,2):
     top = 14-max(0,start-4)
@@ -373,6 +414,9 @@ key = light("SUN", "key", (13,30,17), "FFF4E8", 1.5, angle=radians(15))
 aim(key, (10,9,3))
 for at,k,size in LAMPS:
     light("POINT", "lamp", at, "FFD3A2", 92*k, shadow_soft_size=size)
+# Soft reflected light inside the passage, aimed away from the bar floor.
+bounce = light("AREA", "passage", (17.52,8.4,9.12), "E4DFDA", 6, size=1.6)
+aim(bounce, (16,7.8,9.42))
 fill("A9ABB2", .5)
 
 

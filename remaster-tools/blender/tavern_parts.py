@@ -28,6 +28,11 @@ def stair(x, y, z, run, width, turn=0):
     return steps, [ramp]
 
 
+# A room can recolour the rails independently of lamp hardware and upholstery.
+M.setdefault("rail_steel", M["petrol"])
+M.setdefault("rail_cast", M["casting"])
+
+
 def railing(x, y, z, length, drop=0, turn=0, lamps=()):
     """A one-cell strip along local +x. Drop one layer per cell after the
     first post for 'drop' cells. Lamps are (cell index, total height) pairs.
@@ -37,23 +42,23 @@ def railing(x, y, z, length, drop=0, turn=0, lamps=()):
         for i in range(length):
             low = -min(i, drop)
             high = -min(max(0, i-1), drop)
-            box("rail_foot", i, low, .35, i+1, low+.17, .65, "petrol", .018, carve=False)
+            box("rail_foot", i, low, .35, i+1, low+.17, .65, "rail_steel", .018, carve=False)
             def end(u, h):
                 return [(u, h+k, v) for k,v in ((2.78,.355),(2.78,.645),(3,.645),(3,.355))]
-            solid("handrail", end(i, high), end(i+1, low), "petrol", bevel=.024, carve=False)
+            solid("handrail", end(i, high), end(i+1, low), "rail_steel", bevel=.024, carve=False)
             for s in (1/6, .5, 5/6):
                 top = high + (low-high)*s + 2.85
                 c = (i+s, .5)
                 lathe("baluster", c, [(.093,low+.1),(.1,low+.24),(.069,low+.34),
                       (.059,low+.51),(.072,low+.58),(.058,low+.66),(.055,top-.46),
-                      (.075,top-.37),(.064,top-.29),(.098,top-.15),(.092,top)], "casting", 20)
+                      (.075,top-.37),(.064,top-.29),(.098,top-.15),(.092,top)], "rail_cast", 20)
         for i, height in lamps:
             h = -min(i, drop)
             for k in (0, 2.8):
-                box("cross", i+.35,h+k,.03, i+.65,h+k+.2,.97, "petrol", .015, carve=False)
+                box("cross", i+.35,h+k,.03, i+.65,h+k+.2,.97, "rail_steel", .015, carve=False)
             for v in (.18,.82):
                 lathe("newel", (i+.5,v), [(.1,h+.14),(.112,h+.32),(.074,h+.44),
-                      (.074,h+2.55),(.106,h+2.67),(.1,h+2.84)], "casting", 24)
+                      (.074,h+2.55),(.106,h+2.67),(.1,h+2.84)], "rail_cast", 24)
             # globe_lamp records its point light in world coordinates.
             u, v = ((i,0),(0,length-1-i),(length-1-i,0),(0,i))[turn % 4]
             with frame(0, 0, 0):
