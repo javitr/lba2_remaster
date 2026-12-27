@@ -27,4 +27,4 @@ otringal   | 89 | | Otringal, la ciudad baja | Otringal
 celebracion | 95 | | Isla de Celebración | Lazer Crystal
 cofre      | 18 | | Alcantarillas: la cámara del cofre
 alcoba     | 35 | | Desierto: una casa del pueblo
-mago-casa  | 21 | | Acantilados: dentro de la tienda del Mago del Clima
+magocasa   | 21 | | Acantilados: dentro de la tienda del Mago del Clima
