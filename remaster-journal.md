@@ -74,4 +74,9 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 
 - `taberna.py`, `tavern_parts.py` by Astra, one round of corrections; the poster by Sol. Sprites 104 (red door) and 147.
 - soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same; hall, bar, stairs and upper floor seen. Not seen: the red door opening. Evidence: `runs/20261227-taberna`. Rollback: delete `room_003`, `sprite_104`, `sprite_147` from `packs-twinsen`.
-- Drafts in git, not installed: `bodega` 4, `equipaje` 5, `mago` 21 (final bake running), `escaleras` 28, `salon` 40. In ChatGPT's line: corrections of 4, 5 and 28, `papeles` (Sol), `cintas` 16, `equipajes` 6, `bazar` 36, `observatorio` 38. The last two use `astra/go2.sh NAME NNN`.
+- Drafts in git, not installed: `bodega` 4, `equipaje` 5, `escaleras` 28, `salon` 40. In ChatGPT's line: corrections of 4, 5 and 28, `papeles` (Sol), `cintas` 16, `equipajes` 6, `bazar` 36, `observatorio` 38. The last two use `astra/go2.sh NAME NNN`.
+
+## 2026-12-27 · C4, room 21: the weather wizard's house
+
+- `mago.py` by Astra, one round of corrections; the director set the stone's and the curtain's colours and the light. Papers by Sol. Sprites 124, 128, 238.
+- soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same. Not seen: the gates (124, 128) and 238 moving. Evidence: `runs/20261227-mago`. Rollback: delete `room_021` and the three sprites from `packs-twinsen`.
