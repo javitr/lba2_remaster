@@ -34,3 +34,4 @@ bazar      | 36 | | Desierto: la tienda
 observatorio | 38 | | Desierto: la casa del astrónomo
 equipaje   | 5 | | Ciudadela: la recogida de equipajes
 salon      | 40 | | Desierto: otra casa del pueblo
+canal      | 17 | | Canal de las alcantarillas de Ciudadela
