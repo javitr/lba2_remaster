@@ -29,3 +29,4 @@ cofre      | 18 | | Alcantarillas: la cámara del cofre
 alcoba     | 35 | | Desierto: una casa del pueblo
 magocasa   | 21 | | Acantilados: dentro de la tienda del Mago del Clima
 bodega     | 4 | | Ciudadela: la bodega de la taberna
+escaleras  | 28 | | Alcantarillas: la sala de la escalera

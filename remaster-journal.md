@@ -42,3 +42,9 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 
 - `bodega.py` by Astra, one round of corrections; the director closed the last hole under the stairs. Sprite 107 (the loose crates).
 - soft, off, hd, hd4 at 640x480: states same. At 1280x720 HD differs from soft only in `camera.offset_*`: HD draws interiors at the fixed scale 256 (`IsoView_ScaleNow`), so it shows more room and the camera recentres later. An engine limit from before, seen in any big room. Not seen: a crate being pushed. Evidence: `runs/20261227-bodega`. Rollback: delete `room_004` and `sprite_107` from `packs-twinsen`.
+
+## 2026-12-27 · C4, room 28: the sewers' stair room
+
+- `escaleras.py` by Astra, one round of corrections; the director darkened capitals and door. Notes by Sol. Sprites 133, 134 (the door).
+- soft, off, hd, hd4 at 640x480: states same; at 1280x720 only `camera.*` differs (see room 4). Not seen: the door opening. Evidence: `runs/20261227-escaleras` (`b`, `w`). Rollback: delete `room_028`, `sprite_133`, `sprite_134` from `packs-twinsen`.
+- From now on: `remaster-work/bake.sh SCRIPT ROOM [SPRITES]` bakes in line and `remaster-work/install.sh` installs a tested room.

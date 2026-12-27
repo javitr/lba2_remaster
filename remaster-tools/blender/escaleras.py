@@ -65,7 +65,7 @@ M.update(
     honey=paint("honey", "DA9958", .46, bump=.17, coat=.18),
     pottery=paint("pottery", "E2B78A", .31, coat=.5),
     cork=stone("cork", "432313", "875230", "B98952", .018),
-    cherry=wood("cherry", "250E0B", "53211A", "713923"))
+    cherry=wood("cherry", "180A08", "33140F", "4A2417"))
 
 
 # 1-5, 16, 18. The high wall carries on above the lintel. Its two reveals
