@@ -31,3 +31,4 @@ magocasa   | 21 | | Acantilados: dentro de la tienda del Mago del Clima
 bodega     | 4 | | Ciudadela: la bodega de la taberna
 escaleras  | 28 | | Alcantarillas: la sala de la escalera
 bazar      | 36 | | Desierto: la tienda
+observatorio | 38 | | Desierto: la casa del astrónomo

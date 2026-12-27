@@ -53,3 +53,8 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 
 - `bazar.py` and the shared `bazaar_parts.py` by Astra; the director added the corner's bands, wider floor stripes and the pale inner wall. `salon.py` now uses the shared parts and bakes the same.
 - soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same. Not seen: buying. Evidence: `runs/20261227-bazar`. Rollback: delete `room_036` from `packs-twinsen`.
+
+## 2026-12-27 · C5, room 38: the astronomer's house
+
+- `observatorio.py` by Astra at the first try; the director made the lower walls pale, widened the inlays and lit the space under the gallery. Blackboard and chart by Sol.
+- soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same, on both floors. Not seen: climbing the ladder. Evidence: `runs/20261227-observatorio`. Rollback: delete `room_038` from `packs-twinsen`.
