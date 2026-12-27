@@ -777,7 +777,7 @@ else:
 # Painter's list, width:height, upright, no frames or hardware.
 # museo_sitter.png 4:5 (62) - Twinsen as the Mona Lisa: blue tunic, medallion, folded hands, dark green
 # landscape and ochre sky.
-# museo_caretaker.png 3:4 (sprite 121) - an armed Groboclone. museo_envoy.png 9:10 (101), the egg-headed visitor.
+# museo_caretaker.png 3:4 (sprite 121) - an armed Groboclone. museo_envoy.png 9:10 (101), Sendell: the same painting as in Twinsen's house (house.py, sprite 101).
 # museo_monitor.png 4:3 (152) - not painted: this script's own view of the hall, with --sprite 152.
 # museo_diploma.png 1:1 (132) - mottled ivory parchment, faint grey-brown engraved border,
 # central circular seal among very fine scrolls and lines of faded writing.
