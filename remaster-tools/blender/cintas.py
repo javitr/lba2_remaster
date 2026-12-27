@@ -497,11 +497,10 @@ for x,z,sx,sz in ((31,40,-1,-1),(43,40,1,-1),(43,50,1,1),
 def elbow(k):
     d = .501+.499*cos(k*pi/20)
     h = 6+sin(k*pi/20)
-    return ((29.99,h,47+d),(31-d,h,47+d),(31-d,h,46.5))
+    return ((29.99,h,47+d),(30+d,h,47+d),(30+d,h,46.5))
 
 
 _sweep("chain_corner", [[elbow(k)[i] for k in range(21)] for i in range(3)])
-trim("corner_core", 30.15,5,46.4,30.85,6.7,47.85, mat="mortar")
 dress_ends()
 
 for z in (41,43,45):
