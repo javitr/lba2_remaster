@@ -25,16 +25,16 @@ def calcite():
     v = n.uv(1, 1, "Object")
     grain = n.noise(v, 7, 4)
     c = n.ramp(n.new("ShaderNodeLayerWeight").outputs["Facing"],
-               (0, "978D7F"), (.35, "736D62"), (.75, "49473F"), (1, "333631"))
+               (0, "C0A692"), (.35, "857164"), (.75, "49473F"), (1, "333631"))
     return n.done(n.surface(c, .66, n.bump(grain, .4, .024), spec=.25))
 
 
 M.update(
     calcite=calcite(),
-    cave=stone("grotto walls", "302E2C", "625C55", "948E85", .14),
-    coping=stone("grotto coping", "47443F", "7A756C", "A9A499", .042),
-    bedrock=stone("grotto bedrock", "3A3733", "68635B", "98938A", .066),
-    slate=stone("grotto flags", "3A3A33", "605F54", "888778", .028),
+    cave=stone("grotto walls", "2D2D2E", "5E5B5A", "8F8D8B", .14),
+    coping=stone("grotto coping", "444344", "757271", "A4A2A0", .042),
+    bedrock=stone("grotto bedrock", "373637", "64615F", "93918F", .066),
+    slate=stone("grotto flags", "383935", "5B5B56", "83837C", .028),
     seal=paint("seal", "414047", .4, .55),
     return_green=paint("return_green", "167E83", .23, .42, coat=.56),
     honey=paint("honey", "DA9958", .46, bump=.17, coat=.18),
