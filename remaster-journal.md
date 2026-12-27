@@ -91,4 +91,5 @@ Canal, gallery and courtyard with their sprites: state equal in soft, off, hd an
 Rooms 39 and 24 (sprite 141) installed at 14:50 after the same checks.
 Room 6 with ten sprites installed at 15:35, room 5 and its door again, the museum with its broad portrait frame.
 Of 148 interiors 134 have a grid of their own: 193 is room 0, 194 room 1; scenes 42 to 50 are outdoors. Queued for GPT: 2, 25 with 30, 27, 33, 34, 41, 31, 32; then 13 (brief `base2`, needs 31's `base_parts.py` committed).
-Next: 16 (new corner stone), 19. Rollback: `git revert`, delete the packs.
+Rooms 16 and 19 (sprite 186) installed at 16:00. No bake is left in line.
+Next: what GPT hands over from 16:43. Rollback: `git revert`, delete the packs.

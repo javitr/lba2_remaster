@@ -41,3 +41,4 @@ cafe       | 39 | | Desierto: el café
 hotel      | 24 | | Desierto: el hotel
 equipajes  | 6 | | Ciudadela: la gran sala de equipajes
 cintas     | 16 | | Ciudadela: las cintas transportadoras
+gruta      | 19 | | Alcantarillas: la cueva
