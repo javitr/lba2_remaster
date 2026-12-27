@@ -88,4 +88,5 @@ Next: install 17 and 20 when their light is baked, then 16, 6, 29, 39, 24, 19. B
 
 Canal, gallery and courtyard with their sprites: state equal in soft, off, hd and hd4 (`remaster-work/runs/20261227-bugs/20261227-{canal,galeria,patio}-a`). Not seen: doors, bars and Sendell's plate moving.
 `house_parts.inside` asked every object in turn (an hour in the canal); one BVH tree gives the same cells in seconds. The picture without the key is baked at half the size and `pack_room.py` scales it: on room 28 the light is the same, the shadows' share differs by 1.7% on average. A light takes 2 to 5 minutes (`remaster-work/light.sh "SCRIPT ROOM"`), 15 beside a big bake.
-Next: 16 (new corner stone), 39, 24, 6, 19. Rollback: `git revert`, delete the three packs.
+Rooms 39 and 24 (sprite 141) installed at 14:50 after the same checks.
+Next: 16 (new corner stone), 6, 19. Rollback: `git revert`, delete the packs.
