@@ -50,3 +50,13 @@ Next: `remaster-work/astra/NEXT-SESSION.md`.
 ### 27 December 2026, 22:00: start. GPT's drops, rocks, mines 11, 10, 12 and base rooms 13, 23
 
 Scope: review and integrate `gotas`, `rocas`, `mina`, `mina2`, `mina3`, `base2`, `base3`; bake, test and install rooms 2, 19, 20, 27, 21, 13, 23 and the mines; keep GPT's line full (51 to 54, `laberinto` for room 26).
+
+### 28 December 2026, 01:40: rooms 2, 19, 20, 21, 27 again; 13, 23, 11, 12 installed; 10 in its last bake
+
+Drops and sparks: soft, one draw a flow (`hdflow`, `FLOWDOT.H`); the palette bank says which is a spark. Rock follows 1997's folds; one horned head for four rooms.
+Mine 10 showed 1997's bricks in HD: from the first chapter the game puts in GRM 0 (fallen rocks, a barrier across the rails) and the pack has another grid sum. The same for room 41 in flight, installed since the 27th without it. Both now have `--grm 0` in `mina2.py` and `platillo.py`; of the rooms with a pack, only 10, 15, 38 and 41 have a GRM.
+Checks: state "same" in soft, off, hd and hd4 for all nine rooms (`runs/20261227-bugs/20261227-*-a`), seen beside 1997. Drops: `runs/20261227-drops/o2`, `o4`; `review.py --replay --self-test` 45 ok, host tests 142 of 144 (two known), both before the last tint of the spark.
+Courtyard 29 at 640x480, nothing else running: 333 to 347 fps with `hdflow 1`, 338 to 347 with 0, 347 to 355 with no drops at all (`runs/20261227-fps/f.py`).
+Open: the soft mode crashed once while starting under load (0xC0000005), not again, cause unknown. Room 23: tiny black notch beside the front door. Not seen: switches, doors, belts, lifts and wagons moving.
+Rollback: `git revert`; delete the new packs.
+Next: `remaster-work/astra/NEXT-SESSION.md`.
