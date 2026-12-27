@@ -65,11 +65,11 @@ def carpet(name, blue):
     outer, heart = m("GREATER_THAN", ring, 2), m("LESS_THAN", ring, 1)
     odd = m("GREATER_THAN", m("FRACT", m("MULTIPLY", m("ADD", *cells), .5)), .25)
     stud = n.ramp(m("MAXIMUM", *near), (.27, 1.), (.33, 0.))
-    teal, clay = ("6D9197", "35627A"), ("9A8A7E", "84522F")
+    teal, clay = ("6D9197", "35627A"), ("9A8880", "745240")
     a, b = (teal, clay) if blue else (clay, teal)
     light = n.mix(outer, b[0], a[0])
-    bright = n.mix(outer, "12151B", n.mix(odd, "12151B", a[1]))
-    return finish(n, n.mix(stud, light, n.mix(heart, bright, a[1])), stud)
+    bright = n.mix(odd, "12151B", a[1])
+    return finish(n, n.mix(stud, light, n.mix(heart, bright, b[1])), stud)
 
 
 def spots(name):
@@ -103,7 +103,7 @@ def water():
 
 M.update(field=lattice("field"), blue=carpet("blue", True), ochre=carpet("ochre", False),
          spindle=spots("spindle"), bath=water(),
-         plaster=earth("bath_plaster", "5F4329", "9A6C46"),
+         plaster=earth("bath_plaster", "5E452F", "986D4A"),
          shaft_stone=earth("shaft_stone", "493A42", "896C65"),
          celadon=paint("celadon", "517C7D", .38, coat=.32),
          pool_edge=paint("pool_edge", "1A3540", .33, coat=.35),
@@ -291,6 +291,16 @@ aim(key, (6, 7, 5))
 for at, power, size in LAMPS:
     light("POINT", "lamp", at, "FFB060", 125*power, shadow_soft_size=size)
 fill("8AA2BC", .42)
-bake(a, WINDOW)
+if a.sprite is None:
+    bake(a, WINDOW)
+else:                       # 142, room 30: the tiled lid that the jet lifts out of the well
+    for o in set(bpy.context.scene.objects):
+        if o.type == "MESH":
+            o.hide_render = True
+    for x in (6, 7):
+        for z in (5, 6):
+            panel(x, 2, z, (x+z) % 2 == 0, .12)
+    bpy.context.view_layer.update()
+    bake(a, (-24, 98, 74, 149), at=(3583, 512, 3071))
 
 # No painted panels or fixed lamps in either bath.
