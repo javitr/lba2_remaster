@@ -83,3 +83,9 @@ Rooms 3, 4, 7, 8, 9, 14, 15, 18, 21, 22, 28, 36, 37, 38 and 40 and sprites 101, 
 Not seen: the museum's open safe (its pack is there, nobody has opened it in a test), and doors and lifts moving. Sendell's portrait in the museum gets a broader frame: baking.
 Shared: `cave_parts.rock_wall` is now folded rock, the sewers' water is paler, the cartons all carry the two Bs. Rollback: `git revert`, packs from the art folders.
 Next: install 17 and 20 when their light is baked, then 16, 6, 29, 39, 24, 19. Briefs queued for GPT: 25 with 30, 27, 33, 34.
+
+### 27 December 2026, 14:40. Rooms 17, 20 and 29 installed; the characters' light in minutes
+
+Canal, gallery and courtyard with their sprites: state equal in soft, off, hd and hd4 (`remaster-work/runs/20261227-bugs/20261227-{canal,galeria,patio}-a`). Not seen: doors, bars and Sendell's plate moving.
+`house_parts.inside` asked every object in turn (an hour in the canal); one BVH tree gives the same cells in seconds. The picture without the key is baked at half the size and `pack_room.py` scales it: on room 28 the light is the same, the shadows' share differs by 1.7% on average. A light takes 2 to 5 minutes (`remaster-work/light.sh "SCRIPT ROOM"`), 15 beside a big bake.
+Next: 16 (new corner stone), 39, 24, 6, 19. Rollback: `git revert`, delete the three packs.
