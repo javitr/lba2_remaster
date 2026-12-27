@@ -29,7 +29,7 @@ M.update(
     honey=paint("honey", "DA9958", .46, bump=.17, coat=.18),
     fang=paint("fang", "EEEDE3", .38, .08),
     bronze=paint("bronze", "57474A", .35, .63, bump=.42),
-    cherry=wood("cherry", "250E0C", "65201A", "983B23"),
+    cherry=wood("cherry", "110807", "24100D", "38201A"),
     oak=wood("refectory oak", "2A1A0E", "4E3119", "70492A"),
     linen=paint("linen", "870609", .82, bump=.48),
     pottery=paint("pottery", "E7B181", .31, coat=.4),
