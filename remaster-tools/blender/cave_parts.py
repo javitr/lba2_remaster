@@ -154,7 +154,7 @@ FOLD = [_fold]
 
 def rock_wall(axis, x, y, z, length, height, seed, width=1, fine=13):
     """One craggy bank: a rounded box whose skin is folded inwards, so that it never leaves its cells."""
-    over = .17                              # runs into the next bank, so that no gap shows between two
+    over = .30                              # runs into the next bank, so that no gap shows between two
     x, z = (x-over, z) if axis == "x" else (x, z-over)
     w, d = (length+2*over, width) if axis == "x" else (width, length+2*over)
     size = (w, height/2, d)

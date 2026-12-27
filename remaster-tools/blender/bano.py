@@ -297,10 +297,11 @@ else:                       # 142, room 30: the tiled lid that the jet lifts out
     for o in set(bpy.context.scene.objects):
         if o.type == "MESH":
             o.hide_render = True
+    key.data.energy *= .7            # as dim as the bottom of the pool around it
     for x in (6, 7):
         for z in (5, 6):
             panel(x, 2, z, (x+z) % 2 == 0, .12)
     bpy.context.view_layer.update()
-    bake(a, (-24, 98, 74, 149), at=(3583, 512, 3071))
+    bake(a, (-32, 90, 82, 160), at=(3583, 512, 3071))
 
 # No painted panels or fixed lamps in either bath.

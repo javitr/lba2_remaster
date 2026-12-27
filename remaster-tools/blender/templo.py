@@ -43,7 +43,7 @@ def grooved(name, tone):
 
 
 M.update(
-    paving=stone("weathered paving", "474A46", "71746D", "9DA099", .033),
+    paving=stone("weathered paving", "494846", "747370", "A09F9A", .033),
     bedrock=stone("sanctuary ashlar", "393839", "676562", "959490", .063),
     coping=stone("worn nosing", "505052", "807B79", "A9AAA8", .029),
     slate=stone("altar slate", "29282B", "504E4E", "777573", .021),
@@ -197,7 +197,6 @@ def ornament(x,z,along_x):
 
 for x,z,along in ((.5,8.5,False),(.5,15.5,False),(4.5,4.5,True),(11.5,4.5,True)):
     linked(("cup",along),x,7,z,lambda: ornament(x,z,along))
-    LAMPS.append(((x,10.06,z),.095,.32))
 
 
 # 73,74,136,137 and the four corner returns 13,139,140,216.
