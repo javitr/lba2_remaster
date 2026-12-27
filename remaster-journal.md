@@ -69,3 +69,9 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 
 - `alcoba.py` and `desert_parts.py` by Astra; the director made the plaster browner and the rug lighter.
 - soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same, also after leaving by the door. Evidence: `runs/20261227-alcoba`. Rollback: delete `room_035.hdp` from `packs-twinsen`.
+
+## 2026-12-27 · C4, room 3: the tavern
+
+- `taberna.py`, `tavern_parts.py` by Astra, one round of corrections; the poster by Sol. Sprites 104 (red door) and 147.
+- soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same; hall, bar, stairs and upper floor seen. Not seen: the red door opening. Evidence: `runs/20261227-taberna`. Rollback: delete `room_003`, `sprite_104`, `sprite_147` from `packs-twinsen`.
+- Drafts in git, not installed: `bodega` 4, `equipaje` 5, `mago` 21 (final bake running), `escaleras` 28, `salon` 40. In ChatGPT's line: corrections of 4, 5 and 28, `papeles` (Sol), `cintas` 16, `equipajes` 6, `bazar` 36, `observatorio` 38. The last two use `astra/go2.sh NAME NNN`.
