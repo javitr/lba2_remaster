@@ -26,3 +26,4 @@ luna       | 75 | | Luna Esmeralda | Emerald Moon
 otringal   | 89 | | Otringal, la ciudad baja | Otringal
 celebracion | 95 | | Isla de Celebración | Lazer Crystal
 cofre      | 18 | | Alcantarillas: la cámara del cofre
+alcoba     | 35 | | Desierto: una casa del pueblo

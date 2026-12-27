@@ -64,3 +64,8 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 
 - `cofre.py` and `sewer_parts.py` by Astra; the director closed a gap in the right wall, the dark flecks on the caps and raised the light. Lid of the casket as sprite 137. `remaster-work/final.sh SCRIPT ROOM SPRITE...` does the three final bakes.
 - soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same. The lid opening was not seen. Evidence: `runs/20261227-cofre`. Rollback: delete `room_018.hdp` and `sprite_137.hdp` from `packs-twinsen`.
+
+## 2026-12-27 · C5, room 35: the first house of the desert town
+
+- `alcoba.py` and `desert_parts.py` by Astra; the director made the plaster browner and the rug lighter.
+- soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same, also after leaving by the door. Evidence: `runs/20261227-alcoba`. Rollback: delete `room_035.hdp` from `packs-twinsen`.
