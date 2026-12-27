@@ -13,8 +13,8 @@ def pool_material(name, shallow=False):
     n = Nodes(name)
     v = n.uv(1, 2.7, "Object")
     wave = n.noise(v, 1.18, 3, .56, .42)
-    c = n.ramp(wave, (.24, "244854"), (.48, "5C9398"), (.59, "78B2B4"),
-               (.65, "BBE8E2"), (.73, "659998"))
+    c = n.ramp(wave, (.24, "3B5F6B"), (.48, "65989D"), (.59, "7DB0B4"),
+               (.65, "ADD3D6"), (.73, "689A9F"))
     ao = n.new("ShaderNodeAmbientOcclusion", samples=8)
     ao.inputs["Distance"].default_value = .46
     bank = n.ramp(ao.outputs["AO"], (.54, 0.), (.91, 1.))
