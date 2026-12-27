@@ -7,14 +7,41 @@ import bpy
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house_kit import M, TEX, box, frame, lathe, paint, picture_material, rod, scene, sheet, smooth_profile, solid, wood
+from house_kit import M, TEX, Nodes, box, frame, lathe, paint, picture_material, rod, scene, sheet, smooth_profile, solid, wood
 from house_parts import LAMPS, aim, bake, fill, light, options, ring
-from stone_parts import _sweep, display, shelf, stone_corner, stone_wall
+from stone_parts import _sweep, display, shelf, stone_wall
 from tavern_parts import railing, stair
 
 WINDOW = (-416, -328, 744, 528)
 a = options()
-M.update(drum=paint("drum", "897994", .29, .55, coat=.42),
+
+
+def flagstone():
+    n = Nodes("cellar_flag")
+    tone = n.new("ShaderNodeObjectInfo").outputs["Random"]
+    colour = n.ramp(tone, (0,"999BA4"), (.19,"ABA7B1"), (.42,"A4A4A7"),
+                    (.75,"B3B2B4"), (.9,"A1AAA6"), (1,"959D9D"))
+    v = n.uv(1,1,"Object")
+    grain = n.noise(v,24,5,.68)
+    colour = n.mix(n.ramp(n.noise(v,4,5), (.3,.2), (.65,0)), colour, "615E66")
+    return n.done(n.surface(colour, .8, n.bump(grain,.48,.022), spec=.16))
+
+
+def drum_metal():
+    # As on the pharmacy counter, a long soft reflection follows the curvature.
+    n = Nodes("drum")
+    normal = n.new("ShaderNodeSeparateXYZ")
+    n.put(n.new("ShaderNodeNewGeometry").outputs["Normal"], normal.inputs[0])
+    facing = n.math("ADD", n.math("MULTIPLY", .48, normal.outputs[0]),
+                    n.math("MULTIPLY", -.877, normal.outputs[1]))
+    colour = n.ramp(facing, (0,"625B6E"), (.72,"887E96"), (.91,"A099AE"),
+                    (.975,"C5BAC5"), (.998,"F7EAE1"))
+    return n.done(n.surface(colour, .24, metal=.48, coat=.5))
+
+
+M.update(drum=drum_metal(), flagstone=flagstone(),
+         rail_steel=paint("rail_steel", "637984", .35, .29, coat=.22),
+         rail_cast=paint("rail_cast", "645F6D", .39, .32, bump=.32, coat=.24),
          rattan=paint("rattan", "514758", .77, bump=.56),
          cork=paint("cork", "A77851", .84, bump=.8),
          paper=paint("paper", "EDC587", .76, bump=.18),
@@ -26,14 +53,30 @@ M.update(drum=paint("drum", "897994", .29, .55, coat=.42),
 
 
 # 1, 2, 33, 34, 38, 57, 96, 153. Square passage under a two-course lintel.
-stone_corner(1, 1, -1, -1, 10, 20)
-stone_wall("x", .5, 1, 16, 10, 20)
+def flat_top(x, z, dx, dz, count):
+    """The last course fills layer 20, including the square corner."""
+    box("cap_bed", x+.04,20,z+.04, x+1+(count-1)*dx-.04,20.94,z+1+(count-1)*dz-.04, "mortar", 0)
+    for i in range(count):
+        u, v = x+i*dx, z+i*dz
+        box("cap", u+.014,20.025,v+.014, u+.986,21,v+.986, "limestone", .016, carve=False)
+
+
+flat_top(0,0,0,1,16)
+flat_top(1,0,1,0,28)
+flat_top(0,16,1,0,4)
+stone_wall("x", .5, 0, 1, 10, 20, False)
+stone_wall("x", .5, 1, 16, 10, 20, False)
 stone_wall("z", 16.5, 0, 4, 1, 11, False)
 for start in (0, 3):
     stone_wall("z", 16.5, start, start+1, 11, 19, False)
-stone_wall("z", 16.5, 0, 4, 19, 20)
+stone_wall("z", 16.5, 0, 4, 19, 20, False)
+for h in range(1,20):
+    box("passage_return", 3.96,h+.04,16, 4.012,h+.96,17, "limestone", .012, carve=False)
+for h in range(11,19):
+    for x in (1,3):
+        box("jamb_return", x-.035,h+.04,16, x+.035,h+.96,17, "limestone", .012, carve=False)
 box("threshold", 1,10.87,16, 3,11.01,17, "reveal", .012, carve=False)
-stone_wall("z", .5, 1, 29, 17, 20)
+stone_wall("z", .5, 1, 29, 17, 20, False)
 for lo, hi in ((1,3), (6,10), (13,17), (20,29)):
     stone_wall("z", .5, lo, hi, 13, 17, False)
 for lo, hi, bottom in ((1,4,10), (4,6,9), (6,22,6), (22,25,6), (25,29,6)):
@@ -42,6 +85,9 @@ for lo, hi, bottom in ((1,4,10), (4,6,9), (6,22,6), (22,25,6), (25,29,6)):
 
 # 28, 83. Two quarter cylinders turn the face of the wall into each recess.
 def niche(x):
+    box("niche_bed", x-.6,13,0, x+.6,17,.025, "mortar", 0)
+    for h in range(13,17):
+        box("niche_back", x-.58,h+.035,.015, x+.58,h+.965,.065, "reveal", .01, carve=False)
     for sign in (-1, 1):
         cx = x+sign*1.5
         def wedge(y, r):
@@ -103,7 +149,8 @@ def flags(x0, z0, x1, z1, y, ledge=False):
     box("bedding", x0+inset,y-1,z0+inset, x1-inset,y-.055,z1-inset, "tile_joint", 0)
     for x in range(x0,x1):
         for z in range(z0,z1):
-            box("flag", x+.018,y-(.97 if ledge else .22),z+.018, x+.982,y,z+.982, "limestone", .016, carve=False)
+            box("flag", x+.018,y-(.97 if ledge else .22),z+.018, x+.982,y,z+.982,
+                "limestone" if ledge else "flagstone", .016, carve=False)
 
 
 flags(1,1,3,16,11)
@@ -120,12 +167,20 @@ box("pit_lining", 20.04,6,6, 20.99,6.94,8, "reveal", .01)
 
 # 70, 74, 75. Steps and their separate depth proxy, as in the tavern.
 steps, proxy = stair(4,11,1,4,2)
+# Block 70: eight treads from 10.5 to 7. Leave the depth ramp in place.
+for step in steps:
+    step.location.z -= .125
+    if step.name.startswith("riser"):
+        step.data.materials[0] = M["flagstone"]
+steps.append(box("landing_riser", 3.95,10.43,1, 4,11,3, "flagstone", .009, carve=False))
 stone_wall("x", 3.5, 4,16,1,10,False)
 stone_wall("z", 3.5, 4,14,1,6,False)
 stone_wall("z", 12.5, 15,29,1,6,False)
 stone_wall("x", 29.5, 2,12,1,6,False)
 for x in range(4,8):
-    stone_wall("z", 3.5, x,x+1,6,15-x,False)
+    # A full stone covers both the exposed end and the top under the rail.
+    stone_wall("z", 3.5, x,x+1,6,14-x,False)
+    flags(x,3,x+1,4,15-x,True)
 flags(3,3,4,16,11,True)
 flags(8,3,14,4,7,True)
 flags(15,12,29,13,7,True)
@@ -143,9 +198,9 @@ for x, y, sign in ((4,11,-1),(14,7,1)):
     for h, thickness in ((0,.17),(2.78,.22)):
         _sweep("elbow", [[bend(i*pi/32,r,h+d) for r,d in
                            ((.35,0),(.65,0),(.65,thickness),(.35,thickness))]
-                          for i in range(17)], "petrol", .016)
+                          for i in range(17)], "rail_steel", .016)
     for t in (pi/12,pi/4,5*pi/12):
-        rod("baluster", bend(t,.5,.1), bend(t,.5,2.88), .065, "casting")
+        rod("baluster", bend(t,.5,.1), bend(t,.5,2.88), .065, "rail_cast")
 
 # 76, 78, 88. The tavern's blue decanters, here without their cups.
 display(27.5,7,1.5,red=True)
