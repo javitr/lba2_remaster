@@ -48,3 +48,8 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - `escaleras.py` by Astra, one round of corrections; the director darkened capitals and door. Notes by Sol. Sprites 133, 134 (the door).
 - soft, off, hd, hd4 at 640x480: states same; at 1280x720 only `camera.*` differs (see room 4). Not seen: the door opening. Evidence: `runs/20261227-escaleras` (`b`, `w`). Rollback: delete `room_028`, `sprite_133`, `sprite_134` from `packs-twinsen`.
 - From now on: `remaster-work/bake.sh SCRIPT ROOM [SPRITES]` bakes in line and `remaster-work/install.sh` installs a tested room.
+
+## 2026-12-27 · C5, room 36: the shop of Desert Island
+
+- `bazar.py` and the shared `bazaar_parts.py` by Astra; the director added the corner's bands, wider floor stripes and the pale inner wall. `salon.py` now uses the shared parts and bakes the same.
+- soft, off, hd, hd4 at 640x480 and soft, hd at 1280x720: states same. Not seen: buying. Evidence: `runs/20261227-bazar`. Rollback: delete `room_036` from `packs-twinsen`.
