@@ -39,3 +39,4 @@ galeria    | 20 | | Galería de las alcantarillas de Ciudadela
 patio      | 29 | | Patio de la fuente, isla del desierto
 cafe       | 39 | | Desierto: el café
 hotel      | 24 | | Desierto: el hotel
+equipajes  | 6 | | Ciudadela: la gran sala de equipajes
