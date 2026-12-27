@@ -44,3 +44,4 @@ cintas     | 16 | | Ciudadela: las cintas transportadoras
 gruta      | 19 | | Alcantarillas: la cueva
 bano       | 25 | | Desierto: los baños
 bano2      | 30 | | Desierto: los baños, con la piscina vacía
+templo     | 33 | | El santuario de los ocho pulsadores
