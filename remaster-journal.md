@@ -46,3 +46,7 @@ Room 26 is baked, **not installed**: it is the invisible labyrinth and the engin
 Not seen: switches changing state, moving doors, the four plates' switch in play. Clearing body 28's pack was on purpose.
 Rollback: `git revert`; the old bodies are in `remaster-work/old/20261227-bodies`; delete the new packs.
 Next: `remaster-work/astra/NEXT-SESSION.md`.
+
+### 27 December 2026, 22:00: start. GPT's drops, rocks, mines 11, 10, 12 and base rooms 13, 23
+
+Scope: review and integrate `gotas`, `rocas`, `mina`, `mina2`, `mina3`, `base2`, `base3`; bake, test and install rooms 2, 19, 20, 27, 21, 13, 23 and the mines; keep GPT's line full (51 to 54, `laberinto` for room 26).

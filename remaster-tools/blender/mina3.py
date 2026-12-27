@@ -20,15 +20,15 @@ random.seed(12)
 M.update(
     deck=paint("deck", "62858B", .44, .32, .22, dirt=.22),
     rim=paint("rim", "B4A499", .39, .38, .32, dirt=.28),
-    punch=paint("punch", "766D6B", .49, .36), inset=paint("inset", "A8D4DB", .3, .25),
+    punch=paint("punch", "766D6B", .49, .36), inset=paint("inset", "4FA5A6", .3, .25),
     signal=paint("signal", "DB5634", .59, dirt=.12), rubber=paint("rubber", "1A1921", .58),
     caution=paint("caution", "FFD88B", .44, dirt=.13), ochre=paint("ochre", "B08034", .65),
-    lens=glow("lens", "50E5FF", 1.65), cyan=glow("cyan", "51DBDD", .72),
+    lens=glow("lens", "3FC4DE", .8), cyan=glow("cyan", "2F9C9E", .3),
     enamel=paint("enamel", "85B5BC", .32, .18, coat=.35),
     canvas=paint("canvas", "C9B6A9", .87, bump=.55, dirt=.14),
     linen=paint("linen", "A49184", .83, bump=.4), frame_iron=paint("frame_iron", "635B58", .42, .53),
-    plank=wood("plank", "392B2C", "69504A", "A47D66"), crate_edge=paint("crate_edge", "795E55", .58, .24),
-    water=paint("water", "50767D", .26, .21, .45, coat=.45), ember=glow("ember", "FF8032", 1.4))
+    plank=wood("plank", "32292B", "594A49", "83706A"), crate_edge=paint("crate_edge", "795E55", .58, .24),
+    water=paint("water", "50767D", .26, .21, .45, coat=.45), ember=glow("ember", "FF8032", 1.4), pearl=glow("pearl", "7FD6E6", 1.25))
 
 # 8, 13-15, 20, 121-125. Separate floors above and below the lift shaft.
 for x, y, z, end, far in (
@@ -439,12 +439,12 @@ for i in range(4):
     bead(foot, .074, "ember", .6)
 
 bpy.context.view_layer.update()
-key = light("SUN", "key", (24, 38, 27), "FFE9D2", 1.3, angle=pi/9)
+key = light("SUN", "key", (24, 38, 27), "FFEFDF", 1.9, angle=pi/9)
 aim(key, (12, 5, 21))
 for at, k, size in LAMPS:
     light("POINT", "lamp", at, "68DFFF", 125*k, shadow_soft_size=size)
 light("POINT", "coals", (61, 21.63, 2), "FF9947", 19, shadow_soft_size=.49)
-fill("8AA2BC", .4)
+fill("93B0BC", .65)
 
 
 # Sprite windows include four extra pixels on every side. Work at the first instance.

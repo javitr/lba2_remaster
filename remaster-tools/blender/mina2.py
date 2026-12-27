@@ -348,11 +348,11 @@ for x in (5, 11):
     lamp(x, 10, 52, 0)
 
 bpy.context.view_layer.update()
-key = light("SUN", "key", (24, 38, 27), "FFE9D2", 1.3, angle=math.radians(20))
+key = light("SUN", "key", (24, 38, 27), "FFEFDF", 1.9, angle=math.radians(20))
 aim(key, (12, 5, 21))
 for at, k, size in LAMPS:
     light("POINT", "lamp", at, "FFD0A0", 125*k, shadow_soft_size=size)
-fill("8AA2BC", .4)
+fill("93B0BC", .65)
 
 
 # Sprite anchors are in world units. The sliding spikes hang below their anchor.
