@@ -387,9 +387,12 @@ aim(hall,(55,3,59))
 fill("A9ABB2",.5)
 
 
+M["door_steel"] = paint("door_steel", "3C5860", .42, .3, bump=.3)
+
+
 def door_leaf():
     with frame(56,14,45.43):
-        box("steel",.02,0,0,1.98,6.96,.075,"casting",.014,carve=False)
+        box("steel",.02,0,0,1.98,6.96,.075,"door_steel",.014,carve=False)
         for u in (0,1.86):
             box("stile",u,0,0,u+.14,6.96,.14,"petrol",.014,carve=False)
         for h in (0,6.7):
@@ -399,7 +402,7 @@ def door_leaf():
                 return [(1+s*(u-1),h,v) for u,h in ((.09,.32),(.19,.16),(1.91,6.64),(1.81,6.8))]
             solid("brace",brace(.08),brace(.145),"petrol",bevel=.012,carve=False)
         for u,h in ((.12,.24),(.12,6.72),(1.88,.24),(1.88,6.72),(1,3.48)):
-            rod("bolt",(u,h,.135),(u,h,.18),.086,"violet")
+            rod("bolt",(u,h,.135),(u,h,.18),.086,"door_steel")
     return (28672,3584,23296), (248,900,307,1037)
 
 
