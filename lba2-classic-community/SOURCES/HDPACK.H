@@ -5,6 +5,7 @@
 #include <SYSTEM/LE.H>
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 /* The HD pack of one room (HDSCENE.H): the file's layout, and its check over
@@ -39,6 +40,13 @@
 #define HDPACK_PICTURE 24
 #define HDPACK_MAX_PICTURES 32
 #define HDPACK_MAX_SIZE 4096
+
+static inline void HdPack_RoomName(char *name, size_t size, S32 cube, const U32 *variant) {
+    if (variant)
+        snprintf(name, size, "room_%03d_%08lx.hdp", (int)cube, (unsigned long)*variant);
+    else
+        snprintf(name, size, "room_%03d.hdp", (int)cube);
+}
 
 typedef struct HdPackPicture {
     S32 left, top;

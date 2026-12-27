@@ -6,8 +6,8 @@ The picture is 1997's, double size, with the pixels of a bake's WINDOW on its ed
 shows each block type alone, by number. The text says where each block stands, in bricks: x and z
 of one brick, y of half as high, as in the Blender scripts. Private, like all that comes from the data.
 """
+import argparse
 import itertools
-import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -84,7 +84,7 @@ def sprite(n):
     return out
 
 
-def sprites(number, picture, win):
+def sprites(number, picture, win, stem):
     """The sprite actors: each alone and in its place, and lines with where. Only those of SPRITES.HQR, 100 and up."""
     spots = np.frombuffer(L.hqr("RESS.HQR").entry(5), "<i2").reshape(-1, 8)
     pal = np.array(L.palette()).reshape(-1, 3).astype(np.uint8)
@@ -114,12 +114,13 @@ def sprites(number, picture, win):
             sheet.paste(alone, at)
             sheet.paste(placed, (at[0], at[1] + 402))
             ImageDraw.Draw(sheet).text((at[0] + 4, at[1] + 4), f"sprite {n}, actor {actor}", fill="white")
-        sheet.save(OUT / f"room_{number:03}_sprites.png")
+        sheet.save(OUT / f"{stem}_sprites.png")
     return lines
 
 
-def main(number):
-    room = L.Room(number)
+def main(number, grm=None):
+    room = L.Room(number, grm=grm)
+    stem = f"room_{number:03}" + (f"_g{grm}" if grm is not None else "")
     rgb, mask = drawn(room)
     x0, y0, x1, y1 = box_of(mask)
     ox, oy = W // 2 - 9, H // 2 + 1
@@ -132,7 +133,7 @@ def main(number):
         d.text((40 + (x - win[0]) * 2, 2), str(x), fill="white")
     for y in range(-(-win[1] // 50) * 50, win[3], 50):
         d.text((2, 16 + (y - win[1]) * 2), str(y), fill="white")
-    im.save(OUT / f"room_{number:03}.png")
+    im.save(OUT / f"{stem}.png")
 
     seen = np.zeros(room.cells.shape[:3], bool)
     for z, x, y in np.argwhere(room.cells[..., 0] > 0):
@@ -175,19 +176,29 @@ def main(number):
         d.text((x + 2, y + 1), str(b), fill="white")
         sheet.paste(t, (x + 2, y + 14))
         x, tall = x + max(t.width, 30) + 8, max(tall, t.height)
-    sheet.crop((0, 0, 1600, y + tall + 18)).save(OUT / f"room_{number:03}_blocks.png")
+    sheet.crop((0, 0, 1600, y + tall + 18)).save(OUT / f"{stem}_blocks.png")
+    if grm is not None:
+        base = L.Room(number).cells
+        lines += ["", f"GRM {grm} changes (x y z: old block/part -> new block/part):"]
+        for z, x, y in np.argwhere(np.any(base != room.cells, axis=-1)):
+            before, after = base[z, x, y], room.cells[z, x, y]
+            lines.append(f"{x} {y} {z}: {before[0]}/{before[1]} -> {after[0]}/{after[1]}")
     lines += ["", "Actors (drawn by the engine over the room, never model them): number, x y z in bricks"]
     for a in C.actors(number):
         px, py, pz = a[5]
         lines.append(f"{a[0]}: {px / 512:.2f} {py / 256:.2f} {pz / 512:.2f}" + ("  a sprite, such as a door" if a[1] & C.SPRITE else ""))
-    moving = sprites(number, Image.open(OUT / f"room_{number:03}.png").convert("RGB"), win)
+    moving = sprites(number, Image.open(OUT / f"{stem}.png").convert("RGB"), win, stem)
     if moving:
-        lines += ["", f"Sprite actors, in room_{number:03}_sprites.png:", *moving]
-    (OUT / f"room_{number:03}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        lines += ["", f"Sprite actors, in {stem}_sprites.png:", *moving]
+    (OUT / f"{stem}.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(number, "window", win, "types", len(tiles), "lines", len(lines))
 
 
 if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("rooms", type=int, nargs="*")
+    ap.add_argument("--grm", type=int)
+    a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    for n in map(int, sys.argv[1:]):
-        main(n)
+    for n in a.rooms:
+        main(n, grm=a.grm)

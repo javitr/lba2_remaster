@@ -32,32 +32,7 @@ def wardrobe(number):
 
 def actors(scene):
     """[(index, flags, character, generic body, generic animation, (x, y, z), sprite)]"""
-    d, p = L.hqr("SCENE.HQR").entry(scene + 1), 0
-
-    def get(form):
-        nonlocal p
-        v = struct.unpack_from("<" + form, d, p)
-        p += struct.calcsize("<" + form)
-        return v
-
-    get("7B")                           # island, cube x and y, shadow, maze, mode, one unused
-    get("2h20h2hB")                     # light, ambience, its pauses, jingle
-    get("3h")
-    for _ in range(2):                  # the hero's track and life
-        size, = get("H")
-        p += size
-    out = []
-    for n in range(1, get("h")[0]):
-        flags, character = get("Ih")
-        body, anim, picture, x, y, z, *_ = get("BhhhhhBhhhB")
-        get("4hhB")
-        if flags & 1 << 18:             # ANIM_3DS
-            get("Ih")
-        get("BB")
-        for _ in range(2):
-            size, = get("H")
-            p += size
-        out.append((n, flags, character, body, anim, (x, y, z), picture))
+    out, _ = L.scene_actors(L.hqr("SCENE.HQR").entry(scene + 1))
     return out
 
 

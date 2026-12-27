@@ -28,7 +28,10 @@ static GpuBodyLight RoomLight;
 static S32 NbPicture = 0;
 static U8 *PackData = NULL;
 static U8 *PackIndex = NULL; /* every picture's index bytes, one after another */
-static S32 PackCube = -1;    /* the cube last asked for, found or not */
+static S32 PackCube = -1;    /* the cube and grid last asked for, found or not */
+static U32 PackGrid;
+static U32 NormalGrid;
+static S32 NormalGridKnown;
 static float PackLight[3];   /* the palette sums its pictures were lit for */
 static U8 IndexPalette[768]; /* the palette the index bytes are for */
 static U32 PictureVersion = 0;
@@ -44,7 +47,11 @@ static void FreePack(void) {
     for (n = 0; n < NbPicture; n++)
         GpuRenderer_ForgetPicture(&ListGpu[n]);
     NbPicture = 0;
-    Light.cells = NULL;
+    RoomLight.count = 0;
+    memset(ListGpu, 0, sizeof ListGpu);
+    memset(ListPicture, 0, sizeof ListPicture);
+    memset(&Light, 0, sizeof Light);
+    memset(PackLight, 0, sizeof PackLight);
     free(PackData);
     free(PackIndex);
     PackData = PackIndex = NULL;
@@ -95,25 +102,24 @@ U8 *HdScene_ReadPack(const char *name, U32 *size, const char **why, U32 limit) {
     return data;
 }
 
-static void LoadPack(S32 cube) {
-    char name[32];
-    const char *why = NULL;
-    S32 n, count = -1;
+static const char *TryPack(const char *name, U32 grid, S32 normal) {
+    const char *why;
+    S32 n, count;
     U32 size = 0, texels = 0;
 
-    if (cube == PackCube)
-        return;
-    FreePack();
-    PackCube = cube;
-
-    snprintf(name, sizeof name, "room_%03d.hdp", (int)cube);
     PackData = HdScene_ReadPack(name, &size, &why);
-    if (PackData == NULL && why == NULL) {
-        Log_Info("[hd] no pack for cube %d (%s): its 1997 bricks stay", (int)cube, name);
-        return;
+    if (!PackData)
+        return why ? why : "missing";
+    count = HdPack_Parse(PackData, size, ListPicture, &why, &Light);
+    if (count > 0) {
+        const U32 sum = ReadLE_U32(PackData + 12);
+        if (normal) {
+            NormalGrid = sum;
+            NormalGridKnown = TRUE;
+        }
+        if (sum != grid)
+            why = "grid sum differs";
     }
-    if (why == NULL)
-        count = HdPack_Parse(PackData, size, ListPicture, &why, &Light);
 
     for (n = 0; n < count; n++)
         texels += ListPicture[n].texW * ListPicture[n].texH;
@@ -123,9 +129,8 @@ static void LoadPack(S32 cube) {
             why = "does not fit in memory";
     }
     if (why != NULL) {
-        Log_Warn("[hd] %s is unusable (%s): the 1997 bricks stay", name, why);
         FreePack();
-        return;
+        return why;
     }
     texels = 0;
     PictureVersion++;
@@ -144,14 +149,37 @@ static void LoadPack(S32 cube) {
     for (n = 0; n < 3; n++)
         PackLight[n] = HdPack_Float(PackData + 16 + 4 * n);
     memset(IndexPalette, 0, sizeof IndexPalette);
-    Log_Info("[hd] cube %d in %d picture(s)", (int)cube, (int)count);
+    return NULL;
 }
 
-/* Is the grid the one the pack was modelled on? A block a zone has put in or
-   taken away (IncrustGrm) is not in its pictures. */
-static S32 SameGrid(void) {
-    return HdPack_Sum(GetAdrColonneCube(0, 0), SIZE_CUBE_X * SIZE_CUBE_Y * SIZE_CUBE_Z * 2) ==
-           ReadLE_U32(PackData + 12);
+static void LoadPack(S32 cube, U32 grid) {
+    if (cube == PackCube && grid == PackGrid)
+        return;
+    const S32 newCube = cube != PackCube;
+    if (newCube)
+        NormalGridKnown = FALSE;
+    PackCube = cube;
+    PackGrid = grid;
+    FreePack();
+
+    char name[32];
+    const char *normalWhy = NULL;
+    const char *why = NULL;
+    const S32 normal = newCube || (NormalGridKnown && grid == NormalGrid);
+    if (normal) {
+        HdPack_RoomName(name, sizeof name, cube, NULL);
+        normalWhy = TryPack(name, grid, TRUE);
+    }
+    if (!normal || normalWhy) {
+        HdPack_RoomName(name, sizeof name, cube, &grid);
+        why = TryPack(name, grid, FALSE);
+    }
+    if (why && normalWhy)
+        Log_Info("[hd] %s (%s), normal pack (%s): the 1997 bricks stay", name, why, normalWhy);
+    else if (why)
+        Log_Info("[hd] %s (%s): the 1997 bricks stay", name, why);
+    else
+        Log_Info("[hd] %s in %d picture(s)", name, (int)NbPicture);
 }
 
 /* By 32 levels a colour. */
@@ -253,8 +281,8 @@ void HdScene_BeginRoom(S32 labyrinth) {
     GpuRenderer_SetIsoDepth(RoomOn);
     if (!RoomOn)
         return;
-    LoadPack(NumCube);
-    if (NbPicture == 0 || !SameGrid())
+    LoadPack(NumCube, HdPack_Sum(GetAdrColonneCube(0, 0), SIZE_CUBE_X * SIZE_CUBE_Y * SIZE_CUBE_Z * 2));
+    if (NbPicture == 0)
         return;
     IndexPictures();
     RoomPicture = DrawPictures();

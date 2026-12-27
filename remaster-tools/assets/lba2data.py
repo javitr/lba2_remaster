@@ -120,10 +120,56 @@ def library(number):
     return blocks
 
 
+def scene_actors(d):
+    """Return the actors and the offset just after their scripts."""
+    p = struct.calcsize("<7B2h20h2hB3h")
+
+    def get(form):
+        nonlocal p
+        v = struct.unpack_from("<" + form, d, p)
+        p += struct.calcsize("<" + form)
+        return v
+
+    def skip_scripts():
+        nonlocal p
+        for _ in range(2):
+            size, = get("H")
+            p += size
+
+    skip_scripts()                     # the hero's track and life
+    out = []
+    for n in range(1, get("h")[0]):
+        flags, character = get("Ih")
+        body, anim, picture, x, y, z, *_ = get("BhhhhhBhhhB")
+        get("4hhB")
+        if flags & 1 << 18:             # ANIM_3DS
+            get("Ih")
+        get("BB")
+        skip_scripts()
+        out.append((n, flags, character, body, anim, (x, y, z), picture))
+    return out, p
+
+
+def grm_origin(scene, grm):
+    d = hqr("SCENE.HQR").entry(scene + 1)
+    _, p = scene_actors(d)
+    count, = struct.unpack_from("<H", d, p + 4)  # after the scene checksum
+    origins = set()
+    for i in range(count):
+        x, y, z, info0, zone_type = struct.unpack_from("<3i12xi28xh2x", d, p + 6 + 60 * i)
+        if zone_type == 3 and info0 == grm:
+            origins.add((x, y, z))
+    if len(origins) != 1:
+        raise ValueError(f"Room {scene}: expected one origin for GRM {grm}, found {len(origins)}")
+    # C integer division truncates toward zero.
+    x, y, z = origins.pop()
+    return int(x / BRICK_XZ), int(y / BRICK_Y), int(z / BRICK_XZ)
+
+
 class Room:
     """One interior as the engine unpacks it: cells[z, x, y] = (block + 1, part)."""
 
-    def __init__(self, scene):
+    def __init__(self, scene, grm=None):
         self.scene = scene
         kind, number = cube_table()[scene]
         d = hqr("LBA_BKG.HQR").entry(bkg_header()["gri"] + number)
@@ -146,6 +192,20 @@ class Room:
                     p += 2
             col = (col + [(0, 0)] * NY)[:NY]
             self.cells[i // NX, i % NX] = col
+
+        if grm is not None:
+            x, y, z = grm_origin(scene, grm)
+            raw = hqr("LBA_BKG.HQR").entry(bkg_header()["grm"] + d[1] + grm)
+            if raw is None or len(raw) < 3:
+                raise ValueError(f"Room {scene}: missing or truncated GRM {grm}")
+            dx, dy, dz = raw[:3]
+            size = dx * dy * dz * 2
+            if len(raw) < 3 + size:
+                raise ValueError(f"Room {scene}: invalid size for GRM {grm}")
+            if not (0 <= x <= NX - dx and 0 <= y <= NY - dy and 0 <= z <= NZ - dz):
+                raise ValueError(f"Room {scene}: GRM {grm} is outside the grid")
+            cells = np.frombuffer(raw, np.uint8, count=size, offset=3).reshape(dz, dx, dy, 2)
+            self.cells[z:z + dz, x:x + dx, y:y + dy] = cells
 
     def part(self, z, x, y):
         block, part = self.cells[z, x, y]

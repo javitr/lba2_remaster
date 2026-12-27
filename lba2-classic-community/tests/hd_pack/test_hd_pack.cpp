@@ -254,7 +254,19 @@ static void test_room_place(void) {
     }
 }
 
+static void test_room_pack_name(void) {
+    char name[32];
+    const U32 variant = 0x00ab12cdu, zero = 0;
+    HdPack_RoomName(name, sizeof name, 15, NULL);
+    ASSERT_TRUE(strcmp(name, "room_015.hdp") == 0);
+    HdPack_RoomName(name, sizeof name, 15, &variant);
+    ASSERT_TRUE(strcmp(name, "room_015_00ab12cd.hdp") == 0);
+    HdPack_RoomName(name, sizeof name, 38, &zero);
+    ASSERT_TRUE(strcmp(name, "room_038_00000000.hdp") == 0);
+}
+
 int main(void) {
+    RUN_TEST(test_room_pack_name);
     RUN_TEST(test_reads_the_pictures);
     RUN_TEST(test_any_changed_byte_is_refused);
     RUN_TEST(test_any_length_but_its_own_is_refused);

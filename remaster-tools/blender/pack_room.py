@@ -105,11 +105,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cube", type=int, default=0)
     ap.add_argument("--sprite", type=int)
+    ap.add_argument("--grm", type=int)
     ap.add_argument("--plain", action="store_true", help="without the light for the characters (version 2)")
     ap.add_argument("--baked", type=Path)
     ap.add_argument("--out", default=ROOT / "remaster-work/packs", type=Path)
     a = ap.parse_args()
-    baked = a.baked or ROOT / "remaster-work/art" / (f"room_{a.cube:03}" if a.sprite is None else f"sprite_{a.sprite:03}")
+    if a.sprite is not None and a.grm is not None:
+        ap.error("--grm requires a room")
+    stem = f"room_{a.cube:03}" if a.sprite is None else f"sprite_{a.sprite:03}"
+    folder = stem + (f"_g{a.grm}" if a.grm is not None else "")
+    baked = a.baked or ROOT / "remaster-work/art" / folder
     data = np.load(baked / "depth.npz")
     if a.sprite is not None:
         return sprite(a, data, baked)
@@ -137,8 +142,9 @@ def main():
             if d.any():
                 body += struct.pack("<2i4I", x0 + left, y0 + top, w, h, w * s, h * s) + c.tobytes() + d.tobytes()
                 count += 1
-    grid = L.Room(a.cube).cells
-    write(a.out / f"room_{a.cube:03}.hdp", checksum(grid.tobytes()), body + (light(baked) if lit else b""), count, 3 if lit else 2)
+    grid_sum = checksum(L.Room(a.cube, grm=a.grm).cells.tobytes())
+    suffix = f"_{grid_sum:08x}" if a.grm is not None else ""
+    write(a.out / f"{stem}{suffix}.hdp", grid_sum, body + (light(baked) if lit else b""), count, 3 if lit else 2)
 
 
 main()

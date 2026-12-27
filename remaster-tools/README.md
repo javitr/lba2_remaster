@@ -46,6 +46,7 @@ Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` o
 |---|---|
 | Original as a model | `py remaster-tools/assets/export.py body N --clips 0 1` or `room N` |
 | What a modeller without the game's data needs of a room | from `assets`: `py room_ref.py 7`: 1997's picture, its blocks, where they stand, and its sprite actors, in `remaster-work/ref` |
+| Reference for a changed grid | `py remaster-tools/assets/room_ref.py 15 --grm N` writes `room_015_gN` references and lists the changed cells in the text |
 | Texture drawings | `py remaster-tools/blender/look_textures.py DIR`, then copy the new ones to `remaster-work/art/look-textures` |
 | House, room 0 | `$B -b --factory-startup -P remaster-tools/blender/house.py -- --out remaster-work/art/room_000` (2.5 min) |
 | Room 1 | the same with `den.py` and `room_001` |
@@ -56,6 +57,7 @@ Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` o
 | One corner, quickly | add `--crop x0 y0 x1 y1 --samples 32` (picture only) |
 | A sprite actor of the house | add `--sprite 100` and use `art/sprite_100` (18 s) |
 | Pack them | `py remaster-tools/blender/pack_room.py --cube 0` or `--sprite 100`, with `--out remaster-work/packs-c15` |
+| Pack a changed grid | `py remaster-tools/blender/pack_room.py --cube 15 --grm N` reads `remaster-work/art/room_015_gN` unless given `--baked`, and writes `room_015_XXXXXXXX.hdp` using the grid checksum |
 | Character | `py remaster-tools/assets/twinsen.py`, then `$B -b --factory-startup -P remaster-tools/blender/figure.py -- twinsen`, then `py remaster-tools/assets/pack_body.py MODEL.glb --body 0` |
 | Zoé | `py remaster-tools/assets/zoe.py`, then `figure.py -- zoe` (26) `zoe_umbrella` (27, outdoors) or `zoe_pram` (203; pack it as 203 and as 204), then `pack_body.py`. To see her by the Dino-Fly: `vargame 253 0`, `vargame 40 14`, `cube 49`, `teleport actor 4` |
 | Everyone else | from `assets`: `py people.py --all --jobs 16 --pack ../../remaster-work/packs-c35` (6 min, uses the installed Blender 5.2), or body numbers instead of `--all` |
