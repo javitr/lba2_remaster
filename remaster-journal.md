@@ -99,3 +99,8 @@ Next: what GPT hands over from 16:43. Rollback: `git revert`, delete the packs.
 GPT handed over `bano`, `cloacas`, `templo`, `refectorio`, `capilla`; corrected here: 1997's tile patterns and lid (sprite 142), softer rock (`cave_parts.FOLD`, `soft_fold`), grooved mouldings (`grooved`), the hat with the rabbit, carved seal, chalkboard (`pictures.py`).
 Checks: 25 and 30 state "same" in soft, off, hd, hd4, looked at. Not seen: the jet lifting the lid, gates, lit button (144).
 Next: install 33, 34, 27, 2 after looking. Queue: 41, 31, 32, 26, then 13 and 23 when `base_parts.py` is in git.
+
+### 27 December 2026, 17:40: hand-over, GPT's line stopped
+
+The user asked to stop what waited for 21:44 (11, 10, 12, 13, 23) and go on in a new session. Drafts by GPT in git, not yet corrected: `base` with `base_parts` (31, half done), `platillo` (41), `embarcadero` (32), `estrellas` (26). Rooms 33, 34, 27, 2 are baked, not tested in their last version nor installed.
+Next: `remaster-work/astra/NEXT-SESSION.md`, step by step. Rollback: `git revert`.
