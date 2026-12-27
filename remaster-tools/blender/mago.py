@@ -22,23 +22,36 @@ rng = random.Random(21)
 
 
 def rock(name, dark, middle, pale, relief):
-    """Split slate with iron stains, fine fissures and chips in the cleavage."""
+    """Weathered cleavage on the walls, ground finer on the walking surfaces."""
     n = Nodes(name)
     p = n.uv(1, 1, "Object")
-    grain = n.noise(p, 26, 4, .72)
-    bed = n.noise(p, 1.15, 7, .68, .42)
-    c = n.ramp(bed, (.26, dark), (.51, middle), (.74, pale))
-    c = n.mix(n.ramp(grain, (.32, .42), (.58, 0)), c, dark)
-    v = n.new("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
-    warp = n.new("ShaderNodeTexNoise")
-    n.put(p, warp.inputs["Vector"])
-    warp.inputs["Scale"].default_value = 2.8
-    n.put(n.mix(.22, p, warp.outputs[1], "LINEAR_LIGHT"), v.inputs["Vector"])
-    v.inputs["Scale"].default_value = 1.45
-    vein = n.ramp(v.outputs[0], (.002, 0), (.024, 1))
-    c = n.mix(n.math("MULTIPLY", n.math("SUBTRACT", 1, vein), bed), c, dark)
-    normal = n.bump(grain, .42, .014, n.bump(vein, relief, .03, n.bump(bed, relief, .13)))
-    return n.done(n.surface(c, .83, normal, spec=.24))
+    wall_face = name == "cliff"
+    scale = n.new("ShaderNodeVectorMath", operation="MULTIPLY")
+    n.put(p, scale.inputs[0])
+    scale.inputs[1].default_value = (1, 1, .27) if wall_face else (1.5, 1.5, 1.5)
+    streak = scale.outputs[0]
+    bed = n.noise(p, 1.55, 6, .65, .34)
+    c = n.ramp(bed, (.25, dark), (.51, middle), (.77, pale))
+    stain = n.noise(streak, 2.35, 5, .61, .26)
+    c = n.mix(n.ramp(stain, (.26, .36), (.445, 0)), c, "835741")
+    c = n.mix(n.ramp(stain, (.57, 0), (.76, .31)), c, "626F50")
+    chips = n.noise(streak, 6.4, 4, .61, .32)
+    relief_map = n.ramp(chips, (.32, .03), (.44, .34), (.55, .81), (.7, .95))
+    pits = n.ramp(n.noise(p, 16, 3, .64), (.31, 0), (.45, 1))
+    c = n.mix(n.ramp(chips, (.29, .6), (.55, 0)), c, dark)
+    c = n.mix(n.ramp(pits, (0, .63), (1, 0)), c, dark)
+    normal = n.bump(relief_map, relief, .065, n.bump(bed, relief, .09))
+    normal = n.bump(pits, relief, .026, normal)
+    return n.done(n.surface(c, .83, n.bump(n.noise(p, 42, 3), .32, .009, normal), spec=.24))
+
+
+def night_sky():
+    n = Nodes("night_sky")
+    mask = n.image("stars.png", n.uv(.5, .5))
+    weave = n.noise(n.uv(), 85, 3)
+    blue = n.ramp(weave, (.22, "17617F"), (.78, "2F8CAE"))
+    return n.done(n.surface(n.mix(mask, blue, "FFF1A3"), .77,
+                            n.bump(mask, .35, .009, n.bump(weave, .2, .005)), spec=.3))
 
 
 def hide():
@@ -57,11 +70,11 @@ def artwork(name, colour):
     return picture_material(name, file, .82) if (TEX / file).is_file() else paint(name, colour, .82)
 
 
-M.update(cliff=rock("cliff", "29252B", "555158", "857D72", .83),
-         cap=rock("cap", "48444A", "777270", "A29B8C", .34),
-         slate=rock("slate", "514C48", "827F78", "A59E8F", .16),
+M.update(cliff=rock("cliff", "322F31", "696869", "948E82", .7),
+         cap=rock("cap", "48464A", "797777", "A29D92", .34),
+         slate=rock("slate", "5B5956", "85847F", "A9A69C", .16),
          inset=rock("inset", "302B2C", "514D49", "6E6760", .22),
-         hide=hide(), parchment=artwork("parchment", "D6C5AE"), note=artwork("note", "E3D8BD"),
+         night_sky=night_sky(), fired=paint("fired", "895035", .58), hide=hide(), parchment=artwork("parchment", "D6C5AE"), note=artwork("note", "E3D8BD"),
          oak=wood("oak", "422718", "754727", "A9703D"),
          steel=paint("steel", "393643", .35, .63, bump=.43),
          pewter=paint("pewter", "AFBEC3", .32, .69),
@@ -128,7 +141,8 @@ def coping(x, z, w, d, y):
 
 
 def wall(x, z, w, d, y, bottom=4):
-    box("rock", x, bottom, z, x+w, y, z+d, "cliff", .025)
+    box("rock", x, bottom, z, x+w, y-.065, z+d, "cliff", .025)
+    box("bed_joint", x-.004, y-.087, z-.004, x+w+.004, y+.012, z+d+.004, "soot", .005, carve=False)
     coping(x, z, w, d, y)
 
 
@@ -145,10 +159,11 @@ wall(2, 16, 8, 1, 6)
 wall(16, 16, 1, 1, 6)
 wall(17, 1, 1, 16, 6)
 for x in (10, 15):
-    box("gateway", x, 4, 16, x+1, 12, 17, "cliff", .04)
+    box("gateway", x, 4, 16, x+1, 11.935, 17, "cliff", .04)
     wall(x, 26, 1, 1, 13, 5)
     for k in range(3):
         wall(x, 17+3*k, 1, 3, 6+k)
+    box("bed_joint", x-.004, 11.913, 15.996, x+1.004, 12.012, 17.004, "soot", .005, carve=False)
 coping(10, 16, 6, 1, 12)
 coping(10, 26, 6, 1, 4)
 
@@ -170,32 +185,48 @@ for k in range(3):
         solid("rise", [(11, h, s) for h, s in section], [(15, h, s) for h, s in section], "cap", 0, .009, carve=False)
 
 
-def crag(x, z):
+def ledge(start, length, corner=False):
+    """Sweep one closed run of pleated rock. At the corner the shared section
+    lies on the mitre, from the foot of the wall to the outermost ridge."""
     bm = bmesh.new()
-    lean = rng.uniform(-.22, .22)
-    bottom = rng.uniform(2, 2.66)
     last = None
-    for h, r in ((bottom, .22), (3.08, .51), (4.38, .56), (4.96, .34)):
+    for i in range(length * 4 + 1):
+        ridge = (.06, .84, 1, .54)[i % 4]
+        ridge = min(1, max(0, ridge + rng.uniform(-.17, .14)))
+        if corner and i == 8:
+            ridge = 1
+        foot = 2.45 - .48*ridge + rng.uniform(-.19, .12)
+        reach = .53 + .46*ridge
+        lean = rng.uniform(-.11, .11)
+        # Shared vertices across the grooves keep the bottom silhouette solid.
+        section = ((-.025, 2.47), (-.025, 4.65), (.28, 4.79+.18*ridge),
+                   (.72*reach, 4.48+.38*ridge), (reach, 3.94+rng.uniform(-.21, .22)),
+                   (.94*reach, 3.34+rng.uniform(-.25, .16)), (.86*reach, foot), (.32, foot+.14))
         row = []
-        for j in range(8):
-            t = j*tau/8 + rng.uniform(-.19, .19)
-            s = r*rng.uniform(.85, 1.13)
-            row.append(bm.verts.new(P(x+s*cos(t)+lean*(4-h)/2, h+rng.uniform(-.13, .1), z+s*sin(t))))
+        for d, h in section:
+            s = i/4
+            if i not in (0, length*4) and not (corner and i == 8):
+                s += lean*(h-3.5)*.57 + rng.uniform(-.027, .027)
+            if not corner or i < 8:
+                x, z = start+s, 17+d
+            elif i == 8:
+                x, z = 18+d, 17+d
+            else:
+                x, z = 18+d, 19-s
+            row.append(bm.verts.new(P(x, h, z)))
         if last:
-            for j in range(8):
+            for j in range(len(row)):
                 bm.faces.new((last[j-1], last[j], row[j], row[j-1]))
         else:
             bm.faces.new(row)
         last = row
     bm.faces.new(last)
     bmesh.ops.triangulate(bm, faces=list(bm.faces))
-    add("outcrop", bm, "cap", .021)
+    add("outcrop", bm, "cap")
 
 
-for i in range(18):
-    crag(18.46, i+.5)
-for i in (*range(1, 10), 16, 17):
-    crag(i+.5, 17.45)
+ledge(1, 9)
+ledge(16, 19, True)
 
 
 # 8, 99, 122. The cut wall is crowned with pierced iron circlets.
@@ -244,7 +275,7 @@ for start in (11.28, 13.28):
     def drape(u, v):
         return (start + 1.68*u + .04*sin(v*4), 5.13 + 7.75*v + .046*cos(8*pi*u),
                 26.5 + .086*sin(8*pi*u+.24*v) + .038*sin(16*pi*u))
-    sheet("curtain", drape, 72, 32, "stars", 1.08, 2.45, .018)
+    sheet("curtain", drape, 72, 32, "night_sky", 1.08, 2.45, .018)
     for i in range(6):
         ring("loop", (start+1.68*i/5, 12.93, 26.49), .087, .016, "brass", (0, pi/2, 0))
 
@@ -339,14 +370,14 @@ def standard(x, z):
     for h in (5.11, 8.23):
         turn("collar", x, h, z, [(.12, -.16), (.185, -.1), (.176, 0), (.19, .08), (.12, .14)], "steel")
     turn("drip_pan", x, 8.25, z, [(.09, 0), (.28, .12), (.45, .29), (.46, .35), (.42, .37), (.31, .29), (0, .28)], "iron")
-    turn("beeswax", x, 8.52, z, [(.21, 0), (.223, .12), (.216, .91), (.195, 1.01), (.08, .93), (0, .91)], "honey")
+    turn("beeswax", x, 8.52, z, [(.23, 0), (.248, .12), (.24, 1.01), (.22, 1.13), (.08, 1.04), (0, 1.02)], "honey")
     for j in range(6):
         t = j*tau/6
         h = rng.uniform(.11, .38)
-        oval("wax_run", x+.209*cos(t), 9.48-h, z+.209*sin(t), .027, h, .027, "honey")
-    rod("wick", (x, 9.44, z), (x+.016, 9.63, z), .018, "soot")
-    turn("light", x, 9.55, z, [(0, 0), (.064, .12), (.05, .24), (0, .47)], "flame")
-    LAMPS.append(((x, 9.98, z), .36, .14))
+        oval("wax_run", x+.233*cos(t), 9.59-h, z+.233*sin(t), .027, h, .027, "honey")
+    rod("wick", (x, 9.55, z), (x+.016, 9.74, z), .018, "soot")
+    turn("light", x, 9.66, z, [(0, 0), (.064, .12), (.05, .24), (0, .47)], "flame")
+    LAMPS.append(((x, 10.09, z), .36, .14))
 
 
 for x, z in ((9.5, 1.5), (14.5, 1.5), (2.5, 8.5)):
@@ -417,8 +448,8 @@ def bottle(x, y, z, kind):
 
 
 def brushes(x, y, z):
-    turn("pitcher", x, y, z, [(.26, 0), (.35, .19), (.29, .65), (.216, 1.09), (.29, 1.45),
-                              (.34, 1.53), (.274, 1.58), (.18, 1.11), (.22, .53), (0, .22)], "clay")
+    turn("pitcher", x, y, z, [(.28, 0), (.385, .19), (.322, .69), (.235, 1.16), (.32, 1.54),
+                              (.377, 1.64), (.31, 1.69), (.2, 1.18), (.245, .53), (0, .22)], "clay")
     for dx, dz, h in ((-.28, .07, 2.42), (.13, -.15, 2.91), (.26, .07, 2.31)):
         p = x+dx, y+h, z+dz
         rod("handle", (x, y+.49, z), p, .029, "door")
@@ -426,8 +457,16 @@ def brushes(x, y, z):
         rod("binding", (x+dx*.94, y+h-.12, z+dz*.94), p, .037, "brass")
 
 
-def dish(x, y, z, r=.38):
-    turn("saucer", x, y, z, [(.11, 0), (.18, .027), (r, .29), (r-.028, .34), (.16, .15), (0, .105)], "clay")
+def dish(x, y, z, r=.414):
+    # Roll the lip back into a steep, darker fired interior.
+    h = r*1.14
+    profile = [(0, 0), (.4, 0), (.49, .1), (.84, .57), (.99, .94),
+               (.95, 1), (.84, .93), (.69, .54), (.42, .26), (0, .22)]
+    shell = lathe("bowl", (x, z), smooth_profile([(r*u, y+h*v) for u, v in profile], 4), "clay", 48)
+    shell.data.materials.append(M["fired"])
+    for face in shell.data.polygons:
+        if face.index >= 6*4*48:
+            face.material_index = 1
 
 
 for x, y, z, kind in ((4.5, 11, 1.5, 106), (4.5, 11, 2.32, 105), (10.5, 7, 1.5, 105),
@@ -465,12 +504,16 @@ turn("retort", 9.5, 8, 7.5, [(.19, 0), (.35, .21), (.43, .69), (.35, 1.11), (.13
 
 # ------------------------------------------------------------------- light
 bpy.context.view_layer.update()
-key = light("SUN", "key", (13, 30, 17), "FFE9D2", 1.3, angle=radians(20))
+key = light("SUN", "key", (13, 30, 17), "FFE9D2", 1.85, angle=radians(20))
 aim(key, (8, 9, 4))
 for at, k, size in LAMPS:
     light("POINT", "lamp", at, "FFB060", 125*k, shadow_soft_size=size)
 light("POINT", "potion_light", (3.5, 7.61, 2.5), "55FFB6", 9, shadow_soft_size=.29)
-fill("8AA2BC", .4)
+fill("A3A8A6", .58)
+for at, target in (((20, 13, 10), (17, 7, 10)), ((7, 13, 20), (7, 7, 16))):
+    rim = light("AREA", "cool_edge", at, "CBD9E4", 60, shape="DISK", size=9)
+    aim(rim, target)
+    rim.visible_camera = False
 
 
 # ---------------------------------------------------------- separate actors
