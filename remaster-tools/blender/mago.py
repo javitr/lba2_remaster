@@ -17,6 +17,7 @@ from house_kit import (M, P, TEX, Nodes, add, box, cushion, glow, lathe, paint,
 from stone_parts import sendell
 from house_parts import LAMPS, aim, bake, bowl, fill, light, options, ring
 from sewer_parts import ball_switch
+from cave_parts import horned_head
 
 a = options()
 WINDOW = (-416, -272, 464, 464)
@@ -252,24 +253,8 @@ for x, z in ((9.5, 16.5), (16.5, 16.5), (17.5, 1.5)):
     crown(x, z, True)
 
 
-def gargoyle(x):
-    oval("head", x, 7.84, 17.45, .49, .84, .43, "steel")
-    oval("jaw", x, 7.38, 17.67, .42, .37, .31, "steel")
-    oval("maw", x, 7.58, 17.86, .38, .32, .114, "soot")
-    oval("snout", x, 7.94, 17.81, .4, .26, .21, "steel")
-    for s in (-1, 1):
-        q = x+s*.3
-        taper("ear", (q, 8.08, 17.42), (x+s*.43, 9.91, 17.05), .17, .009, "steel")
-        oval("eye", x+s*.205, 8.34, 17.76, .12, .21, .085, "pewter")
-        oval("pupil", x+s*.205, 8.34, 17.835, .028, .14, .02, "iron")
-        rod("brow", (x+s*.06, 8.48, 17.78), (x+s*.36, 8.65, 17.61), .057, "steel")
-        oval("nostril", x+s*.13, 8.02, 17.992, .055, .061, .031, "soot")
-        for d in (.1, .265):
-            taper("fang", (x+s*d, 7.81, 17.948), (x+s*d*.82, 7.48 if d < .2 else 7.29, 17.963), .073, .006, "pewter")
-
-
 for x in (10.5, 15.5):
-    gargoyle(x)
+    horned_head(x-.5, 4.81, 16.95, 0, False, scale=(.83, 1, .94))
 
 # 197. A narrow parting between the two lengths of nursery cloth.
 rod("pole", (10.94, 12.96, 26.48), (15.06, 12.96, 26.48), .04, "iron")

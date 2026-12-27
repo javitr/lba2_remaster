@@ -41,7 +41,7 @@ M.update(
     fur=paint("fur", "EFEAE4", .8, bump=.3),
     garnet=paint("garnet", "3A0A10", .2, .1, coat=.6),
     boss=paint("boss", "2A6F8E", .3, .35, coat=.55),
-    crag=crag_material(("282A2B", "505251", "70726F", "8D8F8B"), "1C1C1B"),
+    crag=crag_material(),
     stave=stone("stave", "3A2618", "6A4A32", "8A664A", .01),
     damp=stone("grotto damp", "28474F", "4C7680", "8FAAAF", .022),
     worn=stone("grotto floor", "3F4240", "686B66", "8A8C86", .032),
@@ -246,6 +246,18 @@ for x in range(41,47):
 course("x",41,41,6,[2,2,2])
 
 # 33, 39, 42-44, 47, 51, 53-54, 164-165, 172. Folded rubble banks.
+faces = {
+    (42,18): [(z,10.45,165) for z in (20,24,28,32,36)] + [(38.5,11.35,39)],
+    (41,40): [(41.5,10,54),(42.5,10,51)],
+    (46,3): [(5,10,165),(7.5,10,51),(9.5,9,54)],
+    (45,7): [(45.5,10,54)],
+    (47,3): [(4,9,164)],
+    (47,8): [(9,9,164)],
+    (47,7): [(7.5,8.5,53)],
+    (47,39): [(40,5,33)],
+    (48,40): [(41,6,164)],
+    (47,41): [(47.5,5.5,54)],
+}
 for axis,x,y,z,n,h,w in (
         ("x",22,9,18,6,3,1), ("x",28,9,18,14,1.3,1),
         ("x",46,0,42,10,3,1), ("x",61,0,42,2,3,1),
@@ -254,7 +266,7 @@ for axis,x,y,z,n,h,w in (
         ("z",47,5,3,2,6,2), ("z",47,5,8,2,6,2),
         ("z",47,5,7,1,6,2), ("z",47,2,39,2,6,2),
         ("z",48,2,40,2,6,2), ("x",47,2,41,1,6,1)):
-    rock_wall(axis,x,y,z,n,h,27*x+z,width=w)
+    rock_wall(axis,x,y,z,n,h,27*x+z,width=w,faces=faces.get((x,z), ()))
 
 # 26, 27, 29, 99, 122, 167, 168. The locked span at z=36 is an actor.
 for x in (42,43,44):
@@ -305,44 +317,8 @@ def standard(x, y, z):
     LAMPS.append(((c[0], y+5.91, c[1]), .066, .15))
 
 
-def gargoyle(x,y,z):
-    """124. Horned bronze head with the toothed grin of the drain post."""
-    c = x+.5,z+.5
-    def at(u,h,d):
-        return c[0]+.93*u+.367*d, y+h, c[1]-.367*u+.93*d
-
-    def oval(name,u,h,d,w,b,r,mat):
-        rings = []
-        for i in range(13):
-            t = (i-6)*1.565/6
-            rings.append([at(u+w*math.cos(t)*math.cos(a), h+b*math.sin(t),
-                             d+r*math.cos(t)*math.sin(a))
-                          for a in (math.tau*j/20 for j in range(20))])
-        sweep(name,rings,mat)
-    oval("head",0,3.03,0,.59,1.04,.46,"bronze")
-    oval("mouth",0,2.77,.354,.47,.439,.163,"iron")
-    for s in (-1,1):
-        rings = []
-        for h,u,d,r in ((3.14,.42,0,.19),(3.63,.49,-.02,.16),
-                        (4.11,.55,-.08,.109),(4.95,.62,-.18,.006)):
-            rings.append([at(s*u+r*math.cos(t),h,d+r*math.sin(t))
-                          for t in (j*math.tau/12 for j in range(12))])
-        sweep("horn",rings,"bronze")
-        oval("brow",s*.23,3.57,.32,.205,.29,.145,"forged")
-        oval("eye",s*.23,3.57,.435,.115,.151,.078,"fang")
-        oval("pupil",s*.23,3.57,.507,.036,.087,.034,"iron")
-    oval("nose",0,3.22,.48,.12,.143,.092,"bronze")
-    for i in range(5):
-        u = (i-2)*.154
-        h = 3.08-.12*abs(i-2)
-        d = .514-.64*u*u
-        tri = [(u-.071,h),(u+.071,h),(u+.02,h-.45)]
-        solid("tooth",[at(a,b,d-.04) for a,b in tri],
-              [at(a,b,d+.016) for a,b in tri],"fang",bevel=.006,carve=False)
-
-
 for x in (41,46):
-    gargoyle(x,10.82,41)
+    cave_parts.horned_head(x,10.82,41,.376,False)
 for x,y,z in ((51,5,5),(58,5,5),(41,10,7),(41,10,13)):
     standard(x,y,z)
 

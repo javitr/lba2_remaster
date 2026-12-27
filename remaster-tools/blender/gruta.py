@@ -12,7 +12,7 @@ from house_kit import M, Nodes, box, frame, lathe, paint, rod, scene, sheet, smo
 from house_parts import LAMPS, aim, bake, fill, light, options
 from stone_parts import sendell
 from sewer_parts import barrel, course, crystals, pillar_lamp, spikes, stone
-from cave_parts import (barred_window, cluster, linked, railing, rock_arch, rock_wall,
+from cave_parts import (barred_window, cluster, horned_head, linked, railing, rock_arch, rock_wall,
                         slab, sweep, water, worn_floor)
 
 WINDOW = (-392, 200, 1408, 1360)
@@ -149,13 +149,20 @@ masonry(55,54,59,58,10,12)
 
 # 11, 15, 31-35, 47-49, 52-54, 172. Water extends under the bridge.
 water(46,7,44,17,10,19)
+faces = {
+    (63,41): [(41.5,10.5,53)],
+    (40,54): [(40.5,10.4,54),(43,10.5,32),(48,10.5,32),(52,10.5,32)],
+    (59,54): [(60.5,10.5,32),(63,10,33)],
+    (47,44): [(50,10,32),(54,10,32)],
+    (59,44): [(59.5,9.5,54),(61.5,10,32)],
+}
 for axis,x,y,z,length,top in (
         ("z",63,5,12,28,10), ("z",63,5,40,1,11), ("z",63,5,41,14,13),
         ("x",40,5,54,15,13), ("x",59,5,54,5,13),
         ("x",55,10,58,4,13), ("z",59,10,55,4,13),
         ("x",47,7,44,9,13), ("x",59,7,44,4,13),
         ("z",46,7,44,1,13), ("z",46,10,45,7,13), ("z",46,7,52,2,13)):
-    rock_wall(axis,x,y,z,length,top-y,x*71+z)
+    rock_wall(axis,x,y,z,length,top-y,x*71+z,faces=faces.get((x,z), ()))
 rock_arch(55,13,54,4,9,72)
 
 
@@ -320,46 +327,7 @@ crystals(52,9,28,seed=90)
 cluster(49,9,31,3,2,1.51,91)
 
 
-def gargoyle(x,y,z):
-    """144. Horned bronze head and the toothed grin of the drain post."""
-    c = x+.5,z+.5
-    lathe("post", c, [(.47,y),(.48,y+.08),(.44,y+.19),(.43,y+2.04),
-                      (.48,y+2.12),(.47,y+2.24),(0,y+2.24)], "cave", 36)
-    lathe("collar", c, [(.45,y+1.93),(.49,y+2),(.48,y+2.19),(.42,y+2.28)], "forged", 36)
-    def at(u,h,d):
-        return c[0]+.93*u+.367*d, y+h, c[1]-.367*u+.93*d
-
-    def oval(name,u,h,d,w,b,r,mat):
-        rings = []
-        for i in range(13):
-            t = (i-6)*1.565/6
-            rings.append([at(u+w*math.cos(t)*math.cos(a), h+b*math.sin(t),
-                             d+r*math.cos(t)*math.sin(a))
-                          for a in (math.tau*j/20 for j in range(20))])
-        sweep(name,rings,mat)
-    oval("head",0,3.03,0,.59,1.04,.46,"bronze")
-    oval("mouth",0,2.77,.354,.47,.439,.163,"iron")
-    for s in (-1,1):
-        rings = []
-        for h,u,d,r in ((3.14,.42,0,.19),(3.63,.49,-.02,.16),
-                        (4.11,.55,-.08,.109),(4.95,.62,-.18,.006)):
-            rings.append([at(s*u+r*math.cos(t),h,d+r*math.sin(t))
-                          for t in (j*math.tau/12 for j in range(12))])
-        sweep("horn",rings,"bronze")
-        oval("brow",s*.23,3.57,.32,.205,.29,.145,"forged")
-        oval("eye",s*.23,3.57,.435,.115,.151,.078,"fang")
-        oval("pupil",s*.23,3.57,.507,.036,.087,.034,"iron")
-    oval("nose",0,3.22,.48,.12,.143,.092,"bronze")
-    for i in range(5):
-        u = (i-2)*.154
-        h = 3.08-.12*abs(i-2)
-        d = .514-.64*u*u
-        tri = [(u-.071,h),(u+.071,h),(u+.02,h-.45)]
-        solid("tooth",[at(a,b,d-.04) for a,b in tri],
-              [at(a,b,d+.016) for a,b in tri],"fang",bevel=.006,carve=False)
-
-
-gargoyle(47,7,48)
+horned_head(47,7,48,.376,True)
 sendell(45,15,7)  # 7
 for x,z in ((40,7),(54,10)):
     linked("barrel",x,13,z,lambda: barrel(x,13,z))

@@ -32,7 +32,7 @@ def calcite():
 
 
 M.update(
-    crag=crag_material(("282A2B", "505251", "70726F", "8D8F8B"), "1C1C1B"),
+    crag=crag_material(),
     stave=stone("stave", "3A2618", "6A4A32", "8A664A", .01),
     calcite=calcite(),
     cave=stone("grotto walls", "2D2D2E", "5E5B5A", "8F8D8B", .14),
@@ -90,6 +90,42 @@ terrace(1, [(36,57,2,1),(31,58,20,4),(31,62,19,1)],
 
 # 31-54, 164-166, 192. Banks described by their two ends and cut heights.
 # The long east lip ends at 9. Block 214 above it is invisible.
+# Bank origin -> (centre along the run, elevation, original block).
+faces = {
+    ("z",0,19): [(22,11.4,41),(26,10.4,165),(28.5,11.4,39),(38,10.4,165),(40.5,10,51)],
+    ("z",0,41): [(41.65,10,54)],
+    ("x",1,41): [(2,10,164)],
+    ("x",2,18): [(4,10.5,32),(4.5,15.3,32)],
+    ("x",10,18): [(10.5,10,54),(12.4,15.3,32),(14.5,15.3,51)],
+    ("z",14,17): [(17.5,10,53),(17.5,15.3,53)],
+    ("x",15,18): [(16.5,10.5,32),(19.7,10.5,32),(21,11.85,37)],
+    ("x",21,19): [(22.4,10,51)],
+    ("z",22,39): [(39.5,10,53),(40.5,10,51)],
+    ("x",17,40): [(20,10.4,32)],
+    ("x",14,43): [(15.5,10,51)],
+    ("x",0,43): [(3,5.4,32)],
+    ("x",10,43): [(12,5.4,32)],
+    ("z",0,43): [(47,6.35,41)],
+    ("z",1,52): [(52.5,6.3,39)],
+    ("x",2,56): [(2.6,3,166)],
+    ("z",14,51): [(56.4,5,51)],
+    ("x",14,44): [(20,5.5,32),(24,5.3,32)],
+    ("x",15,51): [(17,5,32),(21,5.4,32),(24.5,5.4,32)],
+    ("x",26,51): [(28,7,32)],
+    ("z",26,44): [(44.5,9,166)],
+    ("x",30,39): [(33,9.5,32),(37,9.5,32)],
+    ("x",30,63): [(30.5,4,54),(32.5,4,32),(36,4,32),(40,4,32)],
+    ("z",42,58): [(62.5,3,53),(63.5,3,51)],
+    ("x",37,57): [(37.5,4,54),(39.5,4.5,32)],
+    ("z",42,47): [(50,4.5,165),(52.5,5.4,39)],
+    ("x",59,43): [(59.5,4,54),(61,4.4,32),(63,5.75,37)],
+    ("z",63,43): [(43.5,4.4,53),(44.5,4.4,51)],
+    ("z",63,52): [(52.5,3,51)],
+    ("z",51,58): [(63.5,4.5,51)],
+    ("x",50,63): [(50.5,4.5,54)],
+    ("z",52,57): [(58.5,4,51)],
+    ("x",58,51): [(61,4,32)],
+}
 for axis,x,z,length,base,top in (
         ("z",0,19,22,7,13), ("z",0,41,2,7,14), ("x",1,41,2,7,13),
         ("x",1,18,1,7,14), ("x",2,18,4,7,18), ("x",10,18,5,7,18),
@@ -113,34 +149,24 @@ for axis,x,z,length,base,top in (
         ("z",54,55,1,1,8), ("x",55,54,2,1,7), ("z",57,52,2,1,7),
         ("x",58,51,5,1,7), ("z",63,22,17,1,4), ("x",58,38,5,1,4),
         ("z",58,39,4,1,4)):
-    rock_wall(axis,x,base,z,length,top-base,x*71+z)
+    rock_wall(axis,x,base,z,length,top-base,x*71+z,faces=faces.get((axis,x,z), ()))
 for x,y,z in ((16,7,41),(28,6,41),(52,1,45),(41,1,56),(56,1,53),(53,1,56)):
-    rock_wall("x",x,y,z,2,6,x+z,width=2)
+    corner = [(x+1,y+3,33)]
+    if x == 16:
+        corner = [(17,9,33),(17,11.8,37)]
+    elif x == 41:
+        corner = [(41.6,4.7,33),(42.5,4.4,36)]
+    rock_wall("x",x,y,z,2,6,x+z,width=2,faces=corner)
 
-# 38-41, 164-166. Dark pockets in the folds, some with a blue inclusion.
-def pocket(x,y,z,r,blue):
-    rings = []
-    for depth,scale in ((-.23,.74),(-.07,1),(.012,.83),(.035,.65)):
-        rings.append([(x+depth,y+2*r*scale*math.sin(t),z+r*scale*math.cos(t))
-                      for t in (math.tau*i/16 for i in range(16))])
-    sweep("socket",rings,"cleft")
-    if blue:
-        rod("fleck",(x,y,z),(x+.052,y,z),r*.32,"lapis")
-
-
-for x,y,z in ((1,11,22),(1,11,28.5),(1,6,46.6),(2,6,52.5),(43,5,52.5)):
-    linked("inclusion",x,y,z,lambda: pocket(x,y,z,.16,True))
-for x,y,z in ((3,11,42),(27,9,44.5),(3,5,56.5),(1,6,53),(15,5,56)):
-    linked("socket",x,y,z,lambda: pocket(x,y,z,.23,False))
 for x,y,z in ((12,9,19),(16,4,45),(50,3,47),(45,3,47)):
-    rock_wall("x",x+.12,y,z-.43,1.76,2.52,x,width=.49)
+    rock_wall("x",x+.12,y,z-.43,1.76,2.52,x,width=.49,faces=[(x+1,y+1.23,40 if x == 45 else 38)])
 
 # 67-72. Two arches facing each way, plus broken crowns in the upper bank.
 rock_arch(6,13,18,4,9,72)
 rock_arch(55,1,43,4,9,43)
 for x,y,z in ((14,2,45),(63,1,48)):
     with frame(x,y,z,1,4,1):
-        rock_arch(0,0,0,4,9,z)
+        rock_arch(0,0,0,4,9,z,jamb=68)
 for x,y,z in ((0,12,17),(15,13,18)):
     # Only the left half survives, embedded in the bank.
     for i in range(6):
@@ -457,49 +483,9 @@ for x,y,z in ((50,6,24),(38,3,49)):
     linked("pocket",x,y,z,lambda: cluster(x,y,z,3,2,1.52,91))
 
 
-def gargoyle(x,y,z,post=True):
-    """144. Horned bronze head and the toothed grin of the drain post."""
-    c = x+.5,z+.5
-    if post:
-        lathe("post", c, [(.47,y),(.48,y+.08),(.44,y+.19),(.43,y+2.04),
-                          (.48,y+2.12),(.47,y+2.24),(0,y+2.24)], "cave", 36)
-        lathe("collar", c, [(.45,y+1.93),(.49,y+2),(.48,y+2.19),(.42,y+2.28)], "forged", 36)
-    def at(u,h,d):
-        return c[0]+.93*u+.367*d, y+h, c[1]-.367*u+.93*d
-
-    def oval(name,u,h,d,w,b,r,mat):
-        rings = []
-        for i in range(13):
-            t = (i-6)*1.565/6
-            rings.append([at(u+w*math.cos(t)*math.cos(a), h+b*math.sin(t),
-                             d+r*math.cos(t)*math.sin(a))
-                          for a in (math.tau*j/20 for j in range(20))])
-        sweep(name,rings,mat)
-    oval("head",0,3.03,0,.59,1.04,.46,"bronze")
-    oval("mouth",0,2.77,.354,.47,.439,.163,"iron")
-    for s in (-1,1):
-        rings = []
-        for h,u,d,r in ((3.14,.42,0,.19),(3.63,.49,-.02,.16),
-                        (4.11,.55,-.08,.109),(4.95,.62,-.18,.006)):
-            rings.append([at(s*u+r*math.cos(t),h,d+r*math.sin(t))
-                          for t in (j*math.tau/12 for j in range(12))])
-        sweep("horn",rings,"bronze")
-        oval("brow",s*.23,3.57,.32,.205,.29,.145,"forged")
-        oval("eye",s*.23,3.57,.435,.115,.151,.078,"fang")
-        oval("pupil",s*.23,3.57,.507,.036,.087,.034,"iron")
-    oval("nose",0,3.22,.48,.12,.143,.092,"bronze")
-    for i in range(5):
-        u = (i-2)*.154
-        h = 3.08-.12*abs(i-2)
-        d = .514-.64*u*u
-        tri = [(u-.071,h),(u+.071,h),(u+.02,h-.45)]
-        solid("tooth",[at(a,b,d-.04) for a,b in tri],
-              [at(a,b,d+.016) for a,b in tri],"fang",bevel=.006,carve=False)
-
-
 for x in (5,9):
-    linked("gargoyle",x,7,42,lambda: gargoyle(x,7,42))
-gargoyle(59,-1,22,False)  # 124, head alone
+    linked("gargoyle",x,7,42,lambda: cave_parts.horned_head(x,7,42,.376,True))
+cave_parts.horned_head(59,-1,22,.376,False)  # 124, head alone
 
 for x,z in ((47,22),(40,28)):
     standard(x,6,z)

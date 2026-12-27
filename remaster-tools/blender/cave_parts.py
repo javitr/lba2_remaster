@@ -5,8 +5,9 @@ import random
 import bmesh
 from mathutils import Vector, noise
 
-from house_kit import M, Nodes, P, add, box, frame, paint, rod, scene, sheet
+from house_kit import M, Nodes, P, add, box, frame, glow, lathe, paint, rod, scene, sheet
 from sewer_parts import stone
+from cave_relief import SHAPES, eyes, folds, sculpt
 
 
 def pool_material(name, shallow=False):
@@ -76,53 +77,28 @@ def sweep(name, rings, mat):
     return o
 
 
-# Shared, chipped blocks centred on the origin. Local Z follows the course
-# normal, so the very same stones can turn through the crown of the arch.
-_rocks = {}
-
-
-def _boulder(rng, x, y, z, w, h, d, angle=0):
-    variant = rng.randrange(20)
-    if variant in _rocks:
-        o = _rocks[variant].copy()
-        scene.collection.objects.link(o)
-    else:
-        cut = random.Random(731+variant)
-        bm = bmesh.new()
-        # Split each corner into three fracture points. The convex envelope
-        # leaves broad planes between the breaks rather than rounded pebbles.
-        for i in (-1,1):
-            for j in (-1,1):
-                for k in (-1,1):
-                    chip = cut.uniform(.13,.36)
-                    for axis in range(3):
-                        p = [s*(.5-cut.uniform(0,.055)) for s in (i,j,k)]
-                        p[axis] *= 1-chip*cut.uniform(1,2.1)
-                        bm.verts.new(p)
-        bmesh.ops.convex_hull(bm, input=list(bm.verts))
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
-        o = add("rubble", bm, "limestone", .009, carve=False, segments=1)
-        _rocks[variant] = o
-    # The parent stretches height for the game camera. Rotate before that
-    # stretch, in physical brick units, and respect the caller's local frame.
-    origin = P(x,y,z)
-    across = P(x+1,y,z)-origin
-    o.location = origin
-    o.rotation_euler = (0, angle, math.atan2(across.y, across.x))
-    o.scale = (w, d, h*.5)
-
-
-def crag_material(tones=("191716", "504D47", "7E7B73", "B2AFA6"), hollow="141212"):
+def crag_material(tones=("2A2A29", "555350", "76736D", "9D9A93"), hollow="1B1A18"):
     """Grey rock, black in the clefts and pale along the folds; the mesh carries how deep each point lies."""
     n = Nodes("crag")
     v = n.uv(1, 1, "Object")
-    grit = n.noise(v, 11, 5, .7)
+    # Shear before stretching the grain so the striae follow both walls.
+    xyz = n.new("ShaderNodeSeparateXYZ")
+    n.put(v, xyz.inputs[0])
+    grain = n.new("ShaderNodeCombineXYZ")
+    tilt = n.math("MULTIPLY", xyz.outputs[2], .34)
+    for i in (0, 1):
+        n.put(n.math("ADD", xyz.outputs[i], tilt), grain.inputs[i])
+    n.put(n.math("MULTIPLY", xyz.outputs[2], .28), grain.inputs[2])
+    vein = n.noise(grain.outputs[0], 8.4, 2.5, .52, .31)
+    ridge = n.ramp(vein, (.30, .68), (.43, .95), (.49, .04), (.55, .81), (.72, .46))
+    grit = n.noise(v, 32, 4, .64)
     depth = n.new("ShaderNodeAttribute", attribute_name="fold")
-    c = n.ramp(depth.outputs["Color"], *zip((.04, .24, .50, .80), tones))
-    c = n.mix(n.ramp(grit, (.36, .5), (.62, 0.)), c, "2E2B29")
+    c = n.ramp(depth.outputs["Color"], *zip((.08, .31, .56, .87), tones))
+    c = n.mix(n.ramp(ridge, (.08, .46), (.65, 0.)), c, hollow)
     ao = n.new("ShaderNodeAmbientOcclusion", samples=6)
     ao.inputs["Distance"].default_value = .16
-    return n.done(n.surface(n.mix(ao.outputs["AO"], hollow, c), .86, n.bump(grit, .5, .03), spec=.22))
+    normal = n.bump(ridge, .39, .027, n.bump(grit, .31, .009))
+    return n.done(n.surface(n.mix(ao.outputs["AO"], hollow, c), .86, normal, spec=.22))
 
 
 def grooved(name, tone):
@@ -138,111 +114,245 @@ def grooved(name, tone):
 M["crag"] = crag_material()
 
 
-def _fold(p):
-    """Broken slanting folds, 0 in a cleft and 1 on a crest."""
-    a = noise.noise(p*.9)*.55
-    b = noise.noise(p*.9+Vector((31, 7, 3)))*.55
-    q = Vector((p.x+.42*p.z+a, p.y-.42*p.z+b, p.z*.56+a))
-    big = 1-min(1, abs(noise.noise(q*1.75))*2.7)
-    small = 1-min(1, abs(noise.noise(q*3.9+Vector((9, 2, 5))))*2.4)
-    lump = .5+.5*noise.noise(p*1.15+Vector((4, 4, 4)))
-    return max(0, min(1, .56*big+.26*small+.40*lump-.02))
+def _fold(p, strength=1):
+    # Noise turns the current every brick or so: crumpled cloth, not stripes.
+    q = p*1.15
+    p = p + Vector([noise.noise(q+Vector((31*i, 7*i, 3)))*.62 for i in range(3)])
+    lump = noise.noise(q*.8+Vector((4, 14, 4)))
+    return max(0, min(1, folds(p.x, p.y, p.z*1.5, strength*(.72+.5*lump)) + .16*lump))
 
 
-def soft_fold(p):
-    """Broad worn lumps with a few thin clefts. A room uses it with `cave_parts.FOLD[0] = soft_fold`."""
-    q = p+Vector((noise.noise(p*1.1), noise.noise(p*1.1+Vector((31, 7, 3))), noise.noise(p*1.1+Vector((5, 40, 8)))))*.45
-    q = Vector((q.x, q.y, q.z*1.7))
-    lump = .5+.5*noise.noise(q*1.25)
-    knob = .5+.5*noise.noise(q*3.1+Vector((9, 2, 5)))
-    cleft = max(0, 1-abs(noise.noise(q*1.05+Vector((4, 14, 4))))*11)
-    return max(0, min(1, .16+.62*lump+.38*knob-.42*cleft))
+def soft_fold(p, strength=.86):
+    return _fold(p, strength)
 
 
 FOLD = [_fold]
 
 
-def rock_wall(axis, x, y, z, length, height, seed, width=1, fine=13):
-    """One craggy bank: a rounded box whose skin is folded inwards, so that it never leaves its cells."""
-    over = .30                              # runs into the next bank, so that no gap shows between two
-    x, z = (x-over, z) if axis == "x" else (x, z-over)
-    w, d = (length+2*over, width) if axis == "x" else (width, length+2*over)
-    size = (w, height/2, d)
-    skin, deep = min(.34, .34*width), .30
-    cells = [max(2, round(s*fine)) for s in size]
+def _orb(name, at, u, h, d, w, b, r, mat, steps=16):
+    rings = []
+    half = 3 if steps <= 10 else 5
+    for i in range(2*half+1):
+        t = (i-half)*1.565/half
+        rings.append([at(u+w*math.cos(t)*math.cos(a), h+b*math.sin(t),
+                         d+r*math.cos(t)*math.sin(a))
+                      for a in (math.tau*j/steps for j in range(steps))])
+    sweep(name, rings, mat)
+
+
+M.update(socket_stone=paint("wet stone", "100F13", .17, .18, .04, .6),
+         eye_light=glow("ice in stone", "A6DFFF", 1.15))
+
+
+def rock_wall(axis, x, y, z, length, height, seed, width=1, fine=18, faces=()):
+    """Faces are (absolute distance along the bank, elevation, block number)."""
+    over = .30
+    start = (x if axis == "x" else z)-over
+
+    def at(u, h, d):
+        return (u, h, z+d) if axis == "x" else (x+d, h, u)
+
+    group = []
+    for a, b, kind in faces:
+        if kind == 164:
+            group.extend(((a-.41,b+.85,164), (a+.40,b-.64,164)))
+        elif kind == 165:
+            group.extend(((a-.88,b-.49,165), (a+.62,b+.66,164), (a+1.35,b-.78,166)))
+        else:
+            group.append((a,b,kind))
+    return _bank(at, start, y, length+2*over, height, width, fine,
+                 [(a,b,kind,0) for a,b,kind in group], seed)
+
+
+def _bank(at, start, bottom, length, height, width, fine, faces, seed, closed=False):
+    # Local axes along the run, up and towards the viewer. Only the front
+    # gets three subdivisions per coarse interval, including its shared rim.
+    size = length, height/2, width
+    skin = min(.32, width*.34, length*.34, height*.23)
+    deep = skin*.92
+    cells = [3*max(2, round(s*fine*k/3)) for s,k in zip(size, (1, .72, 1))]
     bm = bmesh.new()
     layer = bm.loops.layers.color.new("fold")
     points, depth = {}, {}
 
+    offset = Vector((seed % 17, seed % 23, 0))
+
+    def field(u, h, d, front):
+        p = P(*at(u, h, d))
+        f = FOLD[0](p + offset)
+        if front:
+            for a, b, kind, turn in faces:
+                if abs(a-u) < 1.8 and abs(b-h) < 3:
+                    dx, dy = u-a, (h-b)/2
+                    if turn:
+                        dx, dy = -turn*dy, turn*dx
+                    f = sculpt(f, dx, dy, kind)
+        return f
+
     def point(key):
         if key in points:
             return points[key]
-        at = [size[i]*key[i]/cells[i] for i in range(3)]
-        core = [min(max(at[i], skin if i != 1 else 0), size[i]-skin) for i in range(3)]
-        out = Vector([at[i]-core[i] for i in range(3)])
-        if out.length < 1e-6:
-            out = Vector((0, 1, 0))
-        out.normalize()
-        s = [core[i]+out[i]*skin for i in range(3)]
-        f = FOLD[0](P(x+s[0], y+2*s[1], z+s[2]))
-        # The foot stands on the edge of its cells: no dark gap over the floor.
-        foot = min(1, .15+s[1]*2)
-        s = [s[i]+out[i]*(deep*(f-1)*foot+.03) for i in range(3)]
-        points[key] = bm.verts.new(P(x+s[0], y+2*s[1], z+s[2]))
+        pos = [s*i/n for s,i,n in zip(size, key, cells)]
+        core = [min(max(v, skin if closed or i != 1 else 0), size[i]-skin) for i,v in enumerate(pos)]
+        out = (Vector(pos)-Vector(core)).normalized()
+        s = Vector(core)+skin*out
+        f = field(start+s.x, bottom+2*s.y, s.z, out.z > .5)
+        # Both ends of the bent strip stand on the floor.
+        floor = min(s.x, length-s.x) if closed else s.y
+        s -= out*(deep*(1-f)*min(1, floor*2))
+        points[key] = bm.verts.new(P(*at(start+s.x, bottom+2*s.y, s.z)))
         depth[points[key]] = f
         return points[key]
 
-    for i, side in ((0, 0), (0, 1), (2, 0), (2, 1), (1, 1)):
+    def polygon(*keys):
+        face = bm.faces.new([point(k) for k in keys])
+        for loop in face.loops:
+            f = depth[loop.vert]
+            loop[layer] = (f, f, f, 1)
+
+    sides = [(0, 0), (0, 1), (1, 1), (2, 0), (2, 1)]
+    if closed:
+        sides.append((1, 0))
+    for i, side in sides:
         u, v = [k for k in range(3) if k != i]
-        for a in range(cells[u]):
-            for b in range(cells[v]):
-                quad = []
-                for da, db in ((0, 0), (1, 0), (1, 1), (0, 1)):
-                    key = [0, 0, 0]
-                    key[i], key[u], key[v] = side*cells[i], a+da, b+db
-                    quad.append(point(tuple(key)))
-                face = bm.faces.new(quad)
-                for loop in face.loops:
-                    f = depth[loop.vert]
-                    loop[layer] = (f, f, f, 1)
+        step = 1 if i == 2 and side else 3
+
+        def key(a, b):
+            k = [0, 0, 0]
+            k[i], k[u], k[v] = side*cells[i], a, b
+            return tuple(k)
+
+        for a in range(0, cells[u], step):
+            for b in range(0, cells[v], step):
+                left, right = key(a,b), key(a+step,b)
+                if v == 2 and b+step == cells[v]:
+                    # Stitch the three front edges to one coarse edge.
+                    rim = [key(a+j,b+step) for j in range(4)]
+                    polygon(left, right, rim[2], rim[1])
+                    polygon(left, rim[1], rim[0])
+                    polygon(right, rim[3], rim[2])
+                else:
+                    polygon(left, right, key(a+step,b+step), key(a,b+step))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return add("bank", bm, "crag", smooth=True, carve=False)
+    bank = add("bank", bm, "crag", smooth=True, carve=False)
+    for a, b, kind, turn in faces:
+        for dx, dy, blue in eyes(kind):
+            if turn:
+                dx, dy = turn*dy, -turn*dx
+            u, h = a+dx, b+2*dy
+            r = min(.079, SHAPES[kind][0]*.115)
+            # A socket may fall between samples. Seat the eye at the
+            # average of the surrounding stone, with just the cap exposed.
+            f = sum(field(u+i,h+j,width,True) for i in (-.03,.03) for j in (-.08,.08))/4
+            d = min(width-1.16*r, width-deep*(1-f)+.016)
+            _orb("socket", at, u,h,d, r,1.76*r,r, "socket_stone", 10)
+            if blue:
+                _orb("glint", at, u-.15*r,h+.3*r,d+.87*r, .45*r,.84*r,.23*r, "eye_light", 8)
+    return bank
 
 
-def rock_arch(x, y, z, width, height, seed, depth=1):
-    """Broken jambs and radial stones following the original elliptical opening."""
-    rng = random.Random(seed)
-    rise = width*.57
+def rock_arch(x, y, z, width, height, seed, depth=1, jamb=71):
+    """Unroll the two jambs and elliptical crown into one continuous bank."""
     radius = (width-depth)/2
+    rise = width*.57
     spring = height-rise-depth
-    cx, cz = x+width/2, z+depth/2
-    # Mortar stays well inside the ring and never crosses the opening.
-    rings = []
-    path = [(0,0)] + [(math.pi*i/24,spring) for i in range(25)] + [(math.pi,0)]
-    for t,h in path:
-        rings.append([(cx-(radius+r*depth)*math.cos(t),
-                       y+h+(rise+2*r*depth)*math.sin(t), cz+b*depth)
-                      for r,b in ((-.29,-.29),(.29,-.29),(.29,.29),(-.29,.29))])
-    sweep("arch joints", rings, "cleft")
-    for sign in (-1,1):
-        count = max(1,round(spring/1.65))
-        lo = 0
-        for i in range(count):
-            hi = spring if i == count-1 else spring*(i+1)/count+rng.uniform(-.18,.18)
-            _boulder(rng,cx+sign*radius,y+(lo+hi)/2,cz,
-                     depth*rng.uniform(.91,1.02),hi-lo+.22,depth*rng.uniform(.86,1))
-            lo = hi
-    count = max(5,round(math.pi*(radius+rise/2)/1.44))
-    left = 0
-    for i in range(count):
-        right = math.pi if i == count-1 else (i+1+rng.uniform(-.12,.12))*math.pi/count
-        t = (left+right)/2
-        tangent = math.hypot(radius*math.sin(t), rise*.5*math.cos(t))
-        angle = math.atan2(radius*math.sin(t), rise*.5*math.cos(t))
-        _boulder(rng,cx-radius*math.cos(t),y+spring+rise*math.sin(t),cz,
-                 depth*rng.uniform(.88,1.01),2*(right-left)*(tangent+.36*depth),
-                 depth*rng.uniform(.89,1),angle)
-        left = right
+    half = spring/2
+    arc = math.pi*radius
+
+    def bend(u, h, d):
+        if u < half:
+            return x+depth/2-h/2, y+2*u, z+d
+        if u > half+arc:
+            return x+width-depth/2+h/2, y+2*(spring+arc-u), z+d
+        t = (u-half)/radius
+        return (x+width/2-(radius+h/2)*math.cos(t),
+                y+spring+(rise+h)*math.sin(t), z+d)
+
+    # The unrolled strip runs up the left jamb and down the right.
+    faces = [(half*.48, 0, jamb, 1), (half+arc+half*.51, 0, 70, -1),
+             (half+arc*.64, 0, 72, 0), (half+arc*.86, 0, 72, 0)]
+    _bank(bend, 0, -depth, spring+arc, 2*depth, depth, 18, faces, seed, closed=True)
+
+
+def horned_head(x, y, z, turn, post, scale=(1, 1, 1)):
+    """124/144. Turn in radians from +z. The wizard's pair is narrower."""
+    c = x+.5, z+.5
+    if post:
+        lathe("post", c, [(.47,y),(.48,y+.08),(.44,y+.19),(.43,y+2.04),
+                          (.48,y+2.12),(.47,y+2.24),(0,y+2.24)], "cave", 36)
+        lathe("collar", c, [(.45,y+1.93),(.49,y+2),(.48,y+2.19),(.42,y+2.28)], "forged", 36)
+    if "skull_metal" not in M:
+        M.update(skull_metal=paint("black violet steel", "514C5E", .26, .72, .12, .38),
+                 lip_metal=paint("burnished ridges", "736B80", .29, .64, .13, .32),
+                 maw=paint("throat", "0C0911", .49, bump=.05),
+                 iris_metal=paint("iris", "52406B", .21, .46, .06, .48),
+                 enamel=paint("old ivory", "D6D1C9", .30, .19, .09, .25, .12))
+    co, sn = math.cos(turn), math.sin(turn)
+
+    def at(u, h, d):
+        u, d = u*scale[0], d*scale[2]
+        return c[0]+co*u+sn*d, y+3.03+(h-3.03)*scale[1], c[1]-sn*u+co*d
+
+    def oval(name, u, h, d, w, b, r, mat="skull_metal"):
+        _orb(name, at, u,h,d,w,b,r,mat,16 if w < .25 else 20)
+
+    oval("cranium", 0,3.09,-.058, .571,.96,.49)
+    oval("mandible", 0,2.41,.148, .484,.397,.341)
+    oval("throat", 0,2.72,.34, .508,.486,.166, "maw")
+    for s in (-1, 1):
+        rings = []
+        for i in range(41):
+            t = i/40
+            r = .169*(1-t)**.81*(1+.085*math.cos(18*math.pi*t))+.003
+            u = s*(.429+.177*t+.036*math.sin(4*t))+.057*t*t
+            h = 3.18+(1.77+.07*s)*t
+            d = -.018-.22*t*t+.052*s*t
+            rings.append([at(u+r*math.cos(a), h, d+r*math.sin(a))
+                          for a in (math.tau*j/14 for j in range(14))])
+        sweep("fluted horn", rings, "skull_metal")
+        oval("jowl", s*.421,2.95,.158,.155,.507,.206)
+        u = s*.231
+        oval("orbit", u,3.57,.304,.217,.383,.201)
+        oval("eye", u,3.55,.411,.153,.285,.153,"enamel")
+        oval("iris", u-s*.023,3.54,.547,.077,.148,.029,"iris_metal")
+        oval("pupil", u-s*.023,3.54,.571,.037,.086,.016,"maw")
+        rings = []
+        for i in range(17):
+            t = math.pi*i/16
+            r = .026+.047*math.sin(t)
+            rings.append([at(u+s*(.174+r*math.cos(a))*math.cos(t),
+                             3.53+(.265+2*r*math.cos(a))*math.sin(t)+.064*math.cos(t),
+                             .452+r*math.sin(a))
+                          for a in (math.tau*j/10 for j in range(10))])
+        sweep("hooded lid", rings, "skull_metal")
+        oval("muzzle", s*.105,3.217,.439,.163,.185,.127)
+        oval("nostril rim", s*.105,3.247,.549,.077,.099,.037,"lip_metal")
+        oval("nostril", s*.105,3.25,.573,.052,.066,.023,"maw")
+
+    # Follow the curve of the jaw with two corrugated lip rolls.
+    for sign in (-1, 1):
+        rings = []
+        for i in range(41):
+            t = math.pi*i/40
+            u = .468*math.cos(t)
+            h = 2.715+sign*.423*math.sin(t)
+            r = .066+.009*math.cos(26*t)+.006*math.cos(17*t)
+            rings.append([at(u+r*math.cos(a)*math.cos(t),
+                             h+sign*2*r*math.cos(a)*math.sin(t),
+                             .532-.96*u*u+r*math.sin(a))
+                          for a in (math.tau*j/12 for j in range(12))])
+        sweep("lip", rings, "skull_metal")
+    for sign, lengths in ((1, (.36,.68,.44,.51,.73,.32)), (-1, (.31,.24,.39,.27,.34))):
+        for i, size in enumerate(lengths):
+            u = (i-(len(lengths)-1)/2)*.143
+            h = 2.715+sign*.403*math.sqrt(1-(u/.468)**2)
+            rings = []
+            for t in (0,.16,.37,.59,.78,.92,1):
+                r = (.075 if sign > 0 else .058)*(1-t**1.5)+.003
+                rings.append([at(u*(1-.18*t*t)+r*math.cos(a), h-sign*size*t,
+                                 .541-.82*u*u+.035*math.sin(math.pi*t)+r*math.sin(a))
+                              for a in (math.tau*j/10 for j in range(10))])
+            sweep("tusk", rings, "enamel")
 
 
 def water(x, y, z, w, d, seed):
