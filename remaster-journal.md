@@ -104,3 +104,9 @@ Next: install 33, 34, 27, 2 after looking. Queue: 41, 31, 32, 26, then 13 and 23
 
 The user asked to stop what waited for 21:44 (11, 10, 12, 13, 23) and go on in a new session. Drafts by GPT in git, not yet corrected: `base` with `base_parts` (31, half done), `platillo` (41), `embarcadero` (32), `estrellas` (26). Rooms 33, 34, 27, 2 are baked, not tested in their last version nor installed.
 Next: `remaster-work/astra/NEXT-SESSION.md`, step by step. Rollback: `git revert`.
+
+### 27 December 2026, 17:50: rooms 33, 34, 27 and 2 installed
+
+After the hand-over above, the four rooms were tested in their last version (state "same" in hd and hd4), looked at beside 1997 and installed; the refectory's door (135, 136) was made darker first. Evidence: `runs/20261227-bugs/20261227-{templo,capilla,refectorio,cloacas}-a`. Not seen: gates, bars and pressed buttons moving.
+All four drafts (26, 31, 32, 41) are baked and compared; the corrections are listed in `remaster-work/astra/NEXT-SESSION.md`. Nothing is left running. Rollback: remove their packs from `packs-twinsen`.
+Next: the user's new bugs in `remaster-work/bugs`, GPT's line, then draft 31.
