@@ -1,5 +1,5 @@
 """The Weather Wizard's house, room 21. Run with the same options as den.py.
---sprite 124, 128 or 238 bakes the portcullis, globe or note separately.
+--sprite 124, 128 or 238 bakes the portcullis, switch or note separately.
 """
 import random
 import sys
@@ -16,6 +16,7 @@ from house_kit import (M, P, TEX, Nodes, add, box, cushion, glow, lathe, paint,
                        picture_material, rod, scene, sheet, smooth_profile, solid, wood)
 from stone_parts import sendell
 from house_parts import LAMPS, aim, bake, bowl, fill, light, options, ring
+from sewer_parts import ball_switch
 
 a = options()
 WINDOW = (-416, -272, 464, 464)
@@ -526,20 +527,8 @@ def portcullis():
     return (768, 1024, 4608), (-236, -17, -174, 91)
 
 
-def globe():
-    x, z = 1392/512, 12.5
-    turn("foot", x, 4, z, [(.321, 0), (.361, .11), (.342, .41), (.27, .54), (0, .56)], "iron")
-    oval("orb", x, 5.51, z, .49, .98, .49, "chart")
-    # Tilt the meridian and axle together in the plane of the picture.
-    centre = P(x, 5.51, z)
-    up = Vector((.34, .34, .877)).normalized()
-    side = Vector((1, -1, 0)).normalized()
-    def local(h, d):
-        p = centre + h*up + d*side
-        return p.x, 2*p.z, -p.y
-    curve("meridian", [local(.503*cos(i*tau/64), .503*sin(i*tau/64)) for i in range(65)], .037, "steel")
-    rod("axis", local(.48, 0), local(.88, 0), .039, "brass")
-    rod("key_handle", local(.88, -.208), local(.88, .208), .045, "oak")
+def switch():
+    ball_switch(1392/512, 4, 12.5, True)
     return (1392, 1024, 6400), (-256, 68, -210, 132)
 
 
@@ -553,7 +542,7 @@ if a.sprite is None:
     bake(a, WINDOW)
 else:
     room = set(scene.objects)
-    at, window = {124: portcullis, 128: globe, 238: note}[a.sprite]()
+    at, window = {124: portcullis, 128: switch, 238: note}[a.sprite]()
     for o in room:
         o.visible_camera = False
         if a.sprite == 124 and o.type == "MESH":

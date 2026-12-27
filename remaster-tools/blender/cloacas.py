@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house_kit import M, Nodes, box, frame, lathe, paint, rod, scene, sheet, smooth_profile, solid
 from house_parts import LAMPS, aim, bake, fill, light, options, ring
 from stone_parts import sendell
-from sewer_parts import barrel, course, crystals, low_wall, pillar_lamp, spikes, stone, wall
+from sewer_parts import ball_switch, barrel, course, crystals, low_wall, pillar_lamp, spikes, stone, wall
 import cave_parts
 from cave_parts import (cluster, crag_material, linked, railing, rock_arch, rock_wall,
                         slab, sweep, water, worn_floor)
@@ -66,7 +66,7 @@ def terrace(y, rectangles, rows):
 
 
 terrace(7, [(1,19,5,2),(10,19,12,2),(1,21,21,19),(1,40,21,2),
-            (1,42,4,1),(11,42,11,1),(14,43,8,1)], {
+            (1,42,4,1),(11,42,11,1),(14,43,8,1),(22,40,4,4)], {
     20:(10,13), 21:(7.5,12.5), 22:(4,12.5), 23:(4.5,16),
     24:(4,15.5), 25:(7.5,15.5), 26:(4.5,15.5), 27:(4.5,5,6,14.5),
     28:(8.5,14.5), 29:(8.5,18), 30:(8.5,9,10.5,15.5,17,17.5),
@@ -522,13 +522,7 @@ def gate(locked):
 
 
 def switch():
-    c = 49.5,16.5
-    lathe("foot",c,[(.29,6),(.33,6.08),(.33,6.37),(.29,6.49),(0,6.5)],"iron",40)
-    lathe("switch",c,[(.45*math.sin(t),7.23-.9*math.cos(t))
-                      for t in (math.pi*i/32 for i in range(33))],"switch",48)
-    ring("strap",(49.5,7.23,16.5),.444,.046,"bronze",(math.pi/2,0,-.21))
-    rod("lever",(49.5,7.77,16.65),(49.25,8.35,16.76),.066,"brass")
-    rod("knob",(49.19,8.32,16.71),(49.32,8.32,16.85),.19,"blued")
+    ball_switch(49.5,6,16.5,False)
     return (25344,1536,8448), (768,656,814,711)
 
 

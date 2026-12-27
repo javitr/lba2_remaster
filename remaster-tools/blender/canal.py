@@ -7,9 +7,9 @@ import bpy
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house_kit import M, TEX, box, frame, glow, lathe, paint, picture_material, rod, scene, sheet, solid
+from house_kit import M, Nodes, TEX, box, frame, glow, lathe, paint, picture_material, rod, scene, sheet, solid
 from house_parts import LAMPS, aim, bake, fill, light, options
-from sewer_parts import barrel, course, crystals, floor, low_wall, pillar_lamp, spikes, wall
+from sewer_parts import ball_switch, barrel, course, crystals, floor, low_wall, pillar_lamp, spikes, wall
 from cave_parts import barred_window, linked, railing, slab, sweep, water
 
 WINDOW = (-1376, 72, 928, 1392)
@@ -24,7 +24,7 @@ def picture(name, colour):
 
 
 M.update(plate=picture("plate", "204969"), parcel=picture_material("parcel", "carton_mark.png", .8),
-         seal=picture("seal", "273039"), enamel=paint("enamel", "08637A", .23, .36, coat=.5),
+         enamel=paint("enamel", "08637A", .23, .36, coat=.5),
          tin=paint("tin", "A8A2AE", .31, .75, bump=.45, dirt=.45),
          ruby=paint("ruby", "B91916", .18, .24, coat=.8), bronze=paint("bronze", "4C3839", .36, .65),
          bone=paint("bone", "D8CDAE", .65), cap=paint("cap", "834321", .46, bump=.38),
@@ -358,19 +358,8 @@ def gate():
     return (2816,1024,29216), (-1294,608,-1232,716)
 
 
-def buoy():
-    c = 31.42,59.42
-    lathe("pedestal",c,[(.34,2),(.35,2.1),(.33,2.54),(.29,2.61),(0,2.61)],"blued",36)
-    oval("float",c[0],3.54,c[1],.51,1.02,.51,"copper")
-    # Patinated hemisphere and the dark strap around the float.
-    for start,end,r,mat in ((.25,math.pi+.25,.514,"damp"),(.13,.38,.525,"iron"),
-                            (math.pi+.13,math.pi+.38,.525,"iron")):
-        def skin(u,v):
-            t,h = start+u*(end-start),(v-.5)*3.13
-            return c[0]+r*math.cos(h)*math.cos(t),3.54+2*r*math.sin(h),c[1]+r*math.cos(h)*math.sin(t)
-        sheet("skin",skin,24,24,mat,thick=0)
-    rod("stem",(31.42,4.46,59.42),(31.6,5.21,59.29),.055,"blued")
-    rod("grip",(31.34,5.21,59.29),(31.86,5.21,59.29),.054,"copper")
+def switch():
+    ball_switch(31.375,2,59.47,True)
     return (16064,512,30448), (-695,1005,-649,1069)
 
 
@@ -389,17 +378,21 @@ def carton():
     return (11920,512,9472), (87,426,144,488)
 
 
-def seal():
-    block("pad",21.01,13.55,44.01,2.98,.46,2.98,"forged",.027)
-    block("inlay",21.07,14.0,44.07,2.86,.06,2.86,"edge",.01)
-    sheet("seal",lambda u,v:(21.12+2.76*u,14.065,46.88-2.76*v),1,1,"seal",thick=0)
-    if not (TEX / "canal_seal.png").is_file():
-        for s in (-1,1):
-            def scroll(u,v):
-                t = u*math.pi*1.52
-                r = 1.25-.77*u-.24*v
-                return 22.5+s*r*math.cos(t),14.07,45.5+s*r*math.sin(t)
-            sheet("scroll",scroll,56,2,"luminous",thick=0)
+def seal(frame):
+    """190 to 193: a sunk tray with Sendell's sign over a sheet of light that trembles, a picture a frame."""
+    M["rim"] = paint("rim", "75705F", .6, .15, bump=.4, dirt=.4)
+    block("pad",21.01,13.55,44.01,2.98,.16,2.98,"rim",.02)
+    for x,z,w,d in ((21.01,44.01,2.98,.13),(21.01,46.86,2.98,.13),(21.01,44.14,.13,2.72),(23.86,44.14,.13,2.72)):
+        block("rim",x,13.7,z,w,.31,d,"rim",.018)
+    n = Nodes("seal")
+    t = n.new("ShaderNodeTexImage")
+    t.image = bpy.data.images.load(str(TEX / f"canal_seal_{frame}.png"))
+    n.put(n.uv(), t.inputs[0])
+    e = n.new("ShaderNodeEmission")
+    n.put(t.outputs[0], e.inputs[0])
+    e.inputs[1].default_value = .8
+    M["seal"] = n.done(e.outputs[0])
+    sheet("seal",lambda u,v:(21.14+2.72*u,13.73,46.86-2.72*v),1,1,"seal",thick=0)
     return (11548,3471,23288), (-626,566,-474,654)
 
 
@@ -413,9 +406,9 @@ if a.sprite is None:
     bake(a,WINDOW,steps,proxy)
 else:
     room = set(scene.objects)
-    at,window = {108: carton, 124: gate, 128: buoy, 129: grate, 162: plunger, 168: sliding_stone,
+    at,window = {108: carton, 124: gate, 128: switch, 129: grate, 162: plunger, 168: sliding_stone,
                  177: lambda: mushrooms(177), 178: lambda: mushrooms(178), 179: lambda: mushrooms(179),
-                 190: seal, 415: door}[a.sprite]()
+                 **{190+i: lambda i=i: seal(i) for i in range(4)}, 415: door}[a.sprite]()
     for o in room:
         o.visible_camera = False
         if a.sprite in (124,129,168,415) and o.type == "MESH":

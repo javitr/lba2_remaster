@@ -291,6 +291,10 @@ static U32 s_spritePenX = 0;
 static U32 s_spritePenY = 0;
 static U32 s_spriteRowH = 0;
 static S32 s_spriteAtlasDirty = 0;
+/* Where a flow dot of each colour lies on the page since its last reset: dots
+   share it, or each of a jet's hundreds would upload the whole page again. */
+static GpuBrickRect s_dotRect[256];
+static U8 s_dotKnown[256];
 static const void *s_uploadedSpriteAtlas = NULL;
 
 /* ── Screen-space mapping ───────────────────────────────────────────────── */
@@ -548,6 +552,7 @@ static void Common_ResetSpriteAtlas(void) {
         }
     }
     memset(s_spriteAtlasData, 0, GPU_SPRITE_ATLAS_W * GPU_SPRITE_ATLAS_H * 2);
+    memset(s_dotKnown, 0, sizeof s_dotKnown);
     s_spriteCacheCount = 0;
     s_spritePenX = 0;
     s_spritePenY = 0;
@@ -1727,8 +1732,8 @@ S32 GpuRenderer_DrawScaleSprite(S32 x, S32 y, S32 factorx, S32 factory,
 //──────────────────────────────────────────────────────────────────────────
 // Flow particles (GpuScene phase 3): BoxFlow's 2x2 dot as quads.
 //──────────────────────────────────────────────────────────────────────────
-// Each displayed flow dot becomes one sprite-page rect (R = dot colour,
-// G = colour != 0) and two quads — one per row — in the sprite batch, so
+// Each colour of flow dot has one sprite-page rect (R = dot colour,
+// G = colour != 0) and each displayed dot two quads — one per row — in the sprite batch, so
 // exterior terrain occlusion is the batch's GEQUAL test against each row's
 // interpolated depth instead of DrawRecover's later ZBufBoxOverWrite2 sweep
 // over the flow's bounding box. The rows are separate uniform-ZO quads
@@ -1749,21 +1754,26 @@ S32 GpuRenderer_DrawFlowDot(S32 x, S32 y, U8 coul, U16 zoTop, U16 zoBot) {
     if (x >= ClipXMax || x < ClipXMin || y >= ClipYMax || y < ClipYMin) {
         return 1;
     }
-    if (!Common_ShelfReserve(2, 2, &rect)) {
-        return 0;
-    }
-    for (row = 0; row < 2; row++) {
-        U8 *dstRow = s_spriteAtlasData +
-                     (((U32)rect.y + (U32)row) * GPU_SPRITE_ATLAS_W +
-                      (U32)rect.x) *
-                         2;
-        S32 col;
-        for (col = 0; col < 2; col++) {
-            dstRow[col * 2] = coul;
-            dstRow[col * 2 + 1] = (coul != 0) ? 1 : 0;
+    if (!s_dotKnown[coul]) {
+        if (!Common_ShelfReserve(2, 2, &rect)) {
+            return 0;
         }
+        for (row = 0; row < 2; row++) {
+            U8 *dstRow = s_spriteAtlasData +
+                         (((U32)rect.y + (U32)row) * GPU_SPRITE_ATLAS_W +
+                          (U32)rect.x) *
+                             2;
+            S32 col;
+            for (col = 0; col < 2; col++) {
+                dstRow[col * 2] = coul;
+                dstRow[col * 2 + 1] = (coul != 0) ? 1 : 0;
+            }
+        }
+        Common_ShelfCommit(2, 2);
+        s_dotRect[coul] = rect;
+        s_dotKnown[coul] = 1;
     }
-    Common_ShelfCommit(2, 2);
+    rect = s_dotRect[coul];
 
     Common_UploadPalette();
     Common_UploadSprites();

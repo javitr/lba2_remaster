@@ -4,7 +4,7 @@ import random
 
 import bmesh
 
-from house_kit import M, Nodes, P, add, box, lathe, paint, sheet, solid, wood
+from house_kit import M, Nodes, P, add, box, lathe, paint, rod, sheet, solid, wood
 from house_parts import LAMPS
 
 
@@ -213,3 +213,51 @@ def barrel(x, y, z, r=.955, h=3.98):
         span = [q*((i+.02+.96*j/8)/3-1) for j in range(9)]
         pts = [(cx+s,cz+sign*math.sqrt(q*q-s*s)) for sign in (1,-1) for s in (span if sign>0 else span[::-1])]
         solid("head", [(a,y+h-.29,b) for a,b in pts], [(a,y+h-.18,b) for a,b in pts], "stave", 1, .007, carve=False)
+
+
+def ball_switch(x, y, z, on):
+    """The floor switch of the Citadel, sprites 127 (off) and 128 (on): one ball with a slot along z over its top, and
+    a lever with a flat round head that swings in it, 37 degrees to each side. (x, y, z) is its foot; 1997's colours
+    are the light on the ball, green from the left and orange from the right."""
+    if "switch_ball" not in M:
+        n = Nodes("switch_ball")
+        side = n.new("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+        n.put(n.new("ShaderNodeNewGeometry").outputs["Normal"], side.inputs[0])
+        side.inputs[1].default_value = (P(1, 0, 0)-P(0, 0, 0)-P(0, 0, 1)+P(0, 0, 0)).normalized()
+        grain = n.noise(n.uv(1, 1, "Object"), 9, 4)
+        f = n.math("ADD", n.math("MULTIPLY", side.outputs["Value"], .5), n.math("ADD", n.math("MULTIPLY", grain, .22), .39))
+        c = n.ramp(f, (.06, "2E8A70"), (.27, "2C6F62"), (.45, "42575E"), (.62, "4A4640"), (.8, "86583A"), (.98, "B4523A"))
+        n.done(n.surface(c, .5, n.bump(grain, .3, .012), .3, .1))
+        M["switch_ball"] = n.m
+        M["switch_dark"] = paint("switch_dark", "15151A", .45, .5)
+        M["switch_blue"] = paint("switch_blue", "0E4356", .34, .6, coat=.2)
+        M["switch_brass"] = paint("switch_brass", "9A5A2A", .36, .7)
+    r, h = .485, y+1.31
+    lathe("switch_foot", (x, z), [(.385, y), (.395, y+.05), (.395, y+.44), (.38, y+.5), (.2, y+.52)], "switch_dark", 48)
+
+    def skin(u, v, k=1.0):
+        t, b = 2*math.pi*u, math.pi*(v-.5)
+        return x+k*r*math.cos(b)*math.cos(t), h+2*k*r*math.sin(b), z+k*r*math.cos(b)*math.sin(t)
+    sheet("switch_ball", skin, 64, 32, "switch_ball", thick=0)
+    for w, k, mat in ((.062, 1.012, "switch_ball"), (.048, 1.016, "switch_dark")):          # the slot and its lips
+        def band(u, v):
+            t, s = math.radians(-50+280*u), w*(2*v-1)
+            q = math.sqrt(max(0, k*k*r*r-s*s))
+            return x+s, h+2*q*math.sin(t), z-q*math.cos(t)
+        sheet("switch_slot", band, 72, 4, mat, thick=0)
+    a = math.radians(-37 if on else 37)
+
+    def along(d, side=0.0, up=0.0):
+        """d along the lever, then a turn round it."""
+        return x+side, h+2*(d*math.cos(a)-up*math.sin(a)), z+d*math.sin(a)+up*math.cos(a)
+    rod("switch_lever", along(.4), along(.8), .048, "switch_blue")
+    rod("switch_lever", along(.46), along(.53), .075, "switch_brass")
+
+    profile = [(0, .765), (.12, .77), (.195, .785), (.212, .805), (.212, .825), (.195, .845), (.12, .857), (0, .86)]
+    for part, mat in ((profile[:4], "switch_brass"), (profile[3:], "switch_blue")):
+        def head(u, v):
+            i = min(int(v*(len(part)-1)), len(part)-2)
+            f = v*(len(part)-1)-i
+            q, d = (part[i][j]+f*(part[i+1][j]-part[i][j]) for j in (0, 1))
+            return along(d, q*math.cos(2*math.pi*u), q*math.sin(2*math.pi*u))
+        sheet("switch_head", head, 40, len(part)-1, mat, thick=0)

@@ -35,7 +35,9 @@ from twinsen_paint import clouds, noise  # noqa: E402
 FIRST = [34, 37, 39, 46, 47, 48, 49, 51, 52, 54, 59, 61, 63, 84, 104, 114, 117, 134, 135, 136, 137, 148, 151, 160, 161, 162,
          165, 169, 170, 171, 172, 173, 176, 177, 208, 209, 210, 32, 123, 113, 40]
 REST = [25, 44, 45, 50, 53, 60, 64, 70, 85, 108, 110, 111, 115, 116, 118, 139, 149, 150, 152, 153, 154, 155, 157, 158, 159, 163, 164,
-        178, 179, 180, 181, 182, 183, 184, 185, 186, 187, *range(189, 203), *range(205, 208)]
+        178, 179, 180, 181, 182, 183, 184, 185, 186, 187, *range(189, 203), *range(205, 208), 109, 119, 127,
+        30, 31, 33, 35, 36, 38, 41, 42, 43, 56, 62, 69, 71, 79, 80, 81, 82, 83, 99, 100, 101, 102, 103, 105, 107, 112, 120, 121, 122, 124,
+        126, 128, 129, 131, 132, 133, 138, 140, 142, 143, 144, 145, 146, 147]
 ELEPHANT = {39, 54, 59, 60, 104, 136, 139, 151, 152, 169, 185, 190, 208}
 RABBIT = {32, 40, 63, 64, 111, 113, 117, 118, 134, 135, 148, 149, 150, 160, 161, 172, 183, 184, 199}
 HARD = {70, 71, 72, 73, 157, 158, 159, 165, 181, 182, 209, 210}         # built things: every edge stays
@@ -169,8 +171,10 @@ def tint(body, i):
         return colour
     ramp, low = colour >> 4, colour & 15
     long = [np.linalg.norm(body.normals[p]) for p in pts if p < len(body.normals)]
-    run = min(16 * np.median(long) / 16384 if long else 16, 16 - low)
-    return ramp * 16 + min(int(round(low + LEVEL.get(ramp, MIDDLE) * run)), 14)
+    # Ramps 1 and 2 are one long ramp of skin, brown to pale: the light goes on from one to the other.
+    end = 32 if ramp == 1 else 16
+    run = min(16 * np.median(long) / 16384 if long else 16, end - low)
+    return ramp * 16 + min(int(round(low + LEVEL.get(ramp, MIDDLE) * run)), end - 2)
 
 
 def shape(number, body):

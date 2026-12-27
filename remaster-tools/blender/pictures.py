@@ -317,22 +317,53 @@ def observatorio_chalkboard_2():
     return im
 
 
-def canal_seal():
-    """Sendell's sign on the lifting plate of room 17: a black S from corner to corner over rings of icy light."""
+def canal_seal(frame=0):
+    """Sendell's sign under the lift of room 17, sprites 190 to 193, read off the 1997 drawing: a black S, heavy where
+    it turns, round a dark ball, over two rings and a sheet of pale blue light that trembles from frame to frame."""
+    import cv2
     n = 1200
-    im = ground(n, n, "4C4A4C", "39383B") + (noise(n, n, 120, 2) - .5)[..., None] * 22
-    poly(im, [(.06, .06), (.94, .06), (.94, .94), (.06, .94)], "9FE6F0", 2)
-    blend(im, np.clip((noise(n, n, 500, 5) - .5) * 3, 0, .5) * (im[..., 2] > 200), "E6FBFF")
-    y, x = np.mgrid[:n, :n].astype("f") / n - .5
-    r = np.hypot(x, y)
-    for a, b, c in ((.405, .375, "17181B"), (.300, .268, "17181B"), (.19, -1, "2A282B")):
-        blend(im, np.clip((a - r) * 250, 0, 1) * np.clip((r - b) * 250, 0, 1), c)
-    for a, b in ((0, 1), (1, 0)):                                           # dark points in the two free corners
-        s, t = 1 - 2 * a, 1 - 2 * b
-        poly(im, [(a + s * .07, b + t * .07), (a + s * .34, b + t * .10), (a + s * .10, b + t * .34)], "17181B", 2)
-    ribbon = [(.36, .10), (.21, .11), (.15, .22), (.24, .34), (.40, .43), (.60, .57), (.76, .66), (.85, .78), (.79, .89), (.64, .90)]
-    stroke(im, ribbon, .150, "66696F", 2)
-    stroke(im, ribbon, .128, "17181B", 2)
+    turn = 2 * np.pi * frame / 4
+    a, b, c, d = (noise(n, n, s, k, stretch=(1, 2)) - .5 for s, k in ((330, 5), (330, 6), (120, 7), (120, 8)))
+    light = np.clip(.5 + 2.6 * (a * np.cos(turn) + b * np.sin(turn)) + 1.3 * (c * np.cos(turn) + d * np.sin(turn)), 0, 1)
+    im = np.empty((n, n, 3), "f")
+    im[:] = rgb("A6CDEB")
+    blend(im, light * 1.15, "74EEF6")
+    blend(im, np.clip((light - .8) * 4, 0, .7), "E4F6FF")
+    y, x = np.mgrid[:n, :n].astype("f") / n
+    far = np.clip((.62 - x - y) * 3.2, 0, 1)                                 # the far corner lies in the wall's shade
+    blend(im, far * .88, "6B675F")
+
+    def on_plate(points):
+        """From the 1997 picture, 800 pixels wide, to the plate."""
+        return [(((X - 402) / 396 + (Y - 12) / 184) / 2, ((Y - 12) / 184 - (X - 402) / 396) / 2) for X, Y in points]
+    r = np.hypot(x - .5, y - .485)
+
+    def ring(outer, inner, colour, soft=300):
+        blend(im, np.clip((outer - r) * soft, 0, 1) * np.clip((r - inner) * soft, 0, 1), colour)
+    ring(.322, .262, "7B6A66", 60)
+    ring(.312, .272, "1B181C")
+    s = [(712, 186), (668, 176), (628, 140), (585, 105), (520, 76), (440, 66), (385, 74), (356, 100), (368, 140),
+         (412, 186),
+         (456, 232), (486, 268), (466, 304), (410, 320), (330, 312), (255, 284), (190, 246), (150, 216), (104, 206)]
+    wide = [.012, .055, .062, .052, .05, .08, .115, .135, .13, .2, .13, .135, .115, .08, .05, .052, .062, .055, .012]
+    path = curve(on_plate(s), 24)
+    w = np.interp(np.linspace(0, len(s) - 1, len(path)), range(len(s)), wide)
+    m = np.zeros((n, n), np.uint8)
+    for (u, v), k in zip(path, w):
+        cv2.circle(m, (round(float(u) * n * 16), round(float(v) * n * 16)), round(float(k) * n * 8), 255, -1, cv2.LINE_AA, 4)
+    for horn in ([(186, 132), (104, 206), (200, 262), (215, 180)], [(622, 132), (712, 186), (628, 236), (612, 180)]):
+        q = np.round(np.array(on_plate(horn)) * n).astype(np.int32)
+        cv2.fillPoly(m, [q], 255, cv2.LINE_AA)
+    clear = (r < .385) & (r > .2)                                           # the horns stop at the outer ring
+    ball = np.zeros_like(m)
+    for (u, v), k in zip(path, w):
+        if np.hypot(u - .5, v - .485) < .385:
+            cv2.circle(ball, (round(float(u) * n), round(float(v) * n)), round(float(k) * n / 2), 255, -1, cv2.LINE_AA)
+    m = np.where(clear, ball, m)
+    blend(im, cv2.GaussianBlur(m, (0, 0), 9) / 255. * .55, "4E4347")
+    blend(im, cv2.GaussianBlur(m, (0, 0), 1.4) / 255., "1C191E")
+    blend(im, np.clip((.2 - r) * 250, 0, 1), "1F1C20")                        # the ball, lit from below
+    blend(im, np.clip((.2 - r) * 60, 0, 1) * np.clip((x + y - .99) * 3.4, 0, .75) * (m < 255), "77655F")
     return im
 
 
@@ -758,7 +789,7 @@ def main():
     ap.add_argument("--draft", action="store_true")
     a = ap.parse_args()
     drawn = dict(poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
-                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, canal_seal=canal_seal, canal_plate=canal_plate, escuela_planet=escuela_planet)
+                 escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, **{f"canal_seal_{i}": (lambda i=i: canal_seal(i)) for i in range(4)}, canal_plate=canal_plate, escuela_planet=escuela_planet)
     names = a.only or [*SCENES, *drawn]
     a.out.mkdir(parents=True, exist_ok=True)
 
