@@ -56,7 +56,7 @@ These need Python with NumPy, Pillow and SciPy, which the default `py` here alre
 
 ## Finished
 
-Phases E (environment), H (HD layer in the engine) and C1.1 to C1.6 (the house), and C3.1 to C3.3, C3.5, C3.8 and C3.9 (the island) are done. Their cards, the first probe and version 1's tasks are in [remaster-plan-done.md](remaster-plan-done.md): search it by ID, do not read it whole.
+Phases E (environment), H (HD layer in the engine) and C1.1 to C1.6 (the house), and C3.1 to C3.3, C3.5 and C3.8 to C3.11 (the island) are done. Their cards, the first probe and version 1's tasks are in [remaster-plan-done.md](remaster-plan-done.md): search it by ID, do not read it whole.
 
 ## Phase C1 · Twinsen's house
 
@@ -85,8 +85,6 @@ From C2, the secret scene (room 1, behind the bedroom door) is done, 2026-12-25,
 - [ ] **C3.4 · The other bodies** · the statue, the spaceship, the tent, the dome, the barriers and the party's props still have 1997's shape in new materials.
 - [ ] **C3.6 · Cliffs** · hard polygon edges on cliffs; crowns of the round trees a little dark. The seabed and the storm went into C3.8.
 - [ ] **C3.7 · Play it** · the start of the game outdoors, on foot, in both weathers.
-- [ ] **C3.10 · Faces of the adults** · real eyes, noses and mouths for the tall people and the tube ones, which keep the plain marks of 1997.
-- [ ] **C3.11 · Paths** · the rows of stones that edge the streets in 1997, as hewn kerbs with grass at their foot (done); a new paving with grass in its joints and a stone texture for the kerbs (Sol).
 
 The next island is cheapest where bodies repeat: 126 are in more than one island.
 

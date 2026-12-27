@@ -51,3 +51,11 @@ Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/p
 - Ready, not queued: `bodega`, `equipaje` (after the tavern is in git), `cintas`, `equipajes` (after `equipaje`), `escaleras` (28, after `cofre`), `salon` (40, after `alcoba`).
 - Finished phases moved to `remaster-plan-done.md`, older entries to the archive: the plan is 9 KB, the journal 8.
 - Next: as each task ends, review, bake, compare with 1997, install, commit; then queue what it unlocks.
+
+## 2026-12-27 · C3.11 the paving, C3.10 the tube people
+
+- **C3.11 done.** Sol's paving, with grass in the joints, and stone for the kerbs. The ochre and red setts halved in chroma, because they showed the repeat every 4 m. Scenes 42 and 43 in the sun, 42 in the storm, soft, off and hd at 1280x720: states same.
+- **C3.10 done.** Astra's `Tube` family in `faces.py`: bodies 186, 187, 191, 205 (and her child), 206; a shine on the visor of 49 and 50. `test_faces.py` 6/6; seven other bodies rebuilt byte for byte. 191 and 206 seen in the game (scenes 172 and 174, states same, also hd4). 186, 187 and 205 only in the sheet of models: they belong to scene 48's party.
+- Installed in `packs-twinsen`. Evidence: `runs/20261227-paths` (`look.png`, `look2.png`, `tubes.png`). Rollback: `art/isle/textures/paving-before.png` and pack again; for the bodies, `people.py` of the commit before.
+- `go.sh` was edited while tasks ran, and bash reads it as it goes: `tubos` ended with a syntax error after its work was done, no harm. Copy it, never edit it in use.
+- The tavern baked at the first try; one round of corrections is on its way, and its poster.
