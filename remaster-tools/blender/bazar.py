@@ -20,6 +20,7 @@ a = options()
 TOP = 4
 
 M.update(
+    adobe=earth("sand", "A87F60", "EBC59B"),  # paler than the houses
     lime=earth("lime", "898682", "DFDBD1", True),
     wire=paint("wire", "473E35", .54, .56, bump=.36),
     pane=glow("pane", "80C7D3", .84),
