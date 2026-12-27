@@ -54,7 +54,8 @@ SHARE_BLUR = 1.5                        # texels: the two renders' noise is not 
 
 def key_share(baked, rgba):
     """How much of each texel's brightness goes when the key light does."""
-    dark = np.asarray(Image.open(baked / "nokey.png").convert("RGB")).astype(np.float32).sum(2)
+    dark = Image.open(baked / "nokey.png").convert("RGB")          # baked at half the size
+    dark = np.asarray(dark.resize((rgba.shape[1], rgba.shape[0]), Image.BILINEAR)).astype(np.float32).sum(2)
     lit = rgba[..., :3].sum(2)
     dark, lit = (ndimage.gaussian_filter(v, SHARE_BLUR) for v in (dark, lit))
     return np.clip(1 - dark / np.maximum(lit, 1), 0, 1)

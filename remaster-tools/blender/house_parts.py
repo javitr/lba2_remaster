@@ -13,6 +13,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 import game_camera as gc
 from house_kit import P, add, box, cushion, frame, lathe, rgb, rod, scene, sheet, smooth_profile, solid
@@ -395,14 +396,32 @@ CELLS = (64, 25, 64)                    # of the game's grid: 1 m wide, half a m
 FACES = ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0), (0, 1, 0))       # the game's +x -x +y -y +z -z
 
 
+def everything():
+    """All the room's surfaces in one search tree. scene.ray_cast asks every object in turn, hours in a room of thousands."""
+    deps, bm = bpy.context.evaluated_depsgraph_get(), bmesh.new()
+    for o in scene.objects:
+        if o.type not in ("MESH", "CURVE") or not o.visible_get():
+            continue
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(deps), depsgraph=deps)
+        me.transform(o.matrix_world)
+        if o.matrix_world.determinant() < 0:
+            me.flip_normals()
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    return tree
+
+
 def inside(centres):
     """Which points are within something solid: most ways out of them meet a surface from behind."""
-    deps, out = bpy.context.evaluated_depsgraph_get(), np.zeros(len(centres), bool)
+    tree, out = everything(), np.zeros(len(centres), bool)
+    ways = [Vector(f) for f in FACES]
     for i, c in enumerate(centres):
         behind = 0
-        for d in FACES:
-            hit, _, normal, *_ = scene.ray_cast(deps, c, d)
-            behind += hit and normal.dot(d) > 0
+        for d in ways:
+            _, normal, *_ = tree.ray_cast(c, d)
+            behind += normal is not None and normal.dot(d) > 0
         out[i] = behind > 3
     return out
 
@@ -496,7 +515,8 @@ def bake(a, window, steps=(), proxy=(), at=(0, 0, 0)):
         key = scene.objects["key"]
         key.hide_render = True
         r.filepath = str(a.out / "nokey.png")
-        if not a.probes:
+        if not a.probes:                                   # only its shadows count, blurred: half the size, few samples
+            r.resolution_percentage, c.samples = 50 * a.scale, min(a.samples, 96)
             bpy.ops.render.render(write_still=True)
         return probes(a, key)
     r.filepath = str(a.out / "colour.png")
