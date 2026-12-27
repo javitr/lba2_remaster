@@ -149,7 +149,8 @@ for z in range(34,62,2):
 for x in (39,41,51,53):
     cap(x,4,62,True)
 for x in range(39,51,2):
-    plate("sill",x,1,62,x+2,2,64,"coping" if 45 <= x < 49 else "paving")
+    at_door = 45 <= x < 49  # elsewhere the ribbed wall stands in front
+    plate("sill",x,1,62,x+2,2,64 if at_door else 62.9,"coping" if at_door else "paving")
 for x in range(33,63,2):
     if x not in (39,41):
         plate("coping",x+.01,10,19,x+1.99,11,20,"coping",.02)
@@ -351,8 +352,8 @@ crate(39,2,58,6)
 crate(51,2,60,5)
 for x,y,z in ((36,11,11),(32,11,12),(49,2,21),(44,2,44),(40,4,49),(39,2,54),(41,2,58),(54,2,59)):
     drum(x+.5,y,z+.5)
-for y,z in ((3.66,56.15),(3.66,57.85),(6.56,57)):
-    drum(39.35,y,z,True)
+for x,y,z in ((39.9,3.04,56.45),(39.9,3.04,57.55),(39.3,4.95,57)):
+    drum(x,y,z,True,(2,.52))
 
 
 def reel(x,y,z):

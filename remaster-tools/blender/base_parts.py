@@ -229,10 +229,10 @@ def crate(x, y, z, h=4, depth=2):
         plate("strap", u-.047,y+h-.04,z,u+.047,y+h+.036,z+d,"louvre")
 
 
-def drum(x, y, z, lying=False):
+def drum(x, y, z, lying=False, size=None):
     """Rolled seams, reinforcing beads and a recessed head with a bung. Lying ones are the big kind:
-    x, y, z is the centre of the far end, and they reach three bricks towards +x."""
-    long, r = (2.35, .82) if lying else (1.96, .57)
+    x, y, z is the centre of the far end, and they reach three bricks towards +x; size is (length, radius)."""
+    long, r = size or (2.35, .82) if lying else (1.96, .57)
     turn = (0,math.pi/2,0) if lying else (0,0,0)
     def axis(t, offset=0):
         return (x+t,y-abs(offset)*1.2,z+offset) if lying else (x+offset,y+2*t,z)
