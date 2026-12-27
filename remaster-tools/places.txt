@@ -48,3 +48,4 @@ templo     | 33 | | El santuario de los ocho pulsadores
 capilla    | 34 | | La capilla de las velas
 refectorio | 27 | | La sala de piedra: aula y comedor
 base       | 31 | | Base de la Luna, la gran sala
+platillo   | 41 | | El platillo por dentro
