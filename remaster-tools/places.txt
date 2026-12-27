@@ -36,3 +36,4 @@ equipaje   | 5 | | Ciudadela: la recogida de equipajes
 salon      | 40 | | Desierto: otra casa del pueblo
 canal      | 17 | | Canal de las alcantarillas de Ciudadela
 galeria    | 20 | | Galería de las alcantarillas de Ciudadela
+patio      | 29 | | Patio de la fuente, isla del desierto
