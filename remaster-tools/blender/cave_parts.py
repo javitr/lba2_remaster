@@ -3,6 +3,7 @@ import math
 import random
 
 import bmesh
+from mathutils import Vector, noise
 
 from house_kit import M, Nodes, P, add, box, frame, paint, rod, scene, sheet
 from sewer_parts import stone
@@ -28,8 +29,8 @@ def pool_material(name, shallow=False):
 M.update(
     backwater=pool_material("backwater"),
     shallows=pool_material("shallows", True),
-    limestone=stone("limestone", "303632", "62695F", "969E90", .065),
-    worn=stone("worn", "3D4641", "696F65", "969E90", .032),
+    limestone=stone("limestone", "2E2B28", "69645A", "A09989", .065),
+    worn=stone("worn", "47443E", "706D66", "92908A", .032),
     cleft=paint("cleft", "262C29", .94, bump=.6),
     damp=stone("damp", "223139", "425D62", "889891", .022),
     blued=paint("blued", "1D3445", .36, .58, bump=.36, coat=.18),
@@ -111,44 +112,76 @@ def _boulder(rng, x, y, z, w, h, d, angle=0):
     o.scale = (w, d, h*.5)
 
 
-def rock_wall(axis, x, y, z, length, height, seed, width=1):
-    """Staggered rubble with a recessed dark core behind the open joints."""
-    rng = random.Random(seed)
-    rand = rng.uniform
-    rows = max(1, round(height/1.8))
-    pitch = height/rows
-    along_x = axis == "x"
-    dx, dz = (length, .61*width) if along_x else (.61*width, length)
-    box("bank", x,y+.16,z, x+dx,y+height-.37,z+dz, "cleft", 0)
-    phases = [rand(0,math.tau) for _ in range(rows+1)]
+def crag_material():
+    """Grey rock, black in the clefts and pale along the folds; the mesh carries how deep each point lies."""
+    n = Nodes("crag")
+    v = n.uv(1, 1, "Object")
+    grit = n.noise(v, 11, 5, .7)
+    depth = n.new("ShaderNodeAttribute", attribute_name="fold")
+    c = n.ramp(depth.outputs["Color"], (.04, "191716"), (.24, "504D47"), (.50, "7E7B73"), (.80, "B2AFA6"))
+    c = n.mix(n.ramp(grit, (.36, .5), (.62, 0.)), c, "2E2B29")
+    ao = n.new("ShaderNodeAmbientOcclusion", samples=6)
+    ao.inputs["Distance"].default_value = .16
+    return n.done(n.surface(n.mix(ao.outputs["AO"], "141212", c), .86, n.bump(grit, .5, .03), spec=.22))
 
-    def seam(i, u):
-        return y+i*pitch+.14*pitch*math.sin(1.86*u+phases[i])
 
-    for row in range(rows):
-        u = 0
-        while u < length:
-            remaining = length-u
-            span = rand(.46,.79) if not u and row%2 else rand(.65,1.08)
-            if remaining <= 1.15:
-                span = remaining
-            else:
-                span = min(span, remaining-.42)
-            centre = u+span/2
-            bottom = seam(row,centre)-.19 if row else y+rand(-.08,.24)
-            if not row and rng.random() < .18:
-                bottom = y-rand(.21,.38)
-            top = seam(row+1,centre)+.19 if row+1 < rows else y+height-rand(-.07,.26)
-            # Width varies independently of the course above. Leave some
-            # exposed shoulders for highlights, especially near the water.
-            reach = width*rand(.80,1.02)
-            depth = reach-width*rand(0,.12)
-            offset = reach-depth/2
-            span3d = min(1.2,span+.115)
-            a,b = (centre,offset) if along_x else (offset,centre)
-            w,d = (span3d,depth) if along_x else (depth,span3d)
-            _boulder(rng,x+a,(bottom+top)/2,z+b,w,top-bottom,d)
-            u += span
+M["crag"] = crag_material()
+
+
+def _fold(p):
+    """Broken slanting folds, 0 in a cleft and 1 on a crest."""
+    a = noise.noise(p*.9)*.55
+    b = noise.noise(p*.9+Vector((31, 7, 3)))*.55
+    q = Vector((p.x+.42*p.z+a, p.y-.42*p.z+b, p.z*.56+a))
+    big = 1-min(1, abs(noise.noise(q*1.75))*2.7)
+    small = 1-min(1, abs(noise.noise(q*3.9+Vector((9, 2, 5))))*2.4)
+    lump = .5+.5*noise.noise(p*1.15+Vector((4, 4, 4)))
+    return max(0, min(1, .56*big+.26*small+.40*lump-.02))
+
+
+def rock_wall(axis, x, y, z, length, height, seed, width=1, fine=13):
+    """One craggy bank: a rounded box whose skin is folded inwards, so that it never leaves its cells."""
+    over = .17                              # runs into the next bank, so that no gap shows between two
+    x, z = (x-over, z) if axis == "x" else (x, z-over)
+    w, d = (length+2*over, width) if axis == "x" else (width, length+2*over)
+    size = (w, height/2, d)
+    skin, deep = min(.34, .34*width), .30
+    cells = [max(2, round(s*fine)) for s in size]
+    bm = bmesh.new()
+    layer = bm.loops.layers.color.new("fold")
+    points, depth = {}, {}
+
+    def point(key):
+        if key in points:
+            return points[key]
+        at = [size[i]*key[i]/cells[i] for i in range(3)]
+        core = [min(max(at[i], skin if i != 1 else 0), size[i]-skin) for i in range(3)]
+        out = Vector([at[i]-core[i] for i in range(3)])
+        if out.length < 1e-6:
+            out = Vector((0, 1, 0))
+        out.normalize()
+        s = [core[i]+out[i]*skin for i in range(3)]
+        f = _fold(P(x+s[0], y+2*s[1], z+s[2]))
+        s = [s[i]+out[i]*(deep*(f-1)+.03) for i in range(3)]
+        points[key] = bm.verts.new(P(x+s[0], y+2*s[1], z+s[2]))
+        depth[points[key]] = f
+        return points[key]
+
+    for i, side in ((0, 0), (0, 1), (2, 0), (2, 1), (1, 1)):
+        u, v = [k for k in range(3) if k != i]
+        for a in range(cells[u]):
+            for b in range(cells[v]):
+                quad = []
+                for da, db in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                    key = [0, 0, 0]
+                    key[i], key[u], key[v] = side*cells[i], a+da, b+db
+                    quad.append(point(tuple(key)))
+                face = bm.faces.new(quad)
+                for loop in face.loops:
+                    f = depth[loop.vert]
+                    loop[layer] = (f, f, f, 1)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return add("bank", bm, "crag", smooth=True, carve=False)
 
 
 def rock_arch(x, y, z, width, height, seed, depth=1):
