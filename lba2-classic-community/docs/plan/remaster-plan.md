@@ -80,7 +80,7 @@ From C2, the secret scene (room 1, behind the bedroom door) is done, 2026-12-25,
 | C6 | Emerald Moon and Esmer bases | Bases, shuttles, moon surface | Libraries 4 and 6 (198 block types), 30 to 60 objects |
 | C7 | Zeelich | Otringal, palace, casino, islands, mines, Mosquibees, finale | The remaining libraries and more than half of the exterior objects |
 
-**Interiors under way (2026-12-27).** Installed: C7 mines 10, 11, 12; C4 rooms 2, 3, 4, 5, 6, 16, 17, 18, 19, 20, 21, 26, 27, 28; C5 rooms 24, 25, 29, 30, 33, 34, 35, 36, 38, 39, 40; C6 rooms 13, 23, 31, 32, 41, 51, 52, 53, 54. Final bakes: C7 rooms 79, 80, 82, 83, 84. With GPT: 78, 81, 85. Room 1997 data: `py room_ref.py N`.
+**Interiors under way (2026-12-27).** Installed: C7 rooms 10, 11, 12, 79, 83; C4 rooms 2, 3, 4, 5, 6, 16, 17, 18, 19, 20, 21, 26, 27, 28; C5 rooms 24, 25, 29, 30, 33, 34, 35, 36, 38, 39, 40; C6 rooms 13, 23, 31, 32, 41, 51, 52, 53, 54. Final bakes: C7 rooms 80, 82, 84. With GPT: 78, 81, 85 and the two other states of 80. Room 1997 data: `py room_ref.py N`.
 
 **C3, brought forward on 2026-12-26 at the user's request.** Both weathers of the island are drawn from `isle_NAME.hdp`.
 

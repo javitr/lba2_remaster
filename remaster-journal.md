@@ -89,3 +89,13 @@ Rollback: `git revert`; delete the new packs.
 - **Evidence:** `remaster-work/runs/20261228-room-26.png`, `-51.png`, `-53.png`; `runs/20261227-bugs/20261227-{estrellas,cueva,base5}-*`.
 - **Rollback:** delete the room's packs from `packs-twinsen`; revert the engine files of d187382.
 - **Next:** test and install 79, 80, 82, 83, 84; draft 78, then 81 and 85 when GPT delivers them.
+
+## 28 December 2026, 03:54 - C7: rooms 79 and 83 installed; colour of every pack corrected; room 80 has three states
+
+- **Colour:** the packs were lit for RESS.HQR's palette 0, but the game plays with RESS_XPL00's, which differs in twelve colours no picture uses. The tint took 3% of the red, 2% of the green and 7% of the blue from every HD room, object and character. `lba2data.light()` gives the right sum; `pack_room.py` and `pack_body.py` use it. `remaster-work/relight.exe` put it in the packs already made (294 in packs-c15, 298 in packs-twinsen; each checksum verified before). Nothing baked again.
+- **Installed:** 79 (`alcoba2.py`) and 83 (`estacion.py`, sprites 184, 185, 217). State "same" in off, hd and hd4; looked at beside 1997 after the correction.
+- **Room 80:** the game puts a statue in it (GRM 1) and half opens the crest (GRM 0). The normal pack is baked, not installed: in the test's chapter 1997's bricks stayed. GPT has the two states as `palacio2`.
+- **Not tested:** outdoors and the older rooms by eye after the correction; the tint was only measured in 51, 52, 53, 79 and 83.
+- **Evidence:** `remaster-work/runs/20261228-room-79.png`, `-83.png`; `runs/20261227-bugs/20261227-{alcoba2,estacion,palacio}-a`.
+- **Rollback:** `relight.exe` with the two triples of `relight.txt` swapped, over the packs.
+- **Next:** test and install 82 and 84; draft 78, 81, 85 and `palacio2` when they come.
