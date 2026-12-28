@@ -64,3 +64,4 @@ alcoba2    | 79 | | Otringal: dormitorio del hotel
 estacion   | 83 | | Puerto espacial: el puesto de control
 estacion2  | 82 | | Puerto espacial: la gran sala
 palacio    | 80 | | Otringal: la galería del palacio del emperador
+estacion5  | 85 | | Puerto espacial: la escalera y la torre de control
