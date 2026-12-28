@@ -77,3 +77,15 @@ Rollback: `git revert`; delete the new packs.
 - **Evidence:** `remaster-work/runs/20261228-room-52.png`, `-54.png`, `runs/20261227-bugs/*.log`, `review.log`, `hd-ctest.log`.
 - **Not tested:** doors, lifts and gates moving in 52 and 54.
 - **Rollback:** delete the room's pack from `packs-twinsen`; `git checkout` the engine files.
+
+## 28 December 2026, 04:10 - C4: labyrinth 26, rooms 51 and 53 installed; faster bakes
+
+- **Labyrinth (26):** installed with `room_026_paths.hdp` and sprites 422 to 424. In the game only the slabs near Twinsen show, as in 1997; walking off them, he falls the same. State "same" in off, hd and hd4. The characters' light there is stronger than the room's (`estrellas.py`), or Twinsen came out dark.
+- **Correction to the entry before:** the engine change was already in git then. `install.sh` ran `git add -A`, so it went in with "Room 54 (base6)" (d187382), after the full checks but before the look in the game. `install.sh` now adds only its room's script and `places.txt`.
+- **Installed too:** 51 (rock and light in 1997's grey) and 53 (`base5.py`). State "same" in every mode.
+- **Bakes:** the noise is now cleaned on the graphics card (`denoising_use_gpu`): a crop of 51 from 46 to 12 seconds, at most 1 level of 255 apart.
+- **Drafts accepted, final bakes running:** 79, 80, 82, 83, 84.
+- **Not tested:** a thrown weapon revealing slabs in 26 (the test punched instead), more than one reveal at once, doors and lifts moving in 53.
+- **Evidence:** `remaster-work/runs/20261228-room-26.png`, `-51.png`, `-53.png`; `runs/20261227-bugs/20261227-{estrellas,cueva,base5}-*`.
+- **Rollback:** delete the room's packs from `packs-twinsen`; revert the engine files of d187382.
+- **Next:** test and install 79, 80, 82, 83, 84; draft 78, then 81 and 85 when GPT delivers them.
