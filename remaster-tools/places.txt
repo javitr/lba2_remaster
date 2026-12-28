@@ -68,3 +68,4 @@ estacion5  | 85 | | Puerto espacial: la escalera y la torre de control
 estacion3  | 84 | | Puerto espacial: la galería larga con las celdas
 estacion4  | 78 | | Puerto espacial: el muelle de aterrizaje
 hotel2     | 81 | | Otringal: el vestíbulo y la piscina del Gran Hotel
+estacion6  | 86 | | Puerto espacial: el andén de los tubos
