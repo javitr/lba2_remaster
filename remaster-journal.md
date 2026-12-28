@@ -2,34 +2,6 @@
 
 Follow [AGENTS.md](AGENTS.md) and the [task cards](lba2-classic-community/docs/plan/remaster-plan.md). Paths below are relative to the project root. Later entries supersede earlier ones. Older ones are in [the archive](remaster-journal-archive.md).
 
-### 27 December 2026, 13:50. The user's bugs: done but for one frame
-
-Rooms 3, 4, 7, 8, 9, 14, 15, 18, 21, 22, 28, 36, 37, 38 and 40 and sprites 101, 121-123, 231 and 232 installed again with their right pictures (`pictures.py`), hearts, columns and sign. State equal in soft, off, hd and hd4 (`remaster-work/runs/20261227-bugs`). Room 38 changes its slate with the chapter and back, seen in the game. Rooms 193 and 194 are the same grids as 0 and 1: their packs are copies, not played.
-Not seen: the museum's open safe (its pack is there, nobody has opened it in a test), and doors and lifts moving. Sendell's portrait in the museum gets a broader frame: baking.
-Shared: `cave_parts.rock_wall` is now folded rock, the sewers' water is paler, the cartons all carry the two Bs. Rollback: `git revert`, packs from the art folders.
-Next: install 17 and 20 when their light is baked, then 16, 6, 29, 39, 24, 19. Briefs queued for GPT: 25 with 30, 27, 33, 34.
-
-### 27 December 2026, 14:40. Rooms 17, 20 and 29 installed; the characters' light in minutes
-
-Canal, gallery and courtyard with their sprites: state equal in soft, off, hd and hd4 (`remaster-work/runs/20261227-bugs/20261227-{canal,galeria,patio}-a`). Not seen: doors, bars and Sendell's plate moving.
-`house_parts.inside` asked every object in turn (an hour in the canal); one BVH tree gives the same cells in seconds. The picture without the key is baked at half the size and `pack_room.py` scales it: on room 28 the light is the same, the shadows' share differs by 1.7% on average. A light takes 2 to 5 minutes (`remaster-work/light.sh "SCRIPT ROOM"`), 15 beside a big bake.
-Rooms 39 and 24 (sprite 141) installed at 14:50 after the same checks.
-Room 6 with ten sprites installed at 15:35, room 5 and its door again, the museum with its broad portrait frame.
-Of 148 interiors 134 have a grid of their own: 193 is room 0, 194 room 1; scenes 42 to 50 are outdoors. Queued for GPT: 2, 25 with 30, 27, 33, 34, 41, 31, 32; then 13 (brief `base2`, needs 31's `base_parts.py` committed).
-Rooms 16 and 19 (sprite 186) installed at 16:00. No bake is left in line.
-Next: what GPT hands over from 16:43. Rollback: `git revert`, delete the packs.
-
-### 27 December 2026, 17:00: rooms 25, 30 installed; 2, 33, 34, 27 in the last bake
-
-GPT handed over `bano`, `cloacas`, `templo`, `refectorio`, `capilla`; corrected here: 1997's tile patterns and lid (sprite 142), softer rock (`cave_parts.FOLD`, `soft_fold`), grooved mouldings (`grooved`), the hat with the rabbit, carved seal, chalkboard (`pictures.py`).
-Checks: 25 and 30 state "same" in soft, off, hd, hd4, looked at. Not seen: the jet lifting the lid, gates, lit button (144).
-Next: install 33, 34, 27, 2 after looking. Queue: 41, 31, 32, 26, then 13 and 23 when `base_parts.py` is in git.
-
-### 27 December 2026, 17:40: hand-over, GPT's line stopped
-
-The user asked to stop what waited for 21:44 (11, 10, 12, 13, 23) and go on in a new session. Drafts by GPT in git, not yet corrected: `base` with `base_parts` (31, half done), `platillo` (41), `embarcadero` (32), `estrellas` (26). Rooms 33, 34, 27, 2 are baked, not tested in their last version nor installed.
-Next: `remaster-work/astra/NEXT-SESSION.md`, step by step. Rollback: `git revert`.
-
 ### 27 December 2026, 17:50: rooms 33, 34, 27 and 2 installed
 
 After the hand-over above, the four rooms were tested in their last version (state "same" in hd and hd4), looked at beside 1997 and installed; the refectory's door (135, 136) was made darker first. Evidence: `runs/20261227-bugs/20261227-{templo,capilla,refectorio,cloacas}-a`. Not seen: gates, bars and pressed buttons moving.
