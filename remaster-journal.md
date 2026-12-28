@@ -80,3 +80,12 @@ Rollback: `git revert`; delete the new packs.
 - **Evidence:** `remaster-work/runs/20261228-room-82.png`, `runs/20261227-bugs/20261227-{estacion2,estacion3}-a`.
 - **Rollback:** delete `room_082.hdp` and `sprite_181.hdp` from `packs-twinsen`.
 - **Next:** 78, 81, 85, `palacio2` (80) and `estacion3b` (84) when GPT delivers them, after 07:44.
+
+## 28 December 2026, 08:30 - C7: rooms 78, 80, 81, 84 and 85 installed
+
+- **Installed:** 80 (`palacio.py`, both states of the crest, sprite 394), 85 (`estacion5.py`, sprites 150 155 185 219), 84 (`estacion3.py`, normal and GRM 0, sprites 188 189 194 196 198 205), 78 (`estacion4.py`, sprites 187 334), 81 (`hotel2.py`, sprites 268 333 417). State "same" in off, hd and hd4, no 1997 bricks; each looked at beside 1997. 83 baked again with its leaflet painted.
+- **Tools:** `lba2data.Room` refuses a scene that is not an interior: 87 to 92 looked like copies of 32 to 37 only because exteriors were read as rooms.
+- **Not tested:** the open crest of 80 in play (seen in its bake only), gates and lifts moving, the lid of the booths (sprite 181).
+- **Evidence:** `remaster-work/runs/20261228-room-{78,80,81,84,85}.png`, `runs/20261227-bugs/20261227-{palacio,estacion3,estacion4,estacion5,hotel2}-a`.
+- **Rollback:** delete those `room_*.hdp` and `sprite_*.hdp` from `packs-twinsen`.
+- **Next:** test and install 86, 93, 101, 104 (baking); draft 111, 106, 113 and 114 when GPT delivers them.
