@@ -89,3 +89,12 @@ Rollback: `git revert`; delete the new packs.
 - **Evidence:** `remaster-work/runs/20261228-room-{78,80,81,84,85}.png`, `runs/20261227-bugs/20261227-{palacio,estacion3,estacion4,estacion5,hotel2}-a`.
 - **Rollback:** delete those `room_*.hdp` and `sprite_*.hdp` from `packs-twinsen`.
 - **Next:** test and install 86, 93, 101, 104 (baking); draft 111, 106, 113 and 114 when GPT delivers them.
+
+## 28 December 2026, 08:37 - C7: rooms 86, 93, 101 and 104 installed
+
+- **Installed:** 86 (`estacion6.py`), 93 (`santuario.py`), 101 (`guarida.py`), 104 (`pasarelas.py` with `pasarela_parts.py`, sprites 263 264). State "same" in off, hd and hd4, no 1997 bricks; looked at beside 1997. The edict of 93 and the print of 101 are drawn by `pictures.py`.
+- **Known:** the rock of 101 is knotty where 1997 has smooth folds; if room 111 brings good folds, use them there too. Velvet with `sheen` turns whitish in the bake: use `felt(..., 0)` for deep colours.
+- **Not tested:** sprites 263 and 264 moving.
+- **Evidence:** `remaster-work/runs/20261228-room-{86,93,101,104}.png`, `runs/20261227-bugs/20261227-{estacion6,santuario,guarida,pasarelas}-a`.
+- **Rollback:** delete those packs from `packs-twinsen`.
+- **Next:** draft 111, 106, 114 (serves 115) and 113 (`gruta113`) after 12:45, when GPT's quota renews.
