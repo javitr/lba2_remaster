@@ -69,7 +69,7 @@ To see the states: room 10 whole again with `vargame 253 4`; room 41 in flight w
 Checks: state "same" in soft, off, hd and hd4, seen beside 1997 (`runs/20261227-bugs/20261227-{mina2-a,mina2-b,mina2-h,mina-d,platillo-v,taberna-c}`); `test_grm`.
 Rollback: `git revert`; delete the new packs.
 
-## 28 December 2026, 03:40 - C4: rooms 52 and 54 installed; labyrinth engine change under check
+## 28 December 2026, 03:25 - C4: rooms 52 and 54 installed; labyrinth engine change under check
 
 - **Installed:** 52 (`base4.py`) and 54 (`base6.py`, sprites 211, 236, 237). State "same" in off, hd and hd4 against 1997's software mode, looked at beside 1997. 51 (`cueva.py`) had the same result, but came out browner than 1997: fill light changed, baked again, to be tested again.
 - **Labyrinth (room 26), not committed:** Sol's change draws the hidden paths from `room_026_paths.hdp`, cut to the 3x3x3 cells of each reveal. Built. `review.py --replay --self-test` 45 ok; host tests 142 of 144 (the two known ones). Still to do: both bakes of 26 and the look in the game.
@@ -78,7 +78,7 @@ Rollback: `git revert`; delete the new packs.
 - **Not tested:** doors, lifts and gates moving in 52 and 54.
 - **Rollback:** delete the room's pack from `packs-twinsen`; `git checkout` the engine files.
 
-## 28 December 2026, 04:10 - C4: labyrinth 26, rooms 51 and 53 installed; faster bakes
+## 28 December 2026, 03:47 - C4: labyrinth 26, rooms 51 and 53 installed; faster bakes
 
 - **Labyrinth (26):** installed with `room_026_paths.hdp` and sprites 422 to 424. In the game only the slabs near Twinsen show, as in 1997; walking off them, he falls the same. State "same" in off, hd and hd4. The characters' light there is stronger than the room's (`estrellas.py`), or Twinsen came out dark.
 - **Correction to the entry before:** the engine change was already in git then. `install.sh` ran `git add -A`, so it went in with "Room 54 (base6)" (d187382), after the full checks but before the look in the game. `install.sh` now adds only its room's script and `places.txt`.
