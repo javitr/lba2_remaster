@@ -452,17 +452,17 @@ def cord():
     """147. Three twisted strands and black sockets at the bar entrance."""
     def point(u,phase,r):
         t = 14*pi*u+phase
-        return 1.59+1.91*u, 5.61-.39*sin(pi*u)+2*r*cos(t), 18.49+r*sin(t)
+        return .47+1.91*u, 5.78-.39*sin(pi*u)+2*r*cos(t), 18.49+r*sin(t)
 
     def strand(u,v,k):
         x,h,z = point(u,k*2*pi/3,.036)
         return x, h+.078*cos(2*pi*v), z-.039*sin(2*pi*v)
 
-    for x in (1.59,3.5):
-        rod("socket", (x-.063,5.61,18.49), (x+.063,5.61,18.49), .118, "iron")
+    for x in (.47,2.38):
+        rod("socket", (x-.063,5.78,18.49), (x+.063,5.78,18.49), .118, "iron")
     for k,mat in enumerate(("scarlet","paste","paste")):
         sheet("twist", lambda u,v: strand(u,v,k), 168,12,mat,thick=0)
-    return (768,1504,9472), (-412,148,-349,189)
+    return (768,1504,9472), (-439,132,-376,173)
 
 
 if a.sprite is None:

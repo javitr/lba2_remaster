@@ -60,3 +60,11 @@ Courtyard 29 at 640x480, nothing else running: 333 to 347 fps with `hdflow 1`, 3
 Open: the soft mode crashed once while starting under load (0xC0000005), not again, cause unknown. Room 23: tiny black notch beside the front door. Not seen: switches, doors, belts, lifts and wagons moving.
 Rollback: `git revert`; delete the new packs.
 Next: `remaster-work/astra/NEXT-SESSION.md`.
+
+### 28 December 2026, 02:00: mine 10 and the saucer in flight installed; gates in their place
+
+Rooms 10 (both grids) and 41 with GRM 0 installed, with sprites 139, 140, 325 to 328. A changed grid needs its own `--light --grm N` run: packing wants `nokey.png`.
+The two gates of the mines were drawn 92 pixels too low, and the cord of the tavern's bar 27 to the right and 16 down: the picture's header has a shift of its own (bytes 2 and 3) that `room_ref.py` did not read. Only 139, 140, 147, 233 and 267 have one; the first three are baked again, 233 and 267 have no pack yet.
+To see the states: room 10 whole again with `vargame 253 4`; room 41 in flight with `varcube 6 1`.
+Checks: state "same" in soft, off, hd and hd4, seen beside 1997 (`runs/20261227-bugs/20261227-{mina2-a,mina2-b,mina2-h,mina-d,platillo-v,taberna-c}`); `test_grm`.
+Rollback: `git revert`; delete the new packs.

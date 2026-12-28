@@ -8,6 +8,7 @@ of one brick, y of half as high, as in the Blender scripts. Private, like all th
 """
 import argparse
 import itertools
+import struct
 from collections import defaultdict
 from pathlib import Path
 
@@ -84,6 +85,12 @@ def sprite(n):
     return out
 
 
+def hot_spot(n):
+    """The picture's own shift, bytes 2 and 3 of its header: only a few doors have one."""
+    e = L.hqr("SPRITES.HQR").entry(n)
+    return struct.unpack_from("<bb", e, struct.unpack_from("<I", e)[0] + 2)
+
+
 def sprites(number, picture, win, stem):
     """The sprite actors: each alone and in its place, and lines with where. Only those of SPRITES.HQR, 100 and up."""
     spots = np.frombuffer(L.hqr("RESS.HQR").entry(5), "<i2").reshape(-1, 8)
@@ -95,8 +102,9 @@ def sprites(number, picture, win, stem):
             continue
         s = sprite(n)
         h, w = s.shape
-        x = round(24 * (px - pz) / 512) + int(spots[n][0])
-        y = round(12 * (px + pz) / 512 - 15 * py / 256) + int(spots[n][1])
+        hot = hot_spot(n)
+        x = round(24 * (px - pz) / 512) + int(spots[n][0]) + hot[0]
+        y = round(12 * (px + pz) / 512 - 15 * py / 256) + int(spots[n][1]) + hot[1]
         one = Image.fromarray(pal[s]).resize((w * 2, h * 2), Image.NEAREST)
         mask = Image.fromarray(np.uint8(s > 0) * 255).resize(one.size, Image.NEAREST)
         left, top = 40 + 2 * (x - win[0]), 16 + 2 * (y - win[1])

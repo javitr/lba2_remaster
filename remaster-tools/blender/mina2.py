@@ -381,11 +381,11 @@ fill("93B0BC", .65)
 # Sprite anchors are in world units. The sliding spikes hang below their anchor.
 def spikes(n):
     at, window = {
-        139: ((10240, 2560, 15104), (-232, 440, -180, 559)),
-        140: ((4640, 3584, 20720), (-758, 380, -708, 498)),
+        139: ((10240, 2560, 15104), (-232, 348, -180, 467)),
+        140: ((4640, 3584, 20720), (-799, 288, -749, 406)),
     }[n]
-    # The second picture extends up the z axis from its far end.
-    ox, oy, oz, turn = (.12, -7, -1.5, -1) if n == 140 else (0, -6.1, 0, 0)
+    # The second one stands along z.
+    ox, oy, oz, turn = (-.08, .17, 0, -1) if n == 140 else (0, .03, 0, 0)
     with frame(at[0]/512+ox, at[1]/256+oy, at[2]/512+oz, turn, 1.5, 0):
         for i in range(3):
             x = .25+i*.5

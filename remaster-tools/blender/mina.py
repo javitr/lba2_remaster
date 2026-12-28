@@ -201,7 +201,7 @@ def door_leaf():
 
 
 def spikes():
-    with frame(12.85, 3, 26.6):
+    with frame(12.85, 9.13, 26.6):
         for i in range(3):
             x = .25+i*.5
             plate("pale", x-.249, 0, -.133, x+.249, 4.94, .133, "rust", .019)
@@ -210,7 +210,7 @@ def spikes():
                 rings = [[(x+r*math.cos(k*math.pi/6), y+2*r*math.sin(k*math.pi/6), z)
                           for k in range(12)] for r, z in ((.108, .12), (.004, .36))]
                 solid("thorn", *rings, "steel", bevel=0)
-    return (6528, 2304, 13664), (-338, 334, -286, 453)
+    return (6528, 2304, 13664), (-338, 242, -286, 361)
 
 
 def medicine():
