@@ -1,6 +1,6 @@
 """Spaceport gallery, room 84. Bake the room or one of its six moving fittings.
 
-blender -b --factory-startup -P estacion3.py -- --out DIR [--sprite 188|189|194|196|198|205]
+blender -b --factory-startup -P estacion3.py -- --out DIR [--grm 0] [--sprite 188|189|194|196|198|205]
 """
 import math
 import sys
@@ -17,6 +17,7 @@ from station_parts import barrel_cap, button, console, dish, floor_plates, scree
 
 WINDOW = (-968, -352, 1144, 688)
 a = options()
+OPEN = a.grm == 0
 pi = math.pi
 
 
@@ -80,7 +81,12 @@ def decks():
         trim.extend([(x, 2, 1, 2), (x, 3, 4, 1), (x + 3, 4, 1, 2)])
     for z in (16, 21):
         trim.extend([(2, z, 2, 1), (3, z, 1, 4), (4, z + 3, 2, 1)])
-    paving(1, 1, 35, 5, 12, trim)
+    if OPEN:
+        paving(1, 1, 20, 5, 12, trim + [(20, 1, 1, 5)])
+        paving(21, 1, 9, 1, 12, trim)
+        paving(30, 1, 6, 5, 12, trim)
+    else:
+        paving(1, 1, 35, 5, 12, trim)
     paving(1, 6, 5, 21, 12, trim)
     paving(8, 12, 13, 9, 4, [(11, 12, 2, 1), (8, 16, 1, 5)])
     paving(8, 21, 6, 15, 4, [(8, 21, 1, 7)])
@@ -227,9 +233,14 @@ def railing():
     # 37, 39-41, 43, 44, 127, 128. No upright in the span above a door.
     points = [(6.5, 14.85, 32), (6.5, 14.85, 6.5), (36.5, 14.85, 6.5), (36.5, 14.85, 5)]
     for p, q in zip(points, points[1:]):
+        if OPEN and p == points[1]:
+            rod("rail", p, (21, 14.85, 6.5), .106, "inset")
+            p = (31, 14.85, 6.5)
         rod("rail", p, q, .106, "inset")
     for x, z in ([(i, 6) for i in range(6, 37) if i not in (15, 16, 17, 21, 22, 23, 27, 28, 29)]
                  + [(6, i) for i in range(7, 32) if i not in (18, 19, 20, 23, 24, 25)] + [(36, 5)]):
+        if OPEN and z == 6 and 21 <= x <= 30:
+            continue
         c = x + .5, z + .5
         lathe("foot", c, [(.29, 12), (.297, 12.12), (.24, 12.22)], "crown", 32)
         lathe("upright", c, [(.24, 12.2), (.19, 12.34), (.069, 12.52), (.069, 14.81)], "inset", 32)
@@ -251,9 +262,13 @@ def arch():
 
 def cell(x, z, turn):
     # 20, 22, 24, 25, 139, 140, 150, 151, 188, 189. Recessed padded cells.
+    exposed = OPEN and not turn and x in (21, 27)
+    divider = exposed and x == 27
+    end = 4 if exposed and x == 21 else 3
     with frame(x, 0, z, turn, 3):
-        arch()
-        for i in range(0 if turn else -1, 3):
+        if not exposed:
+            arch()
+        for i in range(0 if turn else -1, end):
             for j in range(-5 if not turn else -2, 0):
                 plate("flag", i, 1.77, j, i + 1, 2, j + 1, "sill" if (i + j) % 2 else "lid")
         # Shapes 2 and 3 rise one layer per brick, from the cell to the concourse.
@@ -272,27 +287,41 @@ def cell(x, z, turn):
         depth = 2 if turn else 5
         side = 3 if turn else -1
         lo, hi = sorted((side, side - .18 * s))
-        plate("lining", lo, 2, -depth, hi, 11.9, 0, "casing")
-        plate("lining", 0 if turn else -1, 2, -depth - .16, 3, 11.9, -depth, "casing")
+        plate("lining", lo, 2, -depth, hi, 5 if divider else 11.9, 0, "casing")
+        plate("lining", 0 if turn else -1, 2, -depth - .16, end, 11.9, -depth, "casing")
+        if exposed:
+            plate("skirting", -1, 2, -depth, end, 3, -depth + .09, "crown")
+            plate("skirting", -1, 2, -depth, -.91, 3, 0, "crown")
         if not turn and x in (21, 27):
-            vent(2, 7, -depth, 1.86, 3.85)
+            vent(2, 7, -depth + (.12 if exposed else 0), 1.86, 3.85)
         # Diamond quilting pinched down at each intersection.
-        def padded(u, v):
-            d, h = u * depth, 3 + v * 8
+        height = 2 if divider else 9 if exposed else 8
+
+        def padded(u, v, back=False):
+            d = u * (end + 1 if back else depth)
+            h = 3 + v * (9 if back else height)
             f = 2 * d + (h - 3)
             g = 2 * d - (h - 3)
             puff = abs(math.sin(pi * f) * math.sin(pi * g)) ** .52
+            if back:
+                return d - 1, h, -depth + .014 + .089 * puff
             return side + s * (.014 + .089 * puff), h, -d
-        sheet("quilt", padded, 20 * depth, 80, "tile" if turn else "quilt", thick=.012)
+        if exposed:
+            sheet("quilt", lambda u, v: padded(u, v, True), 20 * (end + 1), 90, "tile", thick=.012)
+        sheet("quilt", padded, 20 * depth, 10 * height,
+              "violet" if exposed else "tile" if turn else "quilt", thick=.012)
         for j in range(depth):
-            for k in range(7):
+            for k in range(2 if divider else 7):
                 bead((side + s * .032, 3.5 + k, -j - .25), .036, "inset")
         if not turn and x in (15, 21):  # 211, folding bunks
             plate("bunk", -.94, 3.13, -4.95, .96, 3.44, -2.04, "tangerine", .08)
             for d in (-4.89, -2.11):
-                rod("stay", (.06, 6.77, d), (.95, 3.28, d), .052, "lid")
+                rod("stay", (.06, 6.77, d), (.95, 3.28, d), .085 if exposed else .052, "lid")
                 bead((.96, 3.28, d), .102, "turquoise")
             rod("roll", (.92, 3.34, -4.96), (.92, 3.34, -2.04), .142, "leaf")
+            if exposed:
+                plate("brace", -.025, 6.5, -4.89, .145, 7.04, -2.11, "lid")
+                plate("frame", -.94, 2.85, -4.95, .96, 3.15, -2.04, "lid")
 
 
 def lift():
@@ -324,11 +353,28 @@ def lift():
 
 def gallery():
     for start, end in ((6, 15), (18, 21), (24, 27), (30, 37)):
+        if OPEN and start == 24:
+            # 206. The cut pier retains its two front panels and socket jamb.
+            wall_bay(24, 6, 0, 2, 8.6, 2)
+            wall_bay(26, 6, 0, 2, 8.6, 1)
+            plate("well", 24.12, 8.6, 6.12, 26.88, 8.64, 6.88, "void")
+            for z in (6, 6.87):
+                plate("rim", 24, 8.6, z, 27, 9, z + .13, "casing")
+            for x in (24, 26.87):
+                plate("rim", x, 8.6, 6.13, x + .13, 9, 6.87, "casing")
+            continue
         for i in range(start, end, 2):
             wall_bay(i, 6, 0, 4, 12, min(2, end - i))
     for start, end in ((7, 18), (21, 23), (26, 32)):
         for i in range(start, end, 2):
             wall_bay(6, i, 1, 4, 12, min(2, end - i))
+    if OPEN:
+        M["violet"] = paint("violet", "585569", .49, .19, coat=.28)
+        # 184, 22. Only the foot of the partition survives the cut.
+        plate("post", 25, 2, .84, 25.52, 11.9, 1.13, "lid")
+        plate("lining", 25.52, 2, .84, 26, 11.9, 1, "casing")
+        plate("partition", 25, 2, 1, 26, 4.65, 6, "casing")
+        plate("sill", 25, 4.65, 1, 26, 5, 6, "lid")
     for x in (15, 21, 27):
         cell(x, 6, 0)
     for z in (18, 23):

@@ -180,6 +180,8 @@ class Room:
     def __init__(self, scene, grm=None):
         self.scene = scene
         kind, number = cube_table()[scene]
+        if kind != 1:
+            raise ValueError(f"Scene {scene} is not an interior")
         d = hqr("LBA_BKG.HQR").entry(bkg_header()["gri"] + number)
         self.library = d[0]
         self.blocks = library(self.library)
