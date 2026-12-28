@@ -58,3 +58,4 @@ mina2      | 10 | | La mina grande
 base4      | 52 | | Base de la Luna: el ascensor
 base6      | 54 | | Base de la Luna: dormitorio y almacén
 estrellas  | 26 | | El laberinto invisible de las estrellas
+cueva      | 51 | | La cueva de las arañas
