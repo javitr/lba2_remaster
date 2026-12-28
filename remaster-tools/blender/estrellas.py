@@ -321,7 +321,8 @@ key = light("SUN", "key", (-3,30,24), "FFF9F2", 1.9, angle=math.radians(20))
 aim(key, (8,9,4))
 for at,k,size in LAMPS:
     light("POINT", "lamp", at, "FFB060", 125*k, shadow_soft_size=size)
-fill("B4B4AE", .3)
+# The characters stand over a black void that returns no light: theirs is stronger than the room's.
+fill("B4B4AE", 1.1 if a.light else .3)
 if a.paths:
     for o in scene.objects:
         o.visible_camera = False
