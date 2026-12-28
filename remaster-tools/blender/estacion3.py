@@ -37,6 +37,7 @@ def grating():
 M.update(grating=grating(), tile=paint("tile", "85B8BE", .28, .23, coat=.48),
          skylight=paint("skylight", "B4E6E9", .2, .14, coat=.6),
          void=paint("void", "130E16", .52), forms=paint("forms", "DFD6BD", .8),
+         flag=paint("flag", "65645A", .6), flag2=paint("flag2", "57564E", .6),
          quilt=paint("quilt", "699AA5", .49, .19, coat=.28),
          leaf=paint("leaf", "D55933", .42, .16, coat=.22))
 M["guide"] = (picture_material("guide", "estacion_guide.png", .66)
@@ -270,11 +271,13 @@ def cell(x, z, turn):
             arch()
         for i in range(0 if turn else -1, end):
             for j in range(-5 if not turn else -2, 0):
-                plate("flag", i, 1.77, j, i + 1, 2, j + 1, "sill" if (i + j) % 2 else "lid")
+                plate("flag", i, 1.77, j, i + 1, 2, j + 1, "flag" if (i + j) % 2 else "flag2")
         # Shapes 2 and 3 rise one layer per brick, from the cell to the concourse.
         section = [(1.74, 0), (3.74, 2), (4, 2), (2, 0)]
         solid("threshold", [(0, h, d) for h, d in section], [(3, h, d) for h, d in section],
               "worktop", bevel=.009, carve=False)
+        # The cheek of the slope, seen under the pier beside it.
+        plate("cheek", -1, 1.77, 0, 0, 3.99, 2, "casing")
         for k in range(8):
             d = (k + .5) / 4
             rod("nosing", (0, 2 + d, d), (3, 2 + d, d), .014, "sill")
@@ -369,7 +372,7 @@ def gallery():
         for i in range(start, end, 2):
             wall_bay(6, i, 1, 4, 12, min(2, end - i))
     if OPEN:
-        M["violet"] = paint("violet", "585569", .49, .19, coat=.28)
+        M["violet"] = paint("violet", "7E7A90", .49, .19, coat=.28)
         # 184, 22. Only the foot of the partition survives the cut.
         plate("post", 25, 2, .84, 25.52, 11.9, 1.13, "lid")
         plate("lining", 25.52, 2, .84, 26, 11.9, 1, "casing")
