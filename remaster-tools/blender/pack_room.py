@@ -80,7 +80,7 @@ def light(baked):
 
 
 def write(path, grid, body, count, version=2):
-    light = L.palette()[1:].reshape(-1, 3).astype(float).sum(0)
+    light = L.light()
     body = struct.pack("<I3fI", grid, *light, count) + body
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"LBHD" + struct.pack("<2I", version, checksum(body)) + body)

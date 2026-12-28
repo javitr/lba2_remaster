@@ -61,6 +61,14 @@ def palette():
     return np.frombuffer(hqr("RESS.HQR").entry(0)[:768], np.uint8).reshape(256, 3)
 
 
+def light():
+    """What the palette the game plays with adds up to, by colour (RESS_XPL00, ChoicePalette): a pack is lit for it.
+    Twelve colours no picture uses differ from palette()'s; with that sum every room came out 5% short of blue."""
+    d = hqr("RESS.HQR").entry(42)
+    at = struct.unpack_from("<2i", d)[1]
+    return np.frombuffer(d[at:at + 768], np.uint8).reshape(256, 3)[1:].astype(float).sum(0)
+
+
 @lru_cache(None)
 def texture_page():
     return np.frombuffer(hqr("RESS.HQR").entry(6)[:65536], np.uint8).reshape(256, 256)

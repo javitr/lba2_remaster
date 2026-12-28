@@ -149,7 +149,7 @@ def pack(parts, number, name, out):
     assert len(vertices) <= 65535, "too many vertices"
 
     skeleton = checksum(np.concatenate([body.groups.reshape(-1), body.raw_points.reshape(-1)]) & 0xFFFF)
-    light = L.palette()[1:].reshape(-1, 3).astype(float).sum(0)
+    light = L.light()
     data = struct.pack("<I3f5I", skeleton, *light, len(body.groups), len(vertices), len(index),
                        texture.shape[1], texture.shape[0])
     data += vertices.tobytes() + index.astype("<u2").tobytes() + b"\0\0" * (len(index) % 2) + texture.tobytes()
