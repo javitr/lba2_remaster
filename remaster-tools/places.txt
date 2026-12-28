@@ -71,3 +71,4 @@ hotel2     | 81 | | Otringal: el vestíbulo y la piscina del Gran Hotel
 estacion6  | 86 | | Puerto espacial: el andén de los tubos
 santuario  | 93 | | El santuario de las columnas y las estatuas
 guarida    | 101 | | La guarida de la cueva
+pasarelas  | 104 | | La aldea de pasarelas y el trono rojo

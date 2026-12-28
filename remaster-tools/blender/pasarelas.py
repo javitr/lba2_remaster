@@ -21,8 +21,8 @@ WINDOW = (-1088, 16, 272, 1048)
 a = options()
 sin, cos, pi = math.sin, math.cos, math.pi
 M.update(
-    velvet=felt("crimson velvet", "65040A", "B51113", .22),
-    runner=woven("madder", "4E0306", "700806", 39),
+    velvet=felt("crimson velvet", "5E0206", "9C080A", 0),
+    runner=felt("madder", "5C0205", "8C0708", 0),
     piping=paint("piping", "471412", .58, bump=.43),
     braid_red=paint("red silk", "B82114", .51, bump=.37),
     nickel=paint("black nickel", "615854", .28, .71, .15, .19))
