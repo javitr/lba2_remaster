@@ -59,7 +59,7 @@ def ornament(name, file):
     clear = n.new("ShaderNodeBsdfTransparent")
     both = n.new("ShaderNodeMixShader")
     n.put(n.ramp(mask.outputs[0], (.35, "000000"), (.65, "FFFFFF")), both.inputs[0])
-    n.put(n.surface(rgb("241F20"), .5, spec=.3), both.inputs[1])
+    n.put(n.surface(rgb("2B2726"), .5, spec=.3), both.inputs[1])
     n.put(clear.outputs[0], both.inputs[2])
     return n.done(both.outputs[0])
 
@@ -73,7 +73,7 @@ M.update(pile=felt("pile", "68412D", "996545", .2), sill=felt("sill", "4A2E1C", 
          ruby=paint("ruby", "AD1512", .21, coat=.55), flask=paint("flask", "929184", .23, .47, coat=.6),
          towel=paint("towel", "E7B598", .84, bump=.55), oak=paint("oak", "C08D55", .49),
          pane=glow("pane", "74949C", .44))
-for name in ("plume", "sprout", "scroll", "wave"):
+for name in ("fan", "plume", "sprout", "scroll", "wave"):
     file = f"hotel2_{name}.png"
     M[name] = ornament(name, file) if (TEX / file).is_file() else paint(name, "65878E")
 
@@ -184,7 +184,7 @@ stone("z", 4, 27, 48, 21, 24, "marble")
 for start, end in ((27, 30), (34, 36), (40, 42), (46, 48)):
     stone("z", 4, start, end, 12, 14)
     stone("z", 4, start, end, 14, 21, "marble")
-    mural("z", 4, end-2, end, 14, 22, "sprout", end == 48)
+    mural("z", 4, end-2, end, 14, 22, "fan" if end in (30, 48) else "sprout", end == 48)
 for x in (31, 37, 43):
     stone("z", 4, x-1, x, 12, 20)
     stone("z", 4, x+2, x+3, 12, 20)
@@ -518,13 +518,3 @@ else:
     for obj in proxy:
         obj.hide_render = True
     bake(a, window, at=at)
-
-# Painter's list. All upright, full bleed on mottled blue-grey marble #65878E.
-# hotel2_plume.png 1:5 (3, 4, 18, 22). A charcoal fern rising at the left
-# edge, curling right at the tip, with two nested comma leaves and fine veins.
-# hotel2_sprout.png 1:2 (16, 17). Twin black stems rising together from the
-# foot, curling outwards into fiddleheads, each with a smaller heart-shaped shoot.
-# hotel2_scroll.png 2:1 (11, 12). A horizontal black wave with two opposed
-# leaf scrolls, like a curled moustache, centred with clear margins on all sides.
-# hotel2_wave.png 8:3 (7). Black swept fin over a long tapering wake, a second
-# low arc behind, fine turquoise negative line between them. High end at right.
