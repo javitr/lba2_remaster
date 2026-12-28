@@ -913,6 +913,58 @@ def alcoba2_quilt():
     return oil(im, 3, .25, 79)
 
 
+def palacio_portrait():
+    """Room 80's officer over both mantels: a long pale face under a sweeping black bicorne, on dusty blue-grey."""
+    w, h = 1024, 1024
+    im = ground(w, h, "8FA3AE", "6C8290")
+    blend(im, np.clip((noise(w, h, 240, 3) - .45) * 2, 0, 1) * .35, "A9B9BF")
+
+    def shape(points, colour, soft=2.5):
+        poly(im, curve([*points, points[0]]), colour, soft)
+
+    def shade(points, colour, strength, soft):
+        m = np.zeros((h, w, 3), "f")
+        poly(m, curve([*points, points[0]]), (1, 1, 1), soft)
+        blend(im, m[..., 0] * strength, colour)
+    # Shoulders, chest and the open collar.
+    shape([(.08, 1.05), (.11, .86), (.24, .76), (.40, .71), (.60, .71), (.76, .77), (.89, .87), (.92, 1.05)], "26272E")
+    shade([(.13, .92), (.24, .80), (.38, .76), (.36, .98), (.20, 1.02)], "4B4E59", .75, 26)
+    shade([(.62, .78), (.76, .82), (.86, .94), (.80, 1.03), (.64, 1.02)], "121318", .8, 24)
+    shape([(.385, .64), (.50, .68), (.615, .64), (.64, .735), (.51, .785), (.365, .735)], "14141A")
+    shade([(.40, .67), (.47, .70), (.47, .76), (.39, .73)], "3C3E48", .8, 9)
+    stroke(im, [(.375, .735), (.51, .787), (.635, .737)], .008, "A8843F", 2)
+    stroke(im, [(.515, .79), (.525, .90), (.53, 1.04)], .006, "0D0D11", 2)
+    for y in (.855, .965):
+        ball(im, .475, y, .021, "6E511E", .2)
+        ball(im, .470, y - .004, .015, "CFA04C", .4)
+        ball(im, .463, y - .009, .005, "F6E0A4", .6)
+    for x, y in ((.70, .865), (.70, .90)):
+        ball(im, x, y, .019, "7E5E25", .2)
+        ball(im, x - .004, y - .004, .013, "DDB257", .4)
+    # The face, turned to the viewer's right.
+    shape([(.395, .36), (.62, .36), (.625, .48), (.60, .585), (.545, .672), (.49, .665), (.425, .59), (.395, .48)], "DDBB9C")
+    shade([(.395, .38), (.45, .40), (.455, .52), (.49, .64), (.44, .60), (.40, .50)], "95705A", .8, 14)
+    shade([(.55, .42), (.60, .43), (.60, .52), (.565, .56), (.54, .50)], "F3DAC0", .8, 12)
+    shade([(.39, .37), (.63, .37), (.625, .435), (.40, .435)], "4E3A34", .85, 12)
+    stroke(im, [(.545, .42), (.572, .50), (.583, .525), (.548, .537)], .010, "A9795E", 3)
+    shade([(.548, .43), (.565, .43), (.580, .515), (.558, .515)], "F7E3CC", .8, 5)
+    for x in (.475, .585):
+        stroke(im, [(x - .026, .452), (x, .446), (x + .024, .453)], .009, "2A1C1A", 3)
+    stroke(im, [(.545, .557), (.50, .557), (.455, .578), (.435, .565)], .013, "1B1213", 2.5)
+    stroke(im, [(.555, .557), (.585, .560), (.607, .575), (.620, .562)], .012, "1B1213", 2.5)
+    stroke(im, [(.505, .590), (.545, .586), (.58, .590)], .009, "8D4A40", 3)
+    shade([(.50, .625), (.565, .625), (.545, .655), (.51, .655)], "EFD0B3", .6, 7)
+    # The bicorne, tips drooping to both sides.
+    shape([(.13, .455), (.17, .36), (.27, .25), (.38, .15), (.51, .105), (.64, .145), (.75, .24), (.85, .345), (.90, .435),
+           (.80, .425), (.66, .40), (.51, .39), (.36, .405), (.23, .445)], "121116")
+    shade([(.24, .34), (.34, .22), (.46, .15), (.50, .19), (.40, .29), (.29, .38)], "464853", .75, 22)
+    stroke(im, [(.15, .447), (.24, .425), (.37, .385), (.51, .37), (.66, .38), (.80, .405), (.885, .428)], .010, "3B3C46", 3)
+    ball(im, .555, .255, .030, "6E511E", .2)
+    ball(im, .550, .250, .022, "D9AE55", .4)
+    ball(im, .541, .242, .008, "FBE9B4", .6)
+    return oil(im, 5, .5, 80)
+
+
 def main():
     import cv2
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -920,7 +972,7 @@ def main():
     ap.add_argument("--out", type=Path, default=TEX)
     ap.add_argument("--draft", action="store_true")
     a = ap.parse_args()
-    drawn = dict(alcoba2_quilt=alcoba2_quilt, poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
+    drawn = dict(alcoba2_quilt=alcoba2_quilt, palacio_portrait=palacio_portrait, poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
                  escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, **{f"canal_seal_{i}": (lambda i=i: canal_seal(i)) for i in range(4)}, canal_plate=canal_plate, escuela_planet=escuela_planet, base_screen=base_screen, base2_officer=base2_officer)
     names = a.only or [*SCENES, *drawn]
     a.out.mkdir(parents=True, exist_ok=True)

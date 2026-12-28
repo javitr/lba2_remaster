@@ -68,3 +68,12 @@ The two gates of the mines were drawn 92 pixels too low, and the cord of the tav
 To see the states: room 10 whole again with `vargame 253 4`; room 41 in flight with `varcube 6 1`.
 Checks: state "same" in soft, off, hd and hd4, seen beside 1997 (`runs/20261227-bugs/20261227-{mina2-a,mina2-b,mina2-h,mina-d,platillo-v,taberna-c}`); `test_grm`.
 Rollback: `git revert`; delete the new packs.
+
+## 28 December 2026, 03:40 - C4: rooms 52 and 54 installed; labyrinth engine change under check
+
+- **Installed:** 52 (`base4.py`) and 54 (`base6.py`, sprites 211, 236, 237). State "same" in off, hd and hd4 against 1997's software mode, looked at beside 1997. 51 (`cueva.py`) had the same result, but came out browner than 1997: fill light changed, baked again, to be tested again.
+- **Labyrinth (room 26), not committed:** Sol's change draws the hidden paths from `room_026_paths.hdp`, cut to the 3x3x3 cells of each reveal. Built. `review.py --replay --self-test` 45 ok; host tests 142 of 144 (the two known ones). Still to do: both bakes of 26 and the look in the game.
+- **Drafts:** 83 and 79 corrected after the first draft (glass, lamp, stone, lattice); 80 and 53 waiting for their first. Pictures `alcoba2_quilt` and `palacio_portrait` added to `pictures.py`.
+- **Evidence:** `remaster-work/runs/20261228-room-52.png`, `-54.png`, `runs/20261227-bugs/*.log`, `review.log`, `hd-ctest.log`.
+- **Not tested:** doors, lifts and gates moving in 52 and 54.
+- **Rollback:** delete the room's pack from `packs-twinsen`; `git checkout` the engine files.
