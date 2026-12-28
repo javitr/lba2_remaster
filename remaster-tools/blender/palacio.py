@@ -1,4 +1,4 @@
-"""Room 80, the emperor's gallery. Bake as for den.py, or pass --sprite 394."""
+"""Room 80, the emperor's gallery. Add --grm 0 (open seal), --grm 1 (statue) or --sprite 394."""
 import math
 import random
 import sys
@@ -9,13 +9,15 @@ import bpy
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from house_kit import M, P, add, felt, frame, lathe, rod, scene, sheet, smooth_profile, solid
+from house_kit import M, P, Nodes, add, felt, frame, grain_uv, lathe, rgb, rod, scene, sheet, smooth_profile, solid
 from house_parts import LAMPS, aim, bake, fill, light, options
 from palace_parts import (TAU, bead, bench, candlestick, column, fireplace, leaf,
                           materials, slab, wall_panel, window)
 
 WINDOW = (-1136, -200, 472, 824)
 a = options()
+OPEN = a.grm == 0
+STATUE = a.grm == 1
 materials()
 
 
@@ -197,6 +199,41 @@ def pilaster(x, z, turn, top=10.5):
             wall_panel(.30, y, .4, .82)
 
 
+def open_seal(contour, frame_layers):
+    def rim(name, profile, mat, bevel):
+        bm = bmesh.new()
+        rings = [[bm.verts.new(P(*p)) for p in contour(r, d)] for r, d in profile]
+        for outer, inner in zip(rings, rings[1:] + rings[:1]):
+            for i in range(len(outer)):
+                bm.faces.new((outer[i-1], outer[i], inner[i], inner[i-1]))
+        if name == "enamel":
+            grain_uv(bm, 0)
+        add(name, bm, mat, bevel, carve=False)
+
+    for r, d, mat in frame_layers:
+        rim("enamel", ((r, d-.026), (r-.01, d+.036), (.985, d+.036), (.985, d-.026)), mat, .009)
+    n = Nodes("recess")
+    M["recess"] = n.done(n.surface(rgb("0D090D"), .95, spec=0))
+    solid("dark recess", contour(.996, 2.012), contour(.996, 2.023), "recess", bevel=0)
+    rim("reveal", ((1.017, 2.01), (1.017, 2.155), (.946, 2.17), (.946, 2.015)), "iron", .007)
+
+    # The lower lobes of the raised sash hang below the diamond.
+    for r, d, mat in ((.956, 2.123, "iron"), (.921, 2.145, "jade")):
+        def pane(w):
+            arc = contour(r, w)[7:42]
+            return arc + [(11+r*u, 8.04+r*v, w) for u, v in
+                          ((-.8, -.9), (-.62, -1.25), (-.36, -1.4), (0, -1.55),
+                           (.36, -1.4), (.62, -1.25), (.8, -.9))]
+        solid("sash", pane(d-.016), pane(d), mat, bevel=.006, carve=False)
+    for dx, y in ((-.86, 7.75), (0, 6.6), (.86, 7.75)):
+        rod("leading", (11, 8.63, 2.15), (11+dx, y, 2.15), .032, "iron")
+    for r, d, mat in ((.59, 2.181, "iron"), (.50, 2.203, "bronze"), (.31, 2.225, "jade")):
+        def tip(w):
+            return [(11+r*u, 8.85+r*v, w) for u, v in
+                    ((0, -2), (.65, -.70), (.38, -.22), (0, .04), (-.38, -.22), (-.65, -.70))]
+        solid("raised lozenge", tip(d-.023), tip(d), mat, bevel=.006, carve=False)
+
+
 def badge():
     # 101. Leaded quatrefoil in three reliefs, with a square diamond at the centre.
     wall_panel(9.32, 3.48, 3.36, 6.96, 2)
@@ -210,8 +247,11 @@ def badge():
             q = r*(1-.14*abs(math.sin(2*t))**4)
             pts.append((11+q*math.cos(t), 7+2*q*math.sin(t), d))
         return pts
-    for radius, d, mat in ((1.47, 2.014, "iron"), (1.398, 2.06, "coral"),
-                            (1.017, 2.11, "iron"), (.943, 2.155, "jade")):
+    frame_layers = ((1.47, 2.014, "iron"), (1.398, 2.06, "coral"))
+    if OPEN:
+        open_seal(contour, frame_layers)
+        return
+    for radius, d, mat in frame_layers + ((1.017, 2.11, "iron"), (.943, 2.155, "jade")):
         solid("enamel", contour(radius, d-.026), contour(radius-.01, d+.036), mat, bevel=.009, carve=False)
     for i in range(8):
         t = i*TAU/8
@@ -220,6 +260,110 @@ def badge():
     for r, d, mat in ((.64, 2.237, "iron"), (.552, 2.286, "cream"), (.32, 2.33, "bronze"), (.243, 2.37, "jade")):
         shape = [(11+r, 7), (11, 7+2*r), (11-r, 7), (11, 7-2*r)]
         solid("lozenge", *[[(x, y, w) for x, y in shape] for w in (d-.05, d+.015)], mat, bevel=.012, carve=False)
+
+
+def guardian():
+    # Local x and z are measured from the centre of block 107.
+    n = Nodes("celadon stone")
+    v = n.uv(1, 1, "Object")
+    colour = n.ramp(n.noise(v, 2.8, 5), (.28, "46573F"), (.5, "7C9068"), (.74, "AFC48F"))
+    cuts = n.noise(n.uv(9, 2, "Object"), 1.4, 4, .62, .5)
+    M["celadon"] = n.done(n.surface(colour, .68, n.bump(cuts, .8, .07)))
+    stone = "celadon"
+    for y, top, lip in ((1, 3.12, 0), (3.08, 3.19, .035), (3.18, 3.32, -.012),
+                        (3.31, 3.43, .052), (3.42, 3.58, .028)):
+        slab("plinth", -1.46-lip, y, -1-lip, 1.46+lip, top, 1+lip, stone, .019)
+    for face, width in (("front", 2.92), ("side", 2)):
+        def place(u, y):
+            return (u, y, 1.003) if face == "front" else (1.463, y, -u)
+        for u, size in ((0, .51), (-.29*width, .29), (.29*width, .29)):
+            leaf(*place(u, 1.88), size, face, stone)
+        count = round((width-.16)/.14)
+        for i in range(count+1):
+            for y in (1.15, 2.97):
+                bead(*place((width-.16)*(i/count-.5), y), .037, stone)
+        for i in range(1, 7):
+            for u in (-width/2+.08, width/2-.08):
+                bead(*place(u, 1.15+i*.26), .037, stone)
+
+    bm = bmesh.new()
+    def loft(rows):
+        rings = [[bm.verts.new(p) for p in row] for row in rows]
+        bm.faces.new(rings[0])
+        for a, b in zip(rings, rings[1:]):
+            for i in range(len(a)):
+                bm.faces.new((a[i-1], b[i-1], b[i], a[i]))
+        bm.faces.new(reversed(rings[-1]))
+
+    angles = [i*TAU/24 for i in range(24)]
+    def mass(start, end, width, depth=None):
+        # Poles in game coordinates, cross-sections perpendicular to the bone.
+        p, q = P(*start), P(*end)
+        axis = (q-p).normalized()
+        side = axis.orthogonal().normalized()
+        cross = axis.cross(side)
+        rim = [side*(width*math.cos(t)) + cross*((depth or width)*math.sin(t)) for t in angles]
+        rows = []
+        for i in range(13):
+            t = .04 + (math.pi-.08)*i/12
+            centre = p.lerp(q, .5-.5*math.cos(t))
+            rows.append([centre + r*math.sin(t) for r in rim])
+        loft(rows)
+
+    # The nape runs down into a humped back, with a projecting breast below it.
+    mass((.14, 4.12, -.18), (-.18, 9.79, -.43), .82, .72)
+    mass((.04, 5.17, .27), (-.10, 8.91, .08), .62)
+    mass((.08, 8.45, -.31), (-.21, 11.84, .26), .40)
+    mass((.10, 8.32, -.14), (.24, 9.85, .44), .47)
+    for i in range(3):
+        mass((.43, 9.09-.29*i, .27), (1.18, 8.19-.27*i, -.13), .155)
+    for s in (-1, 1):
+        mass((s*.78, 3.51, -.34), (s*.52, 6.18, .24), .43)
+        mass((s*.79, 3.63, -.65), (s*.56, 3.83, .46), .32)
+        mass((s*.29, 9.05, -.27), (s*1.13, 7.30, -.10), .44)
+    mass((-.93, 8.10, -.10), (-1.52, 5.95, -.05), .27)
+    mass((-1.47, 6.45, -.16), (-1.36, 4.79, .42), .185)
+    mass((-1.32, 5.12, .29), (-1.03, 4.23, .43), .23)
+    mass((.91, 8.35, -.14), (1.31, 5.98, -.13), .43)
+    mass((1.36, 6.65, -.23), (.87, 4.48, .77), .29)
+    mass((1.03, 5.14, .58), (.77, 3.69, .79), .35)
+    for i in (-1, 0, 1):
+        mass((.87+i*.15, 4.46, .89), (.71+i*.15, 3.66, .93), .115)
+        mass((-1.17+i*.10, 4.68, .47), (-.99+i*.10, 4.04, .50), .088)
+
+    def head(x, y, z, scale):
+        def point(u, h, v):
+            return x+scale*u, y+2*scale*h, z+scale*v
+        # The lips draw in at the seam. The brow slopes back from a tapered bill.
+        rings = []
+        for h, width, length, offset in ((-.36, .21, .22, -.09), (-.25, .39, .38, 0),
+                                         (-.12, .54, .58, .05), (-.065, .43, .46, .03),
+                                         (.01, .59, .66, .05), (.12, .52, .51, -.01),
+                                         (.23, .35, .29, -.09), (.26, .17, .13, -.12)):
+            ring = []
+            for t in angles:
+                v = math.sin(t)
+                u = width*math.cos(t)*(1-.31*v)-.105*v
+                ring.append(P(*point(u, h+.085*v, offset+length*v)))
+            rings.append(ring)
+        loft(rings)
+        for s in (-1, 1):
+            u = s*.31-.04
+            mass(point(u, .02, .22), point(u, .255, .22), .139*scale)
+            bead(*point(u, .222, .27), .087*scale, "cream")
+    head(-.15, 11.64, .30, 1)
+    head(.25, 9.63, .40, 1.05)
+
+    figure = add("two-headed guardian", bm, stone)
+    union = figure.modifiers.new("carve from one block", "REMESH")
+    union.mode, union.voxel_size = "VOXEL", .033
+    union.use_smooth_shade = True
+    polish = figure.modifiers.new("round cuts", "SMOOTH")
+    polish.factor, polish.iterations = .6, 3
+    marks = bpy.data.textures.new("chisel", "CLOUDS")
+    marks.noise_scale, marks.noise_depth = .145, 1
+    rough = figure.modifiers.new("tool marks", "DISPLACE")
+    rough.texture, rough.strength = marks, .03
 
 
 def gallery():
@@ -263,6 +407,11 @@ def gallery():
     for x in (3, 8, 13, 18):
         pilaster(x, 2 if x in (8, 13) else 1, 0)
     badge()
+    if STATUE:
+        state = random.getstate()
+        with frame(11, 0, 4):
+            guardian()
+        random.setstate(state)
     parapet(9, 2, 13, 3, 3)
     for x in (7, 13):
         parapet(x, 2, x+2, 4, 3)

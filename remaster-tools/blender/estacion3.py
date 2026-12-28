@@ -38,8 +38,8 @@ M.update(grating=grating(), tile=paint("tile", "85B8BE", .28, .23, coat=.48),
          void=paint("void", "130E16", .52), forms=paint("forms", "DFD6BD", .8),
          quilt=paint("quilt", "699AA5", .49, .19, coat=.28),
          leaf=paint("leaf", "D55933", .42, .16, coat=.22))
-M["guide"] = (picture_material("guide", "estacion3_guide.png", .66)
-              if (TEX / "estacion3_guide.png").is_file() else paint("guide", "948E80", .68))
+M["guide"] = (picture_material("guide", "estacion_guide.png", .66)
+              if (TEX / "estacion_guide.png").is_file() else paint("guide", "948E80", .68))
 
 
 def paving(x, z, w, d, y, trim=()):
@@ -563,6 +563,6 @@ else:
     bake(a, window, at=at)
 
 # Painter's list, upright, width:height.
-# estacion3_guide.png 3:5 (156) - one folded timetable for both racks. Warm grey
+# estacion_guide.png 3:5 (156) - one folded timetable for both racks. Warm grey
 # paper, cream border, a pale masthead above a desaturated petrol shuttle photo,
 # charcoal columns and a tiny route diagram. Omit the rack and retaining rods.
