@@ -71,3 +71,12 @@ Rollback: `git revert`; delete the new packs.
 - **Evidence:** `remaster-work/runs/20261228-room-79.png`, `-83.png`; `runs/20261227-bugs/20261227-{alcoba2,estacion,palacio}-a`.
 - **Rollback:** `relight.exe` with the two triples of `relight.txt` swapped, over the packs.
 - **Next:** test and install 82 and 84; draft 78, 81, 85 and `palacio2` when they come.
+
+## 28 December 2026, 04:01 - C7: room 82 installed
+
+- **Installed:** 82 (`estacion2.py`, sprite 181). State "same" in off, hd and hd4, no 1997 bricks. Corrected after the draft: walls sharing a plane, steps, plants, gratings, light.
+- **Room 84:** baked, not installed. The game opens a cell in it (GRM 0), and that state is the one the test shows; GPT has it as `estacion3b`. `brief.py` now warns when the game changes a room; 78, 81, 82 and 85 have no other state.
+- **Not tested:** the lid of the booths moving (sprite 181).
+- **Evidence:** `remaster-work/runs/20261228-room-82.png`, `runs/20261227-bugs/20261227-{estacion2,estacion3}-a`.
+- **Rollback:** delete `room_082.hdp` and `sprite_181.hdp` from `packs-twinsen`.
+- **Next:** 78, 81, 85, `palacio2` (80) and `estacion3b` (84) when GPT delivers them, after 07:44.
