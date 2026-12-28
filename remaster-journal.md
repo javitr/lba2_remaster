@@ -41,37 +41,6 @@ To see the states: room 10 whole again with `vargame 253 4`; room 41 in flight w
 Checks: state "same" in soft, off, hd and hd4, seen beside 1997 (`runs/20261227-bugs/20261227-{mina2-a,mina2-b,mina2-h,mina-d,platillo-v,taberna-c}`); `test_grm`.
 Rollback: `git revert`; delete the new packs.
 
-## 28 December 2026, 03:25 - C4: rooms 52 and 54 installed; labyrinth engine change under check
-
-- **Installed:** 52 (`base4.py`) and 54 (`base6.py`, sprites 211, 236, 237). State "same" in off, hd and hd4 against 1997's software mode, looked at beside 1997. 51 (`cueva.py`) had the same result, but came out browner than 1997: fill light changed, baked again, to be tested again.
-- **Labyrinth (room 26), not committed:** Sol's change draws the hidden paths from `room_026_paths.hdp`, cut to the 3x3x3 cells of each reveal. Built. `review.py --replay --self-test` 45 ok; host tests 142 of 144 (the two known ones). Still to do: both bakes of 26 and the look in the game.
-- **Drafts:** 83 and 79 corrected after the first draft (glass, lamp, stone, lattice); 80 and 53 waiting for their first. Pictures `alcoba2_quilt` and `palacio_portrait` added to `pictures.py`.
-- **Evidence:** `remaster-work/runs/20261228-room-52.png`, `-54.png`, `runs/20261227-bugs/*.log`, `review.log`, `hd-ctest.log`.
-- **Not tested:** doors, lifts and gates moving in 52 and 54.
-- **Rollback:** delete the room's pack from `packs-twinsen`; `git checkout` the engine files.
-
-## 28 December 2026, 03:47 - C4: labyrinth 26, rooms 51 and 53 installed; faster bakes
-
-- **Labyrinth (26):** installed with `room_026_paths.hdp` and sprites 422 to 424. In the game only the slabs near Twinsen show, as in 1997; walking off them, he falls the same. State "same" in off, hd and hd4. The characters' light there is stronger than the room's (`estrellas.py`), or Twinsen came out dark.
-- **Correction to the entry before:** the engine change was already in git then. `install.sh` ran `git add -A`, so it went in with "Room 54 (base6)" (d187382), after the full checks but before the look in the game. `install.sh` now adds only its room's script and `places.txt`.
-- **Installed too:** 51 (rock and light in 1997's grey) and 53 (`base5.py`). State "same" in every mode.
-- **Bakes:** the noise is now cleaned on the graphics card (`denoising_use_gpu`): a crop of 51 from 46 to 12 seconds, at most 1 level of 255 apart.
-- **Drafts accepted, final bakes running:** 79, 80, 82, 83, 84.
-- **Not tested:** a thrown weapon revealing slabs in 26 (the test punched instead), more than one reveal at once, doors and lifts moving in 53.
-- **Evidence:** `remaster-work/runs/20261228-room-26.png`, `-51.png`, `-53.png`; `runs/20261227-bugs/20261227-{estrellas,cueva,base5}-*`.
-- **Rollback:** delete the room's packs from `packs-twinsen`; revert the engine files of d187382.
-- **Next:** test and install 79, 80, 82, 83, 84; draft 78, then 81 and 85 when GPT delivers them.
-
-## 28 December 2026, 03:54 - C7: rooms 79 and 83 installed; colour of every pack corrected; room 80 has three states
-
-- **Colour:** the packs were lit for RESS.HQR's palette 0, but the game plays with RESS_XPL00's, which differs in twelve colours no picture uses. The tint took 3% of the red, 2% of the green and 7% of the blue from every HD room, object and character. `lba2data.light()` gives the right sum; `pack_room.py` and `pack_body.py` use it. `remaster-work/relight.exe` put it in the packs already made (294 in packs-c15, 298 in packs-twinsen; each checksum verified before). Nothing baked again.
-- **Installed:** 79 (`alcoba2.py`) and 83 (`estacion.py`, sprites 184, 185, 217). State "same" in off, hd and hd4; looked at beside 1997 after the correction.
-- **Room 80:** the game puts a statue in it (GRM 1) and half opens the crest (GRM 0). The normal pack is baked, not installed: in the test's chapter 1997's bricks stayed. GPT has the two states as `palacio2`.
-- **Not tested:** outdoors and the older rooms by eye after the correction; the tint was only measured in 51, 52, 53, 79 and 83.
-- **Evidence:** `remaster-work/runs/20261228-room-79.png`, `-83.png`; `runs/20261227-bugs/20261227-{alcoba2,estacion,palacio}-a`.
-- **Rollback:** `relight.exe` with the two triples of `relight.txt` swapped, over the packs.
-- **Next:** test and install 82 and 84; draft 78, 81, 85 and `palacio2` when they come.
-
 ## 28 December 2026, 04:01 - C7: room 82 installed
 
 - **Installed:** 82 (`estacion2.py`, sprite 181). State "same" in off, hd and hd4, no 1997 bricks. Corrected after the draft: walls sharing a plane, steps, plants, gratings, light.
@@ -98,3 +67,9 @@ Rollback: `git revert`; delete the new packs.
 - **Evidence:** `remaster-work/runs/20261228-room-{86,93,101,104}.png`, `runs/20261227-bugs/20261227-{estacion6,santuario,guarida,pasarelas}-a`.
 - **Rollback:** delete those packs from `packs-twinsen`.
 - **Next:** draft 111, 106, 114 (serves 115) and 113 (`gruta113`) after 12:45, when GPT's quota renews.
+
+## 28 December 2026, 09:19 - PAUSED by the user
+
+- **Status:** paused to test and to think about the direction. GPT's line stopped by hand: `tunel` (111) has a first draft, `pasarelas2` (106) nothing yet, `gruta113` (113) and `nave` (114, 115) never started. Nothing runs and nothing is scheduled.
+- **To go on:** `remaster-work/astra/NEXT-SESSION.md`. Start nothing before asking the user what they found and decided.
+- **Backup:** `backups/20261228_remaster_work.zip`, git-ignored, with `RESTORE.md` inside.
