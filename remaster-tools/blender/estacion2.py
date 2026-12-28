@@ -109,7 +109,8 @@ def stairs():
             steps.append(plate("fan", left, 2, 22, right, y - .06, front, "casing", .023))
             steps.append(plate("tread", left, y - .08, 22, right, y, front, "crown"))
             lo, hi = (12, right) if x == 11 else (left, 30)
-            steps.append(plate("return", lo, 2, 19, hi, y, 22, "crown"))
+            steps.append(plate("return", lo, 2, 19, hi, y - .06, 22, "casing", .023))
+            steps.append(plate("tread", lo, y - .08, 19, hi, y, 22, "crown"))
         plate("landing", x, 2, 19, x + 1, 5, 22, "worktop")
         for sign, start, back in ((-1, x, 22 if x == 11 else 19), (1, x + 1, 19 if x == 11 else 22)):
             proxy.append(sheet("side", lambda u, v: (start + sign*3*v, 4.55 - 3*v,
