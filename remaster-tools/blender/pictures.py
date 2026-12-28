@@ -866,6 +866,53 @@ def base2_officer():
     return oil(im, 5, .8, 13)
 
 
+def alcoba2_quilt():
+    """Room 79's bedspread: a dark petrol wave with two curling crests on pearl linen, the head of the bed at the left."""
+    import cv2
+    w, h = 1536, 1024
+    im = ground(w, h, "E9E8E1", "D9DAD6")
+    blend(im, np.clip((noise(w, h, 150, 3) - .5) * 2, 0, 1) * .35, "BFC9CB")
+    rng = np.random.default_rng(79)
+
+    def at(points):
+        return [(.09 + .88 * x, .03 + .93 * y) for x, y in points]
+
+    def spray(start, end, lean, count, length, colour):
+        """Dry brush strokes combed out of an edge."""
+        m = np.zeros((h, w), np.uint8)
+        for t in rng.random(count):
+            x, y = (a + (b - a) * t for a, b in zip(start, end))
+            x, y = x + rng.normal(0, .02), y + rng.normal(0, .02)
+            k = length * rng.uniform(.4, 1.1)
+            path = curve(at([(x, y), (x + lean[0] * k * .5, y + lean[1] * k * .4), (x + lean[0] * k, y + lean[1] * k)]), 6)
+            cv2.polylines(m, [np.round(path * (w, h) * 16).astype(np.int32)], False, 255,
+                          max(1, round(rng.uniform(.0015, .005) * w)), cv2.LINE_AA, 4)
+        blend(im, cv2.GaussianBlur(m, (0, 0), 1.2) / 255, colour)
+    foam = "86B4BA"
+    spray((.04, .22), (.33, .55), (.5, .6), 90, .16, foam)
+    spray((.06, .66), (.22, .95), (.5, .7), 120, .2, foam)
+    spray((.28, .76), (.5, 1), (.5, .7), 60, .14, foam)
+    spray((.62, .3), (.86, .7), (.7, .6), 170, .22, foam)
+    spray((.64, .75), (.72, 1), (.5, .5), 80, .2, foam)
+    body = [(-.02, .36), (.06, .32), (.14, .36), (.24, .49), (.33, .56), (.375, .49), (.31, .38), (.22, .26), (.18, .14),
+            (.25, .06), (.45, .02), (.7, .03), (.84, .1), (.91, .2), (.87, .29), (.79, .26), (.73, .15), (.67, .09),
+            (.61, .06), (.60, .14), (.64, .18), (.59, .30), (.62, .42), (.73, .54), (.85, .69), (.79, .73), (.70, .70),
+            (.65, .80), (.62, .97), (.51, .97), (.38, .86), (.27, .72), (.20, .58), (.15, .47), (.10, .42), (.115, .5),
+            (.14, .57), (.10, .66), (.03, .67), (-.03, .58)]
+    m = np.zeros((h, w, 3), "f")
+    poly(m, curve(at([*body, body[0]])), (1, 1, 1), 2.5)
+    m = m[..., 0]
+    blend(im, m, "1F4A50")
+    blend(im, m * np.clip((noise(w, h, 90, 4) - .48) * 4, 0, 1) * .8, "0C4640")
+    blend(im, m * np.clip((noise(w, h, 40, 3) - .55) * 4, 0, 1) * .45, "4A727A")
+    spray((.80, .12), (.90, .28), (.8, .6), 60, .12, "1F4A50")
+    spray((.62, .42), (.84, .68), (.8, .5), 60, .13, "1F4A50")
+    spray((.20, .20), (.36, .48), (.5, .7), 40, .10, "F4F3EC")
+    spray((.61, .1), (.74, .22), (.6, .6), 24, .07, "F4F3EC")
+    spray((.13, .46), (.30, .78), (.5, .8), 40, .12, "F4F3EC")
+    return oil(im, 3, .25, 79)
+
+
 def main():
     import cv2
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -873,7 +920,7 @@ def main():
     ap.add_argument("--out", type=Path, default=TEX)
     ap.add_argument("--draft", action="store_true")
     a = ap.parse_args()
-    drawn = dict(poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
+    drawn = dict(alcoba2_quilt=alcoba2_quilt, poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
                  escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, **{f"canal_seal_{i}": (lambda i=i: canal_seal(i)) for i in range(4)}, canal_plate=canal_plate, escuela_planet=escuela_planet, base_screen=base_screen, base2_officer=base2_officer)
     names = a.only or [*SCENES, *drawn]
     a.out.mkdir(parents=True, exist_ok=True)

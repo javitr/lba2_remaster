@@ -477,14 +477,14 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
 - **`HdScene`: a new room and depth in an interior.** cfg key `HdScene`, cvar
   `hdscene`, default 0; [`HDSCENE.CPP`](../SOURCES/HDSCENE.CPP). It reads
   only where `GpuScene` draws the room and the backend draws pictures
-  (OpenGL), and not in a labyrinth, whose hidden bricks are drawn by hand.
+  (OpenGL).
   `RefreshGrille` opens the room before `AffGrille`.
 
   *Switching in play.* The top-row 8 key, the Display menus and the console all change the same setting. [`HdScene_FrameMode`](../SOURCES/HDSCENE_SWITCH.CPP) takes the redraw request after simulation. On an objects-only frame, [`AffScene`](../SOURCES/OBJECT.CPP) rebuilds the GPU room, software plate and terrain snapshot, or repaints the complete cached plate where HD cannot change the background. The normal object pass still runs once. A camera cut already redraws the scene and consumes the request.
 
   *The room.* The interior view never turns, so a room modelled and lit
   offline is a picture of itself with a depth for every texel, cut into tiles
-  of up to 2048 texels. A cube has at most one pack, `room_NNN.hdp`
+  of up to 2048 texels. A room's base pack is `room_NNN.hdp`
   ([`HDPACK.H`](../SOURCES/HDPACK.H) has the layout and its check), kept for
   as long as the cube is. The pack names the grid it was modelled on by a
   hash, taken again on each room draw: while a GRM has changed the room's
@@ -494,6 +494,15 @@ path untouched and the ASM equivalence tests free of GPU dependencies:
   `HdScene_DrawBrick` then draws no brick. `AffBrickBlock` still lists them,
   as collisions, sounds and the software plate read the 1997 room. A missing
   or damaged pack is one line in the log and the bricks.
+
+  *Labyrinth.* Room 26 uses a background pack and a transparent
+  `room_026_paths.hdp` for the hidden paths. Both packs must match the
+  current grid or the 1997 brick drawing takes over. Each reveal around
+  Twinsen or a dart keeps the classic brick clip rectangle. The picture shader
+  reconstructs the world position from projected pixel coordinates and
+  `x + z`, then discards fragments outside the three-by-three-by-three cells,
+  allowing a 12-world-unit margin at the faces. The software plate still
+  draws the visible 1997 bricks.
 
   *Transparent extras.* Room tiles, posed bodies and sprite actors store
   the nearest index of their unlit texture in alpha. Mode 9 keeps the

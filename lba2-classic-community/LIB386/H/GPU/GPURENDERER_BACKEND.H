@@ -102,6 +102,7 @@ typedef struct GpuDrawParams {
 
 //──────────────────────────────────────────────────────────────────────────
 struct GpuPicture; // GPU/GPURENDERER.H
+struct GpuPictureReveal;
 struct GpuBodyVertex;
 struct GpuBodyLight;
 
@@ -267,7 +268,7 @@ typedef struct GpuRendererBackend {
     // the first draw and again when a version changes; PictureForget drops them.
     // FALSE when it cannot be drawn. NULL in a backend without pictures.
     S32 (*DrawPicture)(const struct GpuPicture *picture, float x, float y, float w, float h, float xz,
-                       const float tint[3], const GpuDrawParams *params);
+                       const float tint[3], const GpuDrawParams *params, const struct GpuPictureReveal *reveal);
     void (*PictureForget)(const struct GpuPicture *picture);
 
     // A posed body (GpuRenderer_DrawBody), clipped to params' window: tested

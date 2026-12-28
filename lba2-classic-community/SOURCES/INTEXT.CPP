@@ -176,7 +176,8 @@ void RefreshGrille() {
             HdScene_BeginRoom(ModeLabyrinthe);
             if (ModeLabyrinthe) {
                 AffGrilleOnly();       // Pour recalculer le Z-Buffer
-                AffGrilleLabyrinthe(); // Pour redessiner la Map
+                if (!HdScene_HasRoomPicture())
+                    AffGrilleLabyrinthe(); // Pour redessiner la Map
             } else
                 AffGrille();
             break;

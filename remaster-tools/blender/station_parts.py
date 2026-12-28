@@ -15,19 +15,19 @@ def deck_material():
     a, b = [n.math("SUBTRACT", n.math("FRACT", xy.outputs[i]), .5) for i in range(2)]
     rr = n.math("ADD", n.math("MULTIPLY", a, a), n.math("MULTIPLY", b, b))
     grain = n.noise(p, 7, 4)
-    blue = n.ramp(grain, (.25, "365359"), (.76, "53777C"))
+    blue = n.ramp(grain, (.25, "3B626C"), (.76, "5E8C96"))
     lip = n.ramp(rr, (.065, 0.), (.092, 1.), (.115, .82))
     colour = n.mix(n.ramp(rr, (.060, 0.), (.080, 1.)), "0A1119", blue)
     return n.done(n.surface(colour, .52, n.bump(lip, .85, .038, n.bump(grain, .18, .008)), metal=.22))
 
 
-def wired_glass(name, colour, opacity):
+def wired_glass(name, colour, opacity, mesh=10):
     """One optical surface, with a fine square wire screen embedded in it."""
     n = Nodes(name)
     xy = n.new("ShaderNodeSeparateXYZ")
-    n.put(n.uv(10, 10), xy.inputs[0])
+    n.put(n.uv(mesh, mesh), xy.inputs[0])
     u, v = [n.math("FRACT", xy.outputs[i]) for i in range(2)]
-    wire = n.ramp(n.math("MINIMUM", u, v), (.025, .24), (.085, 0.))
+    wire = n.ramp(n.math("MINIMUM", u, v), (.025 if mesh > 4 else .06, .24), (.085, 0.))
     facing = n.new("ShaderNodeLayerWeight").outputs["Facing"]
     mix = n.new("ShaderNodeMixShader")
     n.put(n.math("ADD", wire, n.ramp(facing, (0, opacity), (1, opacity + .19))), mix.inputs[0])
@@ -37,10 +37,10 @@ def wired_glass(name, colour, opacity):
 
 
 M.update(deck=deck_material(), pane=wired_glass("pane", "D4C9BB", .19),
-         aqua=wired_glass("aqua", "49BED1", .35),
-         casing=paint("casing", "978F85", .49, .26, bump=.14, dirt=.36),
+         aqua=wired_glass("aqua", "5FB4C4", .33, 2),
+         casing=paint("casing", "9A988E", .49, .26, bump=.14, dirt=.36),
          crown=paint("crown", "C4B9AE", .32, .48, bump=.09, coat=.2),
-         worktop=paint("worktop", "786A64", .46, .22, bump=.24, dirt=.45),
+         worktop=paint("worktop", "8A857F", .46, .22, bump=.24, dirt=.45),
          sill=paint("sill", "61534F", .54, .32),
          enamel=paint("enamel", "FFF8EB", .27, .14, coat=.5),
          tangerine=paint("tangerine", "F26A3D", .34, bump=.08, coat=.48),
@@ -128,10 +128,8 @@ def screen(x, z, length, turn=0, bottom=1, top=9, striped=False):
         sheet("glass_cap", lambda u, v: (length * u, h, 1 - v), 1, 1, "pane", length, 1, 0)
         for i in range(length):
             stud = i % 3 == 0
-            bands = (0, 1, 2, h - 2, h - 1, h) if striped and not stud else (0, h)
-            for k, (a, b) in enumerate(zip(bands, bands[1:])):
-                sheet("glass", lambda u, v: (i + u, a + (b - a) * v, 1), 1, 1,
-                      "aqua" if k % 2 else "pane", 1, (b - a) / 2, 0)
+            sheet("glass", lambda u, v: (i + u, h * v, 1), 1, 1,
+                  "aqua" if striped and not stud else "pane", 1, h / 2, 0)
             if stud and striped:
                 for y in (.49, h - .49):
                     bead((i + .5, y, 1), .081, "crown")
@@ -157,10 +155,9 @@ def dish(x, y, z, power=.86):
 
     def point(r, h, t):
         s = r * math.sin(t)
-        return x + r * math.cos(t), y - .84 + 2 * (.83 * h + .558 * s), z + .69 + .83 * s - .558 * h
+        return x + r * math.cos(t), y - .84 + 2 * (.35 * h + .937 * s), z + .69 + .35 * s - .937 * h
 
     sheet("shade", lambda u, v: point(*profile[round(v * (len(profile) - 1))], math.tau * u),
           64, len(profile) - 1, "enamel", thick=.025)
-    sheet("diffuser", lambda u, v: point(.855 * v, -.64 - .06 * (1 - v * v), math.tau * u),
-          64, 8, "diffuser", thick=0)
+    bead(point(0, .16, 0), .27, "turquoise")
     LAMPS.append((point(0, -.99, 0), power, .48))

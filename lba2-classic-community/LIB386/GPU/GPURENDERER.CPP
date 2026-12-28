@@ -1397,7 +1397,7 @@ static void PictureParams(GpuDrawParams *params, S32 depthWrite) {
 }
 
 S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, S32 room, S32 xz,
-                            const float light[3], const U8 *palette) {
+                            const float light[3], const U8 *palette, const GpuPictureReveal *reveal) {
     GpuDrawParams params;
     float tint[3];
     if (!GpuRenderer_HasPictures() || !palette) {
@@ -1411,9 +1411,9 @@ S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 
     PictureTint(light, tint, s_roomPalette);
     /* After what was batched before it. */
     GpuRenderer_FlushBatch();
-    PictureParams(&params, room ? 1 : 0);
+    PictureParams(&params, room || reveal);
     s_drawnSincePresent = TRUE;
-    if (!s_backend->DrawPicture(picture, (float)x, (float)y, (float)w, (float)h, (float)xz, tint, &params)) {
+    if (!s_backend->DrawPicture(picture, (float)x, (float)y, (float)w, (float)h, (float)xz, tint, &params, reveal)) {
         return FALSE;
     }
     if (room) {
@@ -3817,8 +3817,9 @@ S32 GpuRenderer_DrawBody(const GpuPicture *texture, const GpuBodyVertex *vertice
     return FALSE;
 }
 S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, S32 room, S32 xz,
-                            const float light[3], const U8 *palette) {
+                            const float light[3], const U8 *palette, const GpuPictureReveal *reveal) {
     (void)palette;
+    (void)reveal;
     (void)picture;
     (void)x;
     (void)y;

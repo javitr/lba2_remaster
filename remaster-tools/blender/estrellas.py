@@ -1,6 +1,6 @@
 """Room 26. The paths over the stars and the three guiding lights.
 
-blender -b --factory-startup -P estrellas.py -- --out DIR [--sprite 422|423|424]
+blender -b --factory-startup -P estrellas.py -- --out DIR [--paths | --sprite 422|423|424]
 """
 import math
 import sys
@@ -16,7 +16,7 @@ from house_parts import LAMPS, aim, bake, fill, light, options
 from cave_parts import grooved, linked, sweep
 
 WINDOW = (-848, -96, 1552, 1472)
-a = options()
+a = options(room_paths=True)
 sin, cos, tau = math.sin, math.cos, math.tau
 
 M.update(
@@ -192,9 +192,7 @@ def paths():
     o = add("floating paths", bm, "night")
     for mat in ("seam","glint"):
         o.data.materials.append(M[mat])
-
-
-paths()
+    return o
 
 
 # 218 (star field) and 219 (its black continuation). The floor itself
@@ -324,7 +322,12 @@ aim(key, (8,9,4))
 for at,k,size in LAMPS:
     light("POINT", "lamp", at, "FFB060", 125*k, shadow_soft_size=size)
 fill("B4B4AE", .3)
-if a.sprite is None:
+if a.paths:
+    for o in scene.objects:
+        o.visible_camera = False
+    paths()
+    bake(a, WINDOW)
+elif a.sprite is None:
     bake(a, WINDOW, stars)
 else:
     room = set(scene.objects)

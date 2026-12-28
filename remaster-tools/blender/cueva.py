@@ -216,7 +216,7 @@ key = light("SUN","key",(13,30,17),"FFF4EA",1.55,angle=math.radians(26))
 aim(key,(8,9,4))
 for at,k,size in LAMPS:
     light("POINT","lamp",at,"FFB060",125*k,shadow_soft_size=size)
-fill("B4B6B2",.6)
+fill("B4B7B6",.9)
 if a.sprite is None:
     bake(a,WINDOW)
 else:

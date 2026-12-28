@@ -271,6 +271,12 @@ void GpuRenderer_ShadowBeginIso(S32 level, S32 rowZero);
 // every pixel for the blends. The backend keeps its own copy by address: change
 // version when the contents change, indexVersion when only index does, and call
 // GpuRenderer_ForgetPicture before freeing them.
+/* World-space bounds and the projected origin of the room grid. */
+typedef struct GpuPictureReveal {
+    float min[3], max[3];
+    float originX, originY;
+} GpuPictureReveal;
+
 typedef struct GpuPicture {
     const U8 *rgba;
     const U8 *depth;
@@ -288,7 +294,7 @@ S32 GpuRenderer_HasPictures(void);
 // the picture was lit for. Draw with the room's unfaded palette so the present
 // can reveal the target. FALSE when the backend cannot draw it.
 S32 GpuRenderer_DrawPicture(const GpuPicture *picture, S32 x, S32 y, S32 w, S32 h, S32 room, S32 xz,
-                            const float light[3], const U8 *palette);
+                            const float light[3], const U8 *palette, const GpuPictureReveal *reveal);
 void GpuRenderer_ForgetPicture(const GpuPicture *picture);
 
 // A body in a room, posed by the caller: triangles, counterclockwise on the

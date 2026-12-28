@@ -21,7 +21,7 @@ from house_kit import P, add, box, cushion, frame, lathe, rgb, rod, scene, sheet
 tau = math.tau
 
 
-def options():
+def options(room_paths=False):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--samples", type=int, default=256)
@@ -32,7 +32,11 @@ def options():
     ap.add_argument("--grm", type=int, help="the room after the game puts in this piece of grid (SET_GRM)")
     ap.add_argument("--light", action="store_true", help="only what lights the characters, beside a finished bake")
     ap.add_argument("--probes", action="store_true", help="with --light: not the picture without the key again")
+    if room_paths:
+        ap.add_argument("--paths", action="store_true", help="only the hidden paths")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    if room_paths and a.paths and (a.sprite is not None or a.grm is not None or a.light or a.probes):
+        ap.error("--paths requires a room picture")
     a.out = a.out.resolve()
     a.out.mkdir(parents=True, exist_ok=True)
     return a

@@ -154,8 +154,8 @@ def counter():
     lathe("microphone", (7.5, 3.5), [(0, 4), (.387, 4), (.4, 4.15), (.34, 4.27),
                                      (.25, 4.31), (0, 4.32)], "blue_steel")
     bead((7.5, 4.32, 3.5), .211, "inset", .33)
-    hose(smooth_profile([(7.49, 4.36, 3.5), (7.38, 4.85, 3.5), (7.46, 5.2, 3.48),
-                         (7.53, 5.35, 3.19)], 6), .032, "alloy")
+    neck = smooth_profile([(7.49, 4.36), (7.38, 4.85), (7.46, 5.2), (7.53, 5.35)], 6)
+    hose([(x, h, 3.5 - .31 * max(0, (h - 5) / .35) ** 2) for x, h in neck], .032, "alloy")
     rod("pickup", (7.53, 5.35, 3.25), (7.53, 5.42, 3.04), .092, "inset")
     for k in range(3):
         rod("grille", (7.48 + k * .05, 5.5, 3.21), (7.48 + k * .05, 5.56, 3.065), .009, "alloy")
@@ -213,8 +213,8 @@ bpy.context.view_layer.update()
 key = light("SUN", "key", (10, 30, 16), "FFE9D2", 1.3, angle=math.radians(20))
 aim(key, (5, 9, 3))
 for at, k, size in LAMPS:
-    light("POINT", "lamp", at, "FFB060", 125 * k, shadow_soft_size=size)
-fill("8AA2BC", .40)
+    light("POINT", "lamp", at, "FFDDB0", 95 * k, shadow_soft_size=size)
+fill("A6B0B8", .65)
 if a.sprite is None:
     bake(a, WINDOW)
 else:

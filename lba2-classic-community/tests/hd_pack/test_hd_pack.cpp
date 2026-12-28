@@ -254,6 +254,40 @@ static void test_room_place(void) {
     }
 }
 
+static bool inside_reveal(const float p[3], const float lo[3], const float hi[3]) {
+    for (int i = 0; i < 3; i++)
+        if (p[i] < lo[i] || p[i] > hi[i])
+            return false;
+    return true;
+}
+
+static void test_labyrinth_reveal(void) {
+    const S32 cell[3] = {40, 8, 10}, size[3] = {512, 256, 512};
+    float lo[3], hi[3];
+    HdLight_RevealBounds(cell, size, lo, hi);
+    const float lower[3] = {39 * 512, 7 * 256, 9 * 512};
+    const float upper[3] = {42 * 512, 10 * 256, 12 * 512};
+    ASSERT_TRUE(inside_reveal(lower, lo, hi));
+    ASSERT_TRUE(inside_reveal(upper, lo, hi));
+    for (int i = 0; i < 3; i++) {
+        ASSERT_TRUE(lo[i] == lower[i] - HD_REVEAL_MARGIN);
+        ASSERT_TRUE(hi[i] == upper[i] + HD_REVEAL_MARGIN);
+        float p[3] = {lower[0], lower[1], lower[2]};
+        p[i] = lo[i];
+        ASSERT_TRUE(inside_reveal(p, lo, hi));
+        p[i] -= 1;
+        ASSERT_TRUE(!inside_reveal(p, lo, hi));
+        p[i] = hi[i];
+        ASSERT_TRUE(inside_reveal(p, lo, hi));
+        p[i] += 1;
+        ASSERT_TRUE(!inside_reveal(p, lo, hi));
+    }
+    const S32 edge[3] = {40, 8, 0};
+    HdLight_RevealBounds(edge, size, lo, hi);
+    ASSERT_TRUE(lo[2] == -HD_REVEAL_MARGIN);
+    ASSERT_TRUE(hi[2] == 2 * 512 + HD_REVEAL_MARGIN);
+}
+
 static void test_room_pack_name(void) {
     char name[32];
     const U32 variant = 0x00ab12cdu, zero = 0;
@@ -263,6 +297,8 @@ static void test_room_pack_name(void) {
     ASSERT_TRUE(strcmp(name, "room_015_00ab12cd.hdp") == 0);
     HdPack_RoomName(name, sizeof name, 38, &zero);
     ASSERT_TRUE(strcmp(name, "room_038_00000000.hdp") == 0);
+    HdPack_PathsName(name, sizeof name, 26);
+    ASSERT_TRUE(strcmp(name, "room_026_paths.hdp") == 0);
 }
 
 int main(void) {
@@ -275,6 +311,7 @@ int main(void) {
     RUN_TEST(test_bad_light);
     RUN_TEST(test_cube_and_visibility);
     RUN_TEST(test_room_place);
+    RUN_TEST(test_labyrinth_reveal);
     TEST_SUMMARY();
     return test_failures != 0;
 }

@@ -1,10 +1,12 @@
 """Turn a baked room into the engine's file for it.
 
   py pack_room.py --cube 0 [--baked DIR] [--out DIR]
+  py pack_room.py --cube 26 --paths [--baked DIR] [--out DIR]
   py pack_room.py --sprite 100 ...
 
 Takes colour.png and depth.npz of house.py and writes room_nnn.hdp, or
-sprite_nnn.hdp for what it baked with --sprite. With what house.py --light
+sprite_nnn.hdp for what it baked with --sprite. For room 26, --paths reads
+room_026_paths by default and writes room_026_paths.hdp. With what house.py --light
 adds beside them, the room's file also lights the characters. Their layout is in
 SOURCES/HDPACK.H of the engine. The file holds game-derived positions and
 stays in remaster-work.
@@ -107,13 +109,18 @@ def main():
     ap.add_argument("--cube", type=int, default=0)
     ap.add_argument("--sprite", type=int)
     ap.add_argument("--grm", type=int)
+    ap.add_argument("--paths", action="store_true", help="pack the hidden paths of room 26")
     ap.add_argument("--plain", action="store_true", help="without the light for the characters (version 2)")
     ap.add_argument("--baked", type=Path)
     ap.add_argument("--out", default=ROOT / "remaster-work/packs", type=Path)
     a = ap.parse_args()
     if a.sprite is not None and a.grm is not None:
         ap.error("--grm requires a room")
+    if a.paths and (a.cube != 26 or a.sprite is not None or a.grm is not None):
+        ap.error("--paths requires --cube 26")
     stem = f"room_{a.cube:03}" if a.sprite is None else f"sprite_{a.sprite:03}"
+    if a.paths:
+        stem += "_paths"
     folder = stem + (f"_g{a.grm}" if a.grm is not None else "")
     baked = a.baked or ROOT / "remaster-work/art" / folder
     data = np.load(baked / "depth.npz")

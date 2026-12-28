@@ -20,20 +20,25 @@
 
 /* ── The room's pictures ──────────────────────────────────────────────────── */
 
-static HdPackPicture ListPicture[HDPACK_MAX_PICTURES];
-static GpuPicture ListGpu[HDPACK_MAX_PICTURES];
-static HdPackLight Light;
+struct RoomPack {
+    HdPackPicture pictures[HDPACK_MAX_PICTURES];
+    GpuPicture gpu[HDPACK_MAX_PICTURES];
+    HdPackLight light;
+    S32 count;
+    U8 *data;
+    U8 *index; /* every picture's index bytes, one after another */
+    float tint[3]; /* the palette sums its pictures were lit for */
+    U8 palette[768]; /* the palette the index bytes are for */
+};
+
+static RoomPack Room, Paths;
 static GpuLightTile Tiles[HDPACK_MAX_PICTURES];
 static GpuBodyLight RoomLight;
-static S32 NbPicture = 0;
-static U8 *PackData = NULL;
-static U8 *PackIndex = NULL; /* every picture's index bytes, one after another */
+static S32 PackLabyrinth;
 static S32 PackCube = -1;    /* the cube and grid last asked for, found or not */
 static U32 PackGrid;
 static U32 NormalGrid;
 static S32 NormalGridKnown;
-static float PackLight[3];   /* the palette sums its pictures were lit for */
-static U8 IndexPalette[768]; /* the palette the index bytes are for */
 static U32 PictureVersion = 0;
 
 static S32 RoomOn = FALSE;      /* this room has per-pixel depth */
@@ -42,19 +47,12 @@ static S32 InLog = FALSE;       /* the object being drawn went to Log */
 static S32 ShadowRow = 0;       /* the screen row of x + z = 0 on the shadow's level */
 static S32 CoverX, CoverY, CoverZ;
 
-static void FreePack(void) {
-    S32 n;
-    for (n = 0; n < NbPicture; n++)
-        GpuRenderer_ForgetPicture(&ListGpu[n]);
-    NbPicture = 0;
-    RoomLight.count = 0;
-    memset(ListGpu, 0, sizeof ListGpu);
-    memset(ListPicture, 0, sizeof ListPicture);
-    memset(&Light, 0, sizeof Light);
-    memset(PackLight, 0, sizeof PackLight);
-    free(PackData);
-    free(PackIndex);
-    PackData = PackIndex = NULL;
+static void FreePack(RoomPack &pack) {
+    for (S32 n = 0; n < pack.count; n++)
+        GpuRenderer_ForgetPicture(&pack.gpu[n]);
+    free(pack.data);
+    free(pack.index);
+    memset(&pack, 0, sizeof pack);
 }
 
 U8 *HdScene_ReadPack(const char *name, U32 *size, const char **why, U32 limit) {
@@ -102,17 +100,17 @@ U8 *HdScene_ReadPack(const char *name, U32 *size, const char **why, U32 limit) {
     return data;
 }
 
-static const char *TryPack(const char *name, U32 grid, S32 normal) {
+static const char *TryPack(RoomPack &pack, const char *name, U32 grid, S32 normal) {
     const char *why;
     S32 n, count;
     U32 size = 0, texels = 0;
 
-    PackData = HdScene_ReadPack(name, &size, &why);
-    if (!PackData)
+    pack.data = HdScene_ReadPack(name, &size, &why);
+    if (!pack.data)
         return why ? why : "missing";
-    count = HdPack_Parse(PackData, size, ListPicture, &why, &Light);
+    count = HdPack_Parse(pack.data, size, pack.pictures, &why, &pack.light);
     if (count > 0) {
-        const U32 sum = ReadLE_U32(PackData + 12);
+        const U32 sum = ReadLE_U32(pack.data + 12);
         if (normal) {
             NormalGrid = sum;
             NormalGridKnown = TRUE;
@@ -122,45 +120,48 @@ static const char *TryPack(const char *name, U32 grid, S32 normal) {
     }
 
     for (n = 0; n < count; n++)
-        texels += ListPicture[n].texW * ListPicture[n].texH;
+        texels += pack.pictures[n].texW * pack.pictures[n].texH;
     if (why == NULL) {
-        PackIndex = (U8 *)calloc(texels, 1);
-        if (PackIndex == NULL)
+        pack.index = (U8 *)calloc(texels, 1);
+        if (pack.index == NULL)
             why = "does not fit in memory";
     }
     if (why != NULL) {
-        FreePack();
+        FreePack(pack);
         return why;
     }
     texels = 0;
     PictureVersion++;
     for (n = 0; n < count; n++) {
-        const HdPackPicture *p = &ListPicture[n];
-        GpuPicture *g = &ListGpu[n];
+        const HdPackPicture *p = &pack.pictures[n];
+        GpuPicture *g = &pack.gpu[n];
         g->rgba = p->rgba;
         g->depth = p->depth;
-        g->index = PackIndex + texels;
+        g->index = pack.index + texels;
         g->texW = p->texW;
         g->texH = p->texH;
         g->version = g->indexVersion = PictureVersion;
         texels += p->texW * p->texH;
     }
-    NbPicture = count;
+    pack.count = count;
     for (n = 0; n < 3; n++)
-        PackLight[n] = HdPack_Float(PackData + 16 + 4 * n);
-    memset(IndexPalette, 0, sizeof IndexPalette);
+        pack.tint[n] = HdPack_Float(pack.data + 16 + 4 * n);
+    memset(pack.palette, 0, sizeof pack.palette);
     return NULL;
 }
 
-static void LoadPack(S32 cube, U32 grid) {
-    if (cube == PackCube && grid == PackGrid)
+static void LoadPack(S32 cube, U32 grid, S32 labyrinth) {
+    if (cube == PackCube && grid == PackGrid && labyrinth == PackLabyrinth)
         return;
     const S32 newCube = cube != PackCube;
     if (newCube)
         NormalGridKnown = FALSE;
     PackCube = cube;
     PackGrid = grid;
-    FreePack();
+    PackLabyrinth = labyrinth;
+    FreePack(Room);
+    FreePack(Paths);
+    RoomLight.count = 0;
 
     char name[32];
     const char *normalWhy = NULL;
@@ -168,18 +169,26 @@ static void LoadPack(S32 cube, U32 grid) {
     const S32 normal = newCube || (NormalGridKnown && grid == NormalGrid);
     if (normal) {
         HdPack_RoomName(name, sizeof name, cube, NULL);
-        normalWhy = TryPack(name, grid, TRUE);
+        normalWhy = TryPack(Room, name, grid, TRUE);
     }
     if (!normal || normalWhy) {
         HdPack_RoomName(name, sizeof name, cube, &grid);
-        why = TryPack(name, grid, FALSE);
+        why = TryPack(Room, name, grid, FALSE);
     }
     if (why && normalWhy)
         Log_Info("[hd] %s (%s), normal pack (%s): the 1997 bricks stay", name, why, normalWhy);
     else if (why)
         Log_Info("[hd] %s (%s): the 1997 bricks stay", name, why);
-    else
-        Log_Info("[hd] %s in %d picture(s)", name, (int)NbPicture);
+    else if (labyrinth) {
+        char pathsName[32];
+        HdPack_PathsName(pathsName, sizeof pathsName, cube);
+        const char *pathsWhy = TryPack(Paths, pathsName, grid, FALSE);
+        if (pathsWhy)
+            Log_Info("[hd] %s (%s): the 1997 bricks stay", pathsName, pathsWhy);
+        else
+            Log_Info("[hd] %s and %s in %d picture(s)", name, pathsName, (int)(Room.count + Paths.count));
+    } else
+        Log_Info("[hd] %s in %d picture(s)", name, (int)Room.count);
 }
 
 /* By 32 levels a colour. */
@@ -218,18 +227,18 @@ S32 HdScene_IndexColours(U8 done[768], const U8 *rgba, U8 *index, U32 texels, co
     return TRUE;
 }
 
-static void IndexPictures(void) {
+static void IndexPictures(RoomPack &pack) {
     U8 done[768];
     S32 n;
 
-    memcpy(done, IndexPalette, 768);
-    for (n = 0; n < NbPicture; n++) {
-        const HdPackPicture *p = &ListPicture[n];
-        memcpy(done, IndexPalette, 768);
-        if (HdScene_IndexColours(done, p->rgba, PackIndex + (ListGpu[n].index - PackIndex), p->texW * p->texH))
-            ListGpu[n].indexVersion = ++PictureVersion;
+    memcpy(done, pack.palette, 768);
+    for (n = 0; n < pack.count; n++) {
+        const HdPackPicture *p = &pack.pictures[n];
+        memcpy(done, pack.palette, 768);
+        if (HdScene_IndexColours(done, p->rgba, pack.index + (pack.gpu[n].index - pack.index), p->texW * p->texH))
+            pack.gpu[n].indexVersion = ++PictureVersion;
     }
-    memcpy(IndexPalette, done, 768);
+    memcpy(pack.palette, done, 768);
 }
 
 /* ── The room ─────────────────────────────────────────────────────────────── */
@@ -243,9 +252,8 @@ static void CellCorner(S32 x, S32 y, S32 z, S32 *xs, S32 *ys) {
     *ys = YScreen + 15;
 }
 
-/* FALSE when the backend cannot draw them: the bricks stay, over whatever it did. */
-static S32 DrawPictures(void) {
-    S32 n, xs, ys;
+static void PrepareRoomLight(void) {
+    S32 xs, ys;
     CellCorner(0, 0, 0, &xs, &ys);
     RoomLight.originX = (float)xs;
     RoomLight.originY = (float)ys;
@@ -255,17 +263,28 @@ static S32 DrawPictures(void) {
     HdLight_Recover(0, 0, 1, RoomLight.ray);
     RoomLight.tiles = Tiles;
     RoomLight.count = 0;
-    memcpy(RoomLight.direction, Light.direction, sizeof Light.direction);
-    memcpy(RoomLight.key, Light.key, sizeof Light.key);
-    for (n = 0; n < NbPicture; n++) {
-        const HdPackPicture *p = &ListPicture[n];
+    memcpy(RoomLight.direction, Room.light.direction, sizeof Room.light.direction);
+    memcpy(RoomLight.key, Room.light.key, sizeof Room.light.key);
+}
+
+/* FALSE when the backend cannot draw them. */
+static S32 DrawPictures(const RoomPack &pack, const GpuPictureReveal *reveal) {
+    const S32 xs = (S32)RoomLight.originX, ys = (S32)RoomLight.originY;
+    for (S32 n = 0; n < pack.count; n++) {
+        const HdPackPicture *p = &pack.pictures[n];
         const S32 x = xs + p->left, y = ys + p->top;
         if (x + (S32)p->width <= 0 || x >= (S32)ModeDesiredX || y + (S32)p->height <= 0 || y >= (S32)ModeDesiredY)
             continue;
-        if (!GpuRenderer_DrawPicture(&ListGpu[n], x, y, (S32)p->width, (S32)p->height, TRUE, 0, PackLight, PtrPalCurrent))
+        if (reveal && (x + (S32)p->width <= ClipXMin || x > ClipXMax ||
+                       y + (S32)p->height <= ClipYMin || y > ClipYMax))
+            continue;
+        if (!GpuRenderer_DrawPicture(&pack.gpu[n], x, y, (S32)p->width, (S32)p->height,
+                                     !reveal, 0, pack.tint, PtrPalCurrent, reveal))
             return FALSE;
+        if (reveal)
+            continue;
         GpuLightTile *tile = &Tiles[RoomLight.count++];
-        tile->picture = &ListGpu[n];
+        tile->picture = &pack.gpu[n];
         tile->x = (float)x;
         tile->y = (float)y;
         tile->w = (float)p->width;
@@ -277,15 +296,34 @@ static S32 DrawPictures(void) {
 void HdScene_BeginRoom(S32 labyrinth) {
     HdScene_CoverEnd();
     RoomPicture = FALSE;
-    RoomOn = HdScene && !labyrinth && HdScene_Available() && GpuRenderer_IsSceneInterior();
+    RoomOn = HdScene && HdScene_Available() && GpuRenderer_IsSceneInterior();
+    if (RoomOn) {
+        LoadPack(NumCube, HdPack_Sum(GetAdrColonneCube(0, 0), SIZE_CUBE_X * SIZE_CUBE_Y * SIZE_CUBE_Z * 2), labyrinth);
+        if (labyrinth && (!Room.count || !Paths.count))
+            RoomOn = FALSE;
+    }
     GpuRenderer_SetIsoDepth(RoomOn);
-    if (!RoomOn)
+    if (!RoomOn || Room.count == 0)
         return;
-    LoadPack(NumCube, HdPack_Sum(GetAdrColonneCube(0, 0), SIZE_CUBE_X * SIZE_CUBE_Y * SIZE_CUBE_Z * 2));
-    if (NbPicture == 0)
+    IndexPictures(Room);
+    PrepareRoomLight();
+    RoomPicture = DrawPictures(Room, NULL);
+    if (labyrinth && !RoomPicture) {
+        RoomOn = FALSE;
+        GpuRenderer_SetIsoDepth(FALSE);
+    }
+}
+
+void HdScene_DrawPaths(S32 x, S32 y, S32 z) {
+    if (ClipXMin > ClipXMax || ClipYMin > ClipYMax)
         return;
-    IndexPictures();
-    RoomPicture = DrawPictures();
+    const S32 cell[3] = {x, y, z}, size[3] = {SIZE_BRICK_XZ, SIZE_BRICK_Y, SIZE_BRICK_XZ};
+    GpuPictureReveal reveal;
+    HdLight_RevealBounds(cell, size, reveal.min, reveal.max);
+    reveal.originX = RoomLight.originX;
+    reveal.originY = RoomLight.originY;
+    IndexPictures(Paths);
+    DrawPictures(Paths, &reveal);
 }
 
 S32 HdScene_DrawBrick(S32 brick, S32 xs, S32 ys, S32 x, S32 y, S32 z, S32 col) {
@@ -321,11 +359,11 @@ S32 HdScene_HasRoomPicture(void) {
 }
 
 const HdPackLight *HdScene_Light(GpuBodyLight *room) {
-    if (!Light.cells || !HdScene_HasRoomPicture() || !RoomLight.count)
+    if (!Room.light.cells || !HdScene_HasRoomPicture() || !RoomLight.count)
         return NULL;
     if (room)
         *room = RoomLight;
-    return &Light;
+    return &Room.light;
 }
 
 void HdScene_Cover(S32 x, S32 y, S32 z) {

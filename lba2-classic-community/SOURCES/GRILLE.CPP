@@ -1320,7 +1320,7 @@ void AffGrilleOnly() {
 }
 /*--------------------------------------------------------------------------*/
 // Affiche la brick sans calculer le Z-Buffer pour DrawOverBrick
-void AffBrickBlockOnly(S32 block, S32 brick, S16 x, S16 y, S16 z) {
+static void BrickBlockOnly(S32 block, S32 brick, S16 x, S16 y, S16 z, S32 boundsOnly) {
     U8 *adr;
     S32 numbrick;
 
@@ -1342,7 +1342,14 @@ void AffBrickBlockOnly(S32 block, S32 brick, S16 x, S16 y, S16 z) {
         // Same left cull as AffBrickBlock: a brick at -47..-25 still has
         // pixels on screen when the width is off the 24-px grid.
         if (XScreen >= -ISO_PX(47) - IsoSlack() AND XScreen < (S32)ModeDesiredX AND YScreen >= -ISO_PX(38) - IsoSlack() AND YScreen < (S32)ModeDesiredY) {
-            if (IsoScale != ISO_SCALE_ONE)
+            if (boundsOnly) {
+                /* The reveal keeps the same dirty rectangle as AffGraph. */
+                const U8 *image = BufferBrick + ReadLE_U32(BufferBrick + (numbrick - 1) * 4);
+                ScreenXMin = XScreen + (S8)image[2];
+                ScreenYMin = YScreen + (S8)image[3];
+                ScreenXMax = ScreenXMin + image[0] - 1;
+                ScreenYMax = ScreenYMin + image[1] - 1;
+            } else if (IsoScale != ISO_SCALE_ONE)
                 AffBrickIso(numbrick - 1, x - StartXCube, y - StartYCube, z - StartZCube);
             /* GpuScene: submit as a batched FBO quad; FALSE keeps AffGraph.
                s_swPlateBricks forces AffGraph for the Screen plate pass. */
@@ -1353,6 +1360,10 @@ void AffBrickBlockOnly(S32 block, S32 brick, S16 x, S16 y, S16 z) {
             }
         }
     }
+}
+
+void AffBrickBlockOnly(S32 block, S32 brick, S16 x, S16 y, S16 z) {
+    BrickBlockOnly(block, brick, x, y, z, FALSE);
 }
 
 // Redessine uniquement les block n'ayant pas le code jeu Invisible
@@ -1422,6 +1433,7 @@ void AffOneBrick(S32 x, S32 y, S32 z) {
     S16 xs, ys, zs;
     S16 zdeb;
     U8 codejeu;
+    const S32 hdPaths = ModeLabyrinthe && HdScene_HasRoomPicture();
 
     // Sentinel seeds for the min-accumulator below. Must be at least as large as
     // any ScreenXMin/YMin a drawn brick could produce, i.e. the framebuffer right
@@ -1460,7 +1472,7 @@ void AffOneBrick(S32 x, S32 y, S32 z) {
                     codejeu = (U8)((*adr) >> 4);
 
                     if (codejeu == CJ_LABYRINTHE) {
-                        AffBrickBlockOnly(block, *ptc, xs, ys, zs);
+                        BrickBlockOnly(block, *ptc, xs, ys, zs, hdPaths);
                         if (ScreenXMin < xmin)
                             xmin = ScreenXMin;
                         if (ScreenXMax > xmax)
@@ -1477,6 +1489,8 @@ void AffOneBrick(S32 x, S32 y, S32 z) {
     }
 
     SetClip(xmin, ymin, xmax, ymax);
+    if (hdPaths)
+        HdScene_DrawPaths(x, y, z);
     DrawRecover((x + 1) * SIZE_BRICK_XZ, y * SIZE_BRICK_Y, (z + 1) * SIZE_BRICK_XZ, 0, 0);
 }
 

@@ -40,6 +40,8 @@ extern void HdScene_BeginRoom(S32 labyrinth);
 
 /* Is the current GPU room drawn from its pack? */
 extern S32 HdScene_HasRoomPicture(void);
+/* After setting the reveal's legacy clip rectangle. Coordinates are grid cells. */
+extern void HdScene_DrawPaths(S32 x, S32 y, S32 z);
 struct HdPackLight;
 struct GpuBodyLight;
 extern const struct HdPackLight *HdScene_Light(struct GpuBodyLight *room);

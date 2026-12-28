@@ -17,6 +17,17 @@ static inline void HdLight_Recover(float u, float v, float xz, float p[3]) {
     p[2] = xz * 0.5f - u * (32.0f / 3.0f);
 }
 
+/* World-unit margin for a flagstone on a cell face and sampled bake depth. */
+#define HD_REVEAL_MARGIN 12.0f
+
+static inline void HdLight_RevealBounds(const S32 cell[3], const S32 size[3], float lo[3], float hi[3]) {
+    for (S32 i = 0; i < 3; i++) {
+        const S32 first = i == 2 && cell[i] <= 0 ? 0 : cell[i] - 1;
+        lo[i] = (float)(first * size[i]) - HD_REVEAL_MARGIN;
+        hi[i] = (float)((cell[i] + 2) * size[i]) + HD_REVEAL_MARGIN;
+    }
+}
+
 /* The squared normal weights are constant over the eight neighbours.
    Read only the three faces that contribute. Edges repeat the last centre. */
 static inline void HdLight_Sample(const HdPackLight *l, const float p[3], const float n[3], float rgbv[4]) {

@@ -48,6 +48,10 @@ static inline void HdPack_RoomName(char *name, size_t size, S32 cube, const U32 
         snprintf(name, size, "room_%03d.hdp", (int)cube);
 }
 
+static inline void HdPack_PathsName(char *name, size_t size, S32 cube) {
+    snprintf(name, size, "room_%03d_paths.hdp", (int)cube);
+}
+
 typedef struct HdPackPicture {
     S32 left, top;
     U32 width, height;

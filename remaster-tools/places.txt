@@ -56,3 +56,4 @@ mina       | 11 | | La mina: el altar y las estatuas
 mina3      | 12 | | La mina: la cinta y el almacén
 mina2      | 10 | | La mina grande
 base4      | 52 | | Base de la Luna: el ascensor
+base6      | 54 | | Base de la Luna: dormitorio y almacén

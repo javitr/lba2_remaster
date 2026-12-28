@@ -2467,10 +2467,20 @@ static const char *s_pictureFragSrc =
     "uniform sampler2D uDepth;\n"
     "uniform vec4 uTint;\n"
     "uniform float uMoved;\n"
+    "uniform float uReveal;\n"
+    "uniform vec4 uRoomTile;\n"
+    "uniform vec4 uRevealMin, uRevealMax;\n"
     "void main() {\n"
     "    vec4 d = texture2D(uDepth, vTexCoord);\n"
     "    float xz = d.r * 255.0 + d.a * 65280.0;\n"
     "    if (xz < 0.5) discard;\n"
+    /* Inverse isometric projection (HdLight_Recover). */
+    "    if (uReveal > 0.5) {\n"
+    "        vec2 uv = uRoomTile.xy + vTexCoord * uRoomTile.zw;\n"
+    "        float dx = uv.x * (32.0 / 3.0);\n"
+    "        vec3 p = vec3(xz * 0.5 + dx, (xz * 6.0 - uv.y * 256.0) / 15.0, xz * 0.5 - dx);\n"
+    "        if (any(lessThan(p, uRevealMin.xyz)) || any(greaterThan(p, uRevealMax.xyz))) discard;\n"
+    "    }\n"
     /* aZ is 65535 - xz (IsoDepth_ZO), through the CLUT program's mapping. */
     "    FRAG_DEPTH = clamp(xz + uMoved, 0.0, 65535.0) / 65535.0;\n"
     /* Alpha is the pixel's palette index, as every draw into the target records it. */
@@ -2638,7 +2648,7 @@ static S32 GL_PictureProgram(void) {
 }
 
 static S32 GL_DrawPicture(const GpuPicture *picture, float x, float y, float w, float h, float xz,
-                          const float tint[3], const GpuDrawParams *params) {
+                          const float tint[3], const GpuDrawParams *params, const GpuPictureReveal *reveal) {
     if (s_fbo == 0 || !Window_GLMakeCurrent() || !GL_PictureProgram()) {
         return FALSE;
     }
@@ -2654,6 +2664,12 @@ static S32 GL_DrawPicture(const GpuPicture *picture, float x, float y, float w, 
     glUniform2f(glGetUniformLocation(s_pictureProgram, "uScreenScale"), params->screenScale[0], params->screenScale[1]);
     glUniform4f(glGetUniformLocation(s_pictureProgram, "uRect"), x, y, w, h);
     glUniform1f(glGetUniformLocation(s_pictureProgram, "uMoved"), xz);
+    glUniform1f(glGetUniformLocation(s_pictureProgram, "uReveal"), reveal ? 1.0f : 0.0f);
+    if (reveal) {
+        glUniform4f(glGetUniformLocation(s_pictureProgram, "uRoomTile"), x - reveal->originX, y - reveal->originY, w, h);
+        glUniform4f(glGetUniformLocation(s_pictureProgram, "uRevealMin"), reveal->min[0], reveal->min[1], reveal->min[2], 0);
+        glUniform4f(glGetUniformLocation(s_pictureProgram, "uRevealMax"), reveal->max[0], reveal->max[1], reveal->max[2], 0);
+    }
     glUniform4f(glGetUniformLocation(s_pictureProgram, "uTint"), tint[0], tint[1], tint[2], 1.0f);
     glUniform1i(glGetUniformLocation(s_pictureProgram, "uColour"), 0);
     glUniform1i(glGetUniformLocation(s_pictureProgram, "uIndex"), 1);
