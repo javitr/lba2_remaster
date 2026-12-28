@@ -28,15 +28,17 @@ def grating():
     rr = n.math("ADD", n.math("MULTIPLY", x, x), n.math("MULTIPLY", z, z))
     relief = n.ramp(rr, (.036, .0), (.073, .12), (.104, 1.), (.14, .72))
     c = n.ramp(rr, (.025, "90B1B6"), (.062, "35434C"), (.086, "282527"),
-               (.107, "C5BDB1"), (.14, "756963"))
+               (.107, "93A0A3"), (.14, "474C52"))
     return n.done(n.surface(c, .45, n.bump(relief, .86, .04), metal=.33))
 
 
 M.update(grating=grating(), abyss=glow("abyss", "160F15", .42),
          duct=paint("duct", "72ABB6", .29, .45, bump=.16, coat=.38),
-         tile=paint("tile", "83B7BB", .34, .18, bump=.09, coat=.36),
+         stem=paint("stem", "A9BDC0", .4, .2, bump=.1), pod=paint("pod", "9CC4D2", .3, .3, bump=.12, coat=.4),
+         husk=paint("husk", "C2AEA0", .34, .3, bump=.12, coat=.3),
+         tile=paint("tile", "9ACAD0", .34, .18, bump=.09, coat=.36),
          shutter=paint("shutter", "958B98", .36, .55, bump=.11),
-         pad=paint("pad", "B7ADBA", .45, .27), signal=glow("signal", "7AEEF6", 1.15),
+         pad=paint("pad", "B7ADBA", .45, .27), signal=glow("signal", "4FD9E6", .6),
          opal=paint("opal", "A6DDE1", .22, .17, coat=.65))
 
 
@@ -82,7 +84,7 @@ def deck():
     for x, z, y in ([(i, 7, 8) for i in (15, 19, 23, 27)] +
                     [(i, 26, 2) for i in (8, 14, 28, 33)] + [(17, 29, 2), (24, 29, 2)]):
         plate("light", x, y + .002, z, x + 1, y + .018, z + 1, "diffuser")
-        plate("centre", x + .27, y + .018, z + .27, x + .73, y + .025, z + .73, "enamel")
+        plate("centre", x + .27, y + .018, z + .27, x + .73, y + .025, z + .73, "diffuser")
     for x, z, y in ([(i, 15.5, 10) for i in (15.5, 20.5, 25.5)] +
                     [(i, j, 2) for i in (17.5, 24.5) for j in (19.5, 22.5, 24.5)]):
         lathe("socket", (x, z), [(.3, y), (.31, y + .06), (.28, y + .13), (.23, y + .14)], "crown")
@@ -95,8 +97,8 @@ def stairs():
         plate("edge", x, 9.6, 13.9, x + 5, 9.995, 14.01, "crown")
         for i in range(10):
             z, y = 14 + i / 2, 9.75 - i / 2
-            steps.append(plate("riser", x, 4.93, z, x + 5, y - .065, z + .5, "crown"))
-            steps.append(plate("tread", x, y - .09, z, x + 5, y, z + .51, "casing"))
+            steps.append(plate("riser", x, 4.93, z, x + 5, y - .065, z + .5, "casing"))
+            steps.append(plate("tread", x, y - .09, z, x + 5, y, z + .51, "crown"))
         proxy.append(sheet("slope", lambda u, v: (x + 5*u, 9.55 - 5*v, 14 + 5*v),
                            1, 1, "casing", thick=0))
     # 48, 50, 52, 54, 55. Each flight wraps two corners of a narrow landing.
@@ -104,10 +106,10 @@ def stairs():
         for i in range(6):
             d, y = 2.75 - i / 2, 2.25 + i / 2
             left, right, front = x - d, x + 1 + d, 22 + d
-            steps.append(plate("fan", left, 2, 22, right, y - .06, front, "crown", .023))
-            steps.append(plate("tread", left, y - .08, 22, right, y, front, "casing"))
+            steps.append(plate("fan", left, 2, 22, right, y - .06, front, "casing", .023))
+            steps.append(plate("tread", left, y - .08, 22, right, y, front, "crown"))
             lo, hi = (12, right) if x == 11 else (left, 30)
-            steps.append(plate("return", lo, 2, 19, hi, y, 22, "casing"))
+            steps.append(plate("return", lo, 2, 19, hi, y, 22, "crown"))
         plate("landing", x, 2, 19, x + 1, 5, 22, "worktop")
         for sign, start, back in ((-1, x, 22 if x == 11 else 19), (1, x + 1, 19 if x == 11 else 22)):
             proxy.append(sheet("side", lambda u, v: (start + sign*3*v, 4.55 - 3*v,
@@ -324,6 +326,7 @@ def gallery():
     plate("apron", 10, 2, 18, 32, 10, 18.94, "casing")
     for x in (10, 30):
         plate("end", x, 2, 18.9, x + 2, 10, 19, "casing")
+    plate("ledge", 10, 1.8, 18.9, 32, 1.994, 19.05, "worktop")
     rows = (" TTTTTTTTTTTTTTTT ", "T      OOOO      T", "T  OO TTTTTT OO  T",
             "T  TT  TTTT  TT  T", "T OOOOOOTTOOOOOO T", "T TT TTTTTTTT TT T",
             "OOO  OOO  OOO  OOO")
@@ -397,16 +400,16 @@ def fountain(x, y, z):
                 (1.45, 0, 6.05, 1.89, .14), (-.91, .26, 5.57, 2.72, .123),
                 (-.24, .45, 6.03, 1.13, .14))):
             def point(t, across=0, bulge=0):
-                s = .29*math.sin(3*i)*(1-t) + side*t*t
-                d = depth + .25*math.cos(4*i)*(1-t) + bulge
+                s = .42*math.sin(3*i)*(1-t) + side*t*t
+                d = depth + .36*math.cos(4*i)*(1-t) + bulge
                 h = 1.57 + (high - 1.57)*(1 - (1-t)**3) - drop*t**4
                 return (s + d)*.5 + across, h, (d - s)*.5 - across
-            hose([point(k/40) for k in range(31)], .028 if i != 2 else .044, "blue_steel")
+            hose([point(k/40) for k in range(31)], .05 if i != 2 else .062, "stem")
             def blade(u, v):
-                r = width*(.025 + math.sin(math.pi*v)**.68)
+                r = 1.45*width*(.025 + math.sin(math.pi*v)**.68)
                 t = tau*u + .76*v
                 return point(.723 + .277*v, .71*r*math.cos(t), .96*r*math.sin(t))
-            sheet("leaf", blade, 22, 24, "duct" if i % 2 == 0 else "alloy", thick=0)
+            sheet("leaf", blade, 22, 24, "pod" if i % 2 == 0 else "husk", thick=0)
 
 
 deck()
