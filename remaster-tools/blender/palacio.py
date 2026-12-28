@@ -94,7 +94,7 @@ def floor():
                              ("brick", "94311F", "BE5036"), ("salmon", "C9583F", "EB9471"),
                              ("olive", "665128", "AB9043"), ("ochre", "986A2E", "D6AB50"),
                              ("rose", "C54E36", "FF9265")):
-        M[name] = felt(name, dark, pale)
+        M[name] = felt(name, dark, pale, .06)
     slab("bedding", 3, 0, 1, 18, .86, 48, "grout", 0)
     rug = Embroidery(lambda x, z, h: (x, 1+h, z))
     cells = set()
@@ -368,16 +368,16 @@ for x in (4, 17):
 for x, z in ((3.8, 25), (17, 14), (17, 25), (17, 36)):
     bench(x, z)
 
-key = light("SUN", "key", (13, 30, 17), "FFE9D2", 1.5, angle=math.radians(20))
+key = light("SUN", "key", (13, 30, 17), "FFF1E2", 1.5, angle=math.radians(20))
 aim(key, (8, 9, 4))
 for at, power, size in LAMPS:
-    light("POINT", "lamp", at, "FFB060", 125*power, shadow_soft_size=size)
+    light("POINT", "lamp", at, "FFDCA8", 75*power, shadow_soft_size=size)
 for x, z, dx, dz in ((3.22, 4, 1, 0), (3.22, 9, 1, 0), (3.22, 25, 1, 0),
                      (3.22, 41, 1, 0), (3.22, 46, 1, 0), (6, 1.22, 0, 1), (16, 1.22, 0, 1)):
     moon = light("AREA", "window_light", (x, 8, z), "8FC2E0", 18, size=2.8, size_y=4, shape="RECTANGLE")
     aim(moon, (x+5*dx, 3, z+5*dz))
     moon.visible_camera = False
-fill("8AA2BC", .42)
+fill("A6B4B8", .55)
 bpy.context.view_layer.update()
 if a.sprite is None:
     bake(a, WINDOW)

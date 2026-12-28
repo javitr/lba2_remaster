@@ -1,6 +1,8 @@
 """Library 7. Prefabricated spaceport walls, glazing and fittings."""
 import math
 
+from mathutils import Vector
+
 from base_parts import bead, plate
 from house_kit import M, Nodes, frame, glow, lathe, paint, rgb, rod, sheet, smooth_profile, solid
 from house_parts import LAMPS
@@ -37,7 +39,7 @@ def wired_glass(name, colour, opacity, mesh=10):
 
 
 M.update(deck=deck_material(), pane=wired_glass("pane", "D4C9BB", .19),
-         aqua=wired_glass("aqua", "5FB4C4", .33, 2),
+         aqua=wired_glass("aqua", "7FB0B8", .27, 2),
          casing=paint("casing", "9A988E", .49, .26, bump=.14, dirt=.36),
          crown=paint("crown", "C4B9AE", .32, .48, bump=.09, coat=.2),
          worktop=paint("worktop", "8A857F", .46, .22, bump=.24, dirt=.45),
@@ -153,9 +155,14 @@ def dish(x, y, z, power=.86):
     profile = smooth_profile([(0, .35), (.3, .29), (.65, -.07), (.86, -.5),
                               (.9, -.61), (.88, -.67), (.84, -.65)], 5)
 
+    # The shade looks out of the wall, down and a little towards the camera; y counts half bricks.
+    out = Vector((.25, -.35, .9)).normalized()
+    side = out.cross(Vector((0, 1, 0))).normalized()
+    rise = side.cross(out)
+
     def point(r, h, t):
-        s = r * math.sin(t)
-        return x + r * math.cos(t), y - .84 + 2 * (.35 * h + .937 * s), z + .69 + .35 * s - .937 * h
+        p = side * r * math.cos(t) + rise * r * math.sin(t) - out * h
+        return x + p.x, y - .84 + 2 * p.y, z + .69 + p.z
 
     sheet("shade", lambda u, v: point(*profile[round(v * (len(profile) - 1))], math.tau * u),
           64, len(profile) - 1, "enamel", thick=.025)

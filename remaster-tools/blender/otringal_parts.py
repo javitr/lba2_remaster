@@ -15,14 +15,14 @@ def mineral(name, colours, scale, warp):
     bed = n.noise(p, scale, 6, .56, warp)
     grain = n.noise(p, 31, 4)
     colour = n.ramp(bed, *zip((.28, .46, .51, .53, .72), colours))
-    return n.done(n.surface(colour, .54, n.bump(grain, .24, .012, n.bump(bed, .48, .035))))
+    return n.done(n.surface(colour, .54, n.bump(grain, .5, .03, n.bump(bed, .7, .06))))
 
 
 def materials():
     M.update(
         basalt=mineral("basalt", ("16170F", "292A22", "3A3B31", "1D1E18", "4B4C40"), 4.7, 1.8),
         marble=mineral("marble", ("56777F", "66878D", "6B8C92", "7A979A", "5D7E86"), 1.35, 2.4),
-        slate=paint("slate", "1A272C", .6), dado=paint("dado", "4A7075", .55, .15, bump=.3, dirt=.3), cut=paint("cut", "DFD7C6", .52, dirt=.22),
+        slate=paint("slate", "1A272C", .6), dado=paint("dado", "63919A", .55, .15, bump=.3, dirt=.3), cut=paint("cut", "DFD7C6", .52, dirt=.22),
         fret=paint("fret", "1D2A2B", .43, .23, bump=.46), band=paint("band", "314749", .38, .32),
         pile=felt("pile", "79503C", "B67F60"), sill=felt("sill", "583721", "855735"),
         ebony=varnished("ebony", "151216", "30282A", "524448"),

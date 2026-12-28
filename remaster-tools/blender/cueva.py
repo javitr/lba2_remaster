@@ -10,12 +10,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from house_kit import M, Nodes, frame, lathe, paint, scene, smooth_profile, solid
 from house_parts import LAMPS, aim, bake, fill, light, options
 from sewer_parts import crystals, stone
-from cave_parts import cluster, rock_arch, rock_wall, sweep, worn_floor
+from cave_parts import cluster, crag_material, rock_arch, rock_wall, sweep, worn_floor
 
 WINDOW = (-1136, -96, 272, 728)
 a = options()
 
 # 5. The exposed stone spans the whole passage, with no surviving setts.
+M["crag"] = crag_material(("29292B", "535356", "737377", "9A9A9D"), "19191B")
 M["worn"] = stone("grey cave floor", "454348", "706E6D", "989795", .032)
 for y, stretches in (
         (10, [(6,6,16,9), (6,9,17,17), (3,17,17,20), (0,20,17,22),

@@ -157,11 +157,11 @@ def varnished(name, dark, mid, light):
     return n.done(n.surface(c, n.ramp(g, (.3, .42), (.8, .3)), n.bump(pores, .12, .004), coat=.35))
 
 
-def felt(name, dark, light):
+def felt(name, dark, light, sheen=.5):
     n = Nodes(name)
     f = n.noise(n.uv(1, 1, "Object"), 48, 6, .75)
     h = n.mix(.35, f, n.noise(n.uv(1, 1, "Object"), 3, 3))
-    return n.done(n.surface(n.ramp(h, (.32, dark), (.66, light)), .95, n.bump(f, .75, .016), sheen=.5, spec=.15))
+    return n.done(n.surface(n.ramp(h, (.32, dark), (.66, light)), .95, n.bump(f, .75, .016), sheen=sheen, spec=.15))
 
 
 def woven(name, dark, light, weave):

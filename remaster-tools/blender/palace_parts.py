@@ -32,17 +32,17 @@ def picture(name):
 
 def materials():
     M.update(
-        verde=marble("verde", "455635", "96A16C", "CCC390", .52),
+        verde=marble("verde", "4A6640", "7F9A6B", "A5B58A", .52),
         serpentine=marble("serpentine", "1D3029", "536450", "A8A091"),
         porphyry=marble("porphyry", "6D241F", "D25D44", "471A20", .29),
         carrara=marble("carrara", "B0C7CA", "FFFBEF", "7B919E", .31),
-        pale=marble("pale", "849562", "D8DCA2", "F0E7BC"),
-        forest=marble("forest", "243821", "586C43", "899157"),
+        pale=marble("pale", "6F8C58", "A6BD88", "BFCB9C"),
+        forest=marble("forest", "27442F", "456448", "6A7F55"),
         ormolu=paint("ormolu", "EDB952", .34, .55, .11, .26, .14),
         bronze=paint("bronze", "815629", .44, .6),
         pewter=paint("pewter", "8A7B74", .28, .81, .1, .3),
         soot=paint("soot", "241C1A", .87), firebrick=paint("firebrick", "69452D", .85, bump=.6),
-        garnet=felt("garnet", "76170F", "C14932"), fringe=felt("fringe", "A7281C", "FF9260"),
+        garnet=felt("garnet", "76170F", "C14932", .1), fringe=felt("fringe", "A7281C", "FF9260"),
         opal=glow("opal", "CCFFCA", 2.2), jade=paint("jade", "72BD88", .23, coat=.6),
         coral=paint("coral", "F58662", .25, coat=.6), plum=paint("plum", "55465F", .54),
         violet=paint("violet", "392F49", .54), hide=paint("hide", "776880", .55, bump=.45),
