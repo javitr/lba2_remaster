@@ -62,3 +62,4 @@ cueva      | 51 | | La cueva de las arañas
 base5      | 53 | | Base de la Luna: el segundo ascensor
 alcoba2    | 79 | | Otringal: dormitorio del hotel
 estacion   | 83 | | Puerto espacial: el puesto de control
+estacion2  | 82 | | Puerto espacial: la gran sala
