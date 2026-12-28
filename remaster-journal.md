@@ -73,3 +73,4 @@ Rollback: `git revert`; delete the new packs.
 - **Status:** paused to test and to think about the direction. GPT's line stopped by hand: `tunel` (111) has a first draft, `pasarelas2` (106) nothing yet, `gruta113` (113) and `nave` (114, 115) never started. Nothing runs and nothing is scheduled.
 - **To go on:** `remaster-work/astra/NEXT-SESSION.md`. Start nothing before asking the user what they found and decided.
 - **Backup:** `backups/20261228_remaster_work.zip`, git-ignored, with `RESTORE.md` inside.
+- **Backup checked:** 8.6 GB, 27349 files, every checksum right; extracted elsewhere, room 104 played from it in soft and hd: state same. The test copy `D:\lba2-restore-test` can be deleted.
