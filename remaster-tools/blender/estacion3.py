@@ -28,8 +28,8 @@ def grating():
     n.put(n.uv(3, 3, "Object"), xy.inputs[0])
     x, z = [n.math("SUBTRACT", n.math("FRACT", xy.outputs[i]), .5) for i in range(2)]
     r = n.math("ADD", n.math("MULTIPLY", x, x), n.math("MULTIPLY", z, z))
-    c = n.ramp(r, (0, "40616B"), (.046, "60808A"), (.066, "252B31"),
-               (.094, "BEB7AB"), (.135, "7E726B"), (.2, "675C57"))
+    c = n.ramp(r, (0, "6E98A2"), (.046, "86AAB2"), (.066, "252B31"),
+               (.094, "BEB7AB"), (.135, "7C8285"), (.2, "4E5559"))
     lip = n.ramp(r, (.05, 0.), (.09, 1.), (.16, .63))
     return n.done(n.surface(c, .47, n.bump(lip, .9, .044), metal=.33))
 
@@ -277,7 +277,7 @@ def cell(x, z, turn):
         solid("threshold", [(0, h, d) for h, d in section], [(3, h, d) for h, d in section],
               "worktop", bevel=.009, carve=False)
         # The cheek of the slope, seen under the pier beside it.
-        plate("cheek", -1, 1.77, 0, 0, 3.99, 2, "casing")
+        plate("cheek", *((3, 1.77, 0, 4) if turn else (-1, 1.77, 0, 0)), 3.99, 2, "casing")
         for k in range(8):
             d = (k + .5) / 4
             rod("nosing", (0, 2 + d, d), (3, 2 + d, d), .014, "sill")

@@ -67,7 +67,7 @@ M.update(stem=paint("stem", "A9BDC0", .4, .2, bump=.1), pod=paint("pod", "9CC4D2
          tile=paint("tile", "72A3AA", .32, .25, coat=.42),
          arrow=paint("arrow", "C75437", .57, dirt=.41), paper=paint("paper", "DED6C5", .8),
          case=paint("case", "B98460", .67), bag=paint("bag", "124035", .53),
-         unlit=paint("unlit", "438151", .26, coat=.6), lit=glow("lit", "C5FFD8", 1.2))
+         unlit=paint("unlit", "438151", .26, coat=.6), pane=glow("pane", "2FA9B8", .62), lit=glow("lit", "C5FFD8", 1.2))
 for name, colour in (("schedule", "231F20"), ("guide", "888882")):
     file = "estacion_guide.png" if name == "guide" else "estacion4_" + name + ".png"
     M[name] = picture_material(name, file, .68) if (TEX / file).is_file() else paint(name, colour, .68)
@@ -538,7 +538,7 @@ def door_leaf():
             plate("stile", x-.092, 0, -.107, x+.092, 6.92, .107, "petrol", .024)
             plate("edge", x-.064, .02, .087, x+.064, 6.88, .128, "turquoise", .016)
         plate("header", .06, 6.79, -.09, 1.45, 6.92, .09, "petrol")
-        plate("glass", .108, 1.72, -.058, 1.404, 6.81, .058, "tile", .008)
+        plate("glass", .108, 1.72, -.058, 1.404, 6.81, .058, "pane", .008)
         plate("kick", .11, .01, -.073, 1.4, 1.86, .073, "crown", .016)
         for x in (.28, .755, 1.23):
             bead((x, 1.56, .08), .072, "crown")
