@@ -548,8 +548,8 @@ bpy.context.view_layer.update()
 key = light("SUN", "key", (13, 30, 17), "FFE9D2", 1.3, angle=math.radians(20))
 aim(key, (8, 9, 4))
 for at, k, size in LAMPS:
-    light("POINT", "lamp", at, "FFB060", 125 * k, shadow_soft_size=size)
-fill("8AA2BC", .40)
+    light("POINT", "lamp", at, "FFDDB0", 95 * k, shadow_soft_size=size)
+fill("A6B0B8", .8)
 if a.sprite is None:
     bake(a, WINDOW)
 else:

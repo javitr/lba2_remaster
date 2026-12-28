@@ -21,7 +21,7 @@ tau = math.tau
 def grating():
     """Bright cups in the second, finer pattern of deck plate (8)."""
     n = Nodes("grating")
-    p = n.uv(3, 3, "Object")
+    p = n.uv(4, 4, "Object")
     xy = n.new("ShaderNodeSeparateXYZ")
     n.put(p, xy.inputs[0])
     x, z = [n.math("SUBTRACT", n.math("FRACT", xy.outputs[i]), .5) for i in range(2)]
@@ -92,6 +92,7 @@ def deck():
 def stairs():
     # 45-47. The depth pass follows the collision slopes, as in house.py.
     for x in (5, 32):
+        plate("edge", x, 9.6, 13.9, x + 5, 9.995, 14.01, "crown")
         for i in range(10):
             z, y = 14 + i / 2, 9.75 - i / 2
             steps.append(plate("riser", x, 4.93, z, x + 5, y - .065, z + .5, "crown"))
@@ -212,7 +213,7 @@ def parapet(x, z, end, bottom, top, along_z=False):
     # 73, 74, 174, 177, 181-184, 190, 203, 204. A deep channel between two thin skins.
     length = end - (z if along_z else x)
     with frame(x, 0, z, int(along_z), length):
-        plate("channel", 0, bottom, 0, length, top - 1, 1, "sill")
+        plate("channel", .01, bottom + .01, .02, length - .01, top - 1, .98, "sill")
         for d in (0, .78):
             plate("skin", 0, bottom, d, length, top, d + .22, "casing", .017)
 
@@ -227,10 +228,10 @@ def perimeter():
     for x, z, edges in ((14, 28, "bn"), (26, 28, "bw"), (37, 28, "nf"),
                         (14, 33, "wf"), (26, 33, "nf"), (12, 10, "wf"), (29, 10, "nf")):
         y = 12 if z == 10 else 4
-        plate("turn", x, y - 2, z, x + 1, y - 1, z + 1, "sill")
+        plate("turn", x + .02, y - 1.99, z + .02, x + .98, y - 1, z + .98, "sill")
         for edge in edges:
             x0, z0 = x + .78*(edge == "n"), z + .78*(edge == "f")
-            plate("return", x0, y - 1, z0, x0 + (.22 if edge in "wn" else 1),
+            plate("return", x0, y - 2, z0, x0 + (.22 if edge in "wn" else 1),
                   y, z0 + (.22 if edge in "bf" else 1), "casing")
         u, v = x + (.78 if "w" in edges else 0), z + (.78 if "b" in edges else 0)
         plate("mitre", u, y - 1, v, u + .22, y, v + .22, "casing")
@@ -430,8 +431,8 @@ bpy.context.view_layer.update()
 key = light("SUN", "key", (13, 30, 17), "FFE9D2", 1.3, angle=math.radians(20))
 aim(key, (8, 9, 4))
 for at, k, size in LAMPS:
-    light("POINT", "lamp", at, "FFB060", 125 * k, shadow_soft_size=size)
-fill("8AA2BC", .40)
+    light("POINT", "lamp", at, "FFDDB0", 95 * k, shadow_soft_size=size)
+fill("A6B0B8", .8)
 if a.sprite is None:
     bake(a, WINDOW, steps, proxy)
 else:
