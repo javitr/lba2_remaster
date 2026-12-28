@@ -965,6 +965,51 @@ def palacio_portrait():
     return oil(im, 5, .5, 80)
 
 
+def santuario_edict():
+    """Room 93: old parchment with a heading and close lines of an invented angular script."""
+    import cv2
+    rng = np.random.default_rng(93)
+    w, h = 1030, 1000
+    im = backdrop_noise(rng, w, h, (203, 192, 172), 16)
+    def line(y, x0, x1, size, colour, thick):
+        x = x0
+        while x < x1:
+            for _ in range(rng.integers(3, 9)):
+                if x > x1:
+                    break
+                p = [(x + size*.6*u, y + size*v) for u, v in ((rng.random(), 0), (0, rng.random()), (1, .4+.6*rng.random()), (rng.random(), 1))]
+                cv2.polylines(im, [np.int32([(a*16, b*16) for a, b in p])], False, colour, thick, cv2.LINE_AA, 4)
+                x += size*.82
+            x += size*.7
+    line(70, 300, 720, 50, (74, 66, 62), 9)
+    for k in range(12):
+        line(165+62*k+(k//4)*18, 90 + (260 if k > 7 else 0), 930 - (330 if k == 11 else 40*rng.random()), 32, (92, 84, 78), 6)
+    return im
+
+
+def guarida_silhouette():
+    """Room 101: a hunched dark figure with a crooked neck on a grey-green print."""
+    import cv2
+    rng = np.random.default_rng(101)
+    w, h = 800, 1000
+    im = backdrop_noise(rng, w, h, (128, 134, 112), 30)
+    for _ in range(46):
+        x, y = rng.integers(0, w), rng.integers(560, h)
+        cv2.line(im, (int(x), int(y)), (int(x+rng.integers(60, 240)), int(y-rng.integers(0, 40))), (168, 172, 148), 5, cv2.LINE_AA)
+    body = np.zeros((h, w), "f")
+    cv2.ellipse(body, (520, 760), (270, 250), -18, 0, 360, 1, -1, cv2.LINE_AA)
+    cv2.polylines(body, [np.int32([(420, 640), (320, 520), (300, 400), (360, 300), (450, 290)])], False, 1, 84, cv2.LINE_AA)
+    cv2.ellipse(body, (440, 300), (110, 70), 12, 0, 360, 1, -1, cv2.LINE_AA)
+    body = cv2.GaussianBlur(body, (0, 0), 7)[..., None]
+    return im*(1-body) + np.float32((38, 38, 34))*body
+
+
+def backdrop_noise(rng, w, h, colour, amount):
+    import cv2
+    v = sum(cv2.resize(rng.normal(size=(n, n)).astype("f"), (w, h), interpolation=cv2.INTER_CUBIC)/(1+k) for k, n in enumerate((5, 14, 60, 240)))
+    return np.ascontiguousarray(np.float32(colour) + (v*amount*.5)[..., None])
+
+
 def main():
     import cv2
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -972,7 +1017,7 @@ def main():
     ap.add_argument("--out", type=Path, default=TEX)
     ap.add_argument("--draft", action="store_true")
     a = ap.parse_args()
-    drawn = dict(alcoba2_quilt=alcoba2_quilt, palacio_portrait=palacio_portrait, poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
+    drawn = dict(santuario_edict=santuario_edict, guarida_silhouette=guarida_silhouette, alcoba2_quilt=alcoba2_quilt, palacio_portrait=palacio_portrait, poster_ferry=poster_ferry, carton_mark=carton_mark, paul_seascape=paul_seascape,
                  escuela_chalkboard=escuela_chalkboard, observatorio_chalkboard_2=observatorio_chalkboard_2, refectorio_lesson=refectorio_lesson, **{f"canal_seal_{i}": (lambda i=i: canal_seal(i)) for i in range(4)}, canal_plate=canal_plate, escuela_planet=escuela_planet, base_screen=base_screen, base2_officer=base2_officer)
     names = a.only or [*SCENES, *drawn]
     a.out.mkdir(parents=True, exist_ok=True)
