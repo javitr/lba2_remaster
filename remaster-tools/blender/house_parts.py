@@ -508,6 +508,7 @@ def bake(a, window, steps=(), proxy=(), at=(0, 0, 0)):
         d.use = d.type == "OPTIX"
     c = scene.cycles
     c.device, c.samples, c.use_denoising, c.denoiser = "GPU", a.samples, True, "OPENIMAGEDENOISE"
+    c.denoising_use_gpu = True                             # minutes a room on the processor, same picture
     c.max_bounces, c.sample_clamp_indirect = 8, 4
     scene.view_settings.view_transform, scene.view_settings.look = "AgX", "AgX - Medium High Contrast"
     scene.view_settings.exposure = .85
