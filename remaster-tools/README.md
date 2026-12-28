@@ -47,7 +47,7 @@ Coordinates in the Blender scripts are bricks: `x / 512`, `y / 256`, `z / 512` o
 | Original as a model | `py remaster-tools/assets/export.py body N --clips 0 1` or `room N` |
 | What a modeller without the game's data needs of a room | from `assets`: `py room_ref.py 7`: 1997's picture, its blocks, where they stand, and its sprite actors, in `remaster-work/ref` |
 | Reference for a changed grid | `py remaster-tools/assets/room_ref.py 15 --grm N` writes `room_015_gN` references and lists the changed cells in the text |
-| Does the game change a room's grid? | Look for `GRM` zones: `L.Room(N, grm=0)` works only where there is one. So far 10, 15, 38, 41 and 80 (two: 0 and 1). Such a room needs a second pack, or 1997's bricks stay ("grid sum differs" in the log) while the state check still says "same" |
+| Does the game change a room's grid? | Look for `GRM` zones: `L.Room(N, grm=0)` works only where there is one. So far 10, 15, 38, 41, 80 (two: 0 and 1) and 84. Such a room needs a second pack, or 1997's bricks stay ("grid sum differs" in the log) while the state check still says "same" |
 | Texture drawings | `py remaster-tools/blender/look_textures.py DIR`, then copy the new ones to `remaster-work/art/look-textures` |
 | House, room 0 | `$B -b --factory-startup -P remaster-tools/blender/house.py -- --out remaster-work/art/room_000` (2.5 min) |
 | Room 1 | the same with `den.py` and `room_001` |
