@@ -74,3 +74,12 @@ Rollback: `git revert`; delete the new packs.
 - **To go on:** `remaster-work/astra/NEXT-SESSION.md`. Start nothing before asking the user what they found and decided.
 - **Backup:** `backups/20261228_remaster_work.zip`, git-ignored, with `RESTORE.md` inside.
 - **Backup checked:** 8.6 GB, 27349 files, every checksum right; extracted elsewhere, room 104 played from it in soft and hd: state same. The test copy `D:\lba2-restore-test` can be deleted.
+
+### 30 December 2026: disk cleaned at the user's request (project still paused)
+
+- **Deleted for good, about 36 GB:** `D:\lba2-restore-test`; from `remaster-work`: `packs-c15`, `packs-kerb`, `packs-skin`, `packs`, `old`, `bugs-look`, 64 clones of finished tasks in `astra`, and the captures, logs and test models of `runs` (scripts, results and `sheet.png` stay). Older entries that cite those paths no longer find them.
+- **Kept:** `packs-twinsen`, `art`, `ref`, `reference`, `bugs`, `deps`, the builds, all saves, the notes and briefs of `astra`, the clones `tunel` and `pasarelas2`.
+- **Checks:** the kept folders have the same file counts and sizes as before; room 104 played from `packs-twinsen` in soft and hd: state same (`runs/20261230-cleanup/sheet.png`). Other rooms, the 45 comparisons and the host tests were not run: no code changed.
+- **Backup:** the user moved the zip to another disk; `backups/` is empty here. That copy was not checked from this machine.
+- **Rollback:** none for the deleted files; packs and bakes can be made again with the scripts.
+- **On return, before any test:** `cp -r remaster-work/packs-twinsen remaster-work/packs-c15` and `mkdir -p remaster-work/bugs-look`; then `remaster-work/astra/NEXT-SESSION.md`.
